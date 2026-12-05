@@ -55,6 +55,8 @@ The Linux reference build uses the 32-bit C ABI and requires multilib and
 32-bit zlib development files. The macOS reference is a native build with the
 32-bit values of `cellmin` and `cellmax` supplied explicitly. The Windows reference
 can be built with MinGW by passing `windows/amd64` after the output directory.
+On Linux amd64, `scripts/check-vm.sh ../amxx-upstream bin/amxxpc` also executes a
+plugin in the original 32-bit AMX virtual machine.
 
 Comparison covers ordinary and compact AMX images, debug records, diagnostics,
 exit codes, and assembler and listing output. The port uses Go's zlib encoder,
@@ -62,8 +64,7 @@ so compressed bytes can differ while the decompressed AMX image is equivalent.
 Debug padding is initialized to zero. The legacy command's output lookup and
 status for `-a` and `-l` are preserved when no previous output file exists.
 
-The port remains under development. Each invocation has its own compiler
-state and file buffers. Engine calls are serialized while they share the libc
+Each invocation has its own compiler state and file buffers. Engine calls are serialized while they share the libc
 compatibility runtime.
 
 See [LICENSE](LICENSE) and [NOTICE](NOTICE) for licensing and upstream attribution.

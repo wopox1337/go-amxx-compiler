@@ -50,6 +50,10 @@ jobs:
           scripts/build-reference.sh "$RUNNER_TEMP/amxx-upstream" "$RUNNER_TEMP/amxx-reference"
       - name: Compare compiler behavior
         run: |
+          go build -o "$RUNNER_TEMP/amxxpc" ./cmd/amxxpc
+          export AMXX_GO_COMPILER="$RUNNER_TEMP/amxxpc"
           export AMXX_UPSTREAM="$RUNNER_TEMP/amxx-upstream"
           export AMXX_REFERENCE="$RUNNER_TEMP/amxx-reference/amxxpc"
           go test -count=1 ./internal/compat
+      - name: Execute the plugin in the original AMX VM
+        run: scripts/check-vm.sh "$RUNNER_TEMP/amxx-upstream" "$RUNNER_TEMP/amxxpc"
