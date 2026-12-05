@@ -23,7 +23,7 @@ container with 32-bit Pawn cells.
 - `cmd/amxxpc` implements the command line, legacy output lookup and file creation.
 - `internal/engine` contains the Go translation of the Pawn preprocessor,
   parser, code generator, optimizer and assembler. Handwritten Go code
-  manages assembly streams and bridges compiler diagnostics and debug metadata.
+  manages source files and assembly streams and encodes debug metadata.
 - `internal/amxx` encodes debug tables and the compressed AMXX container.
 - `internal/compat` compares the CLI, diagnostics, output files, AMX bytecode
   and debug tables with the original compiler.
@@ -56,7 +56,8 @@ so compressed bytes can differ while the decompressed AMX image is equivalent.
 Debug padding is initialized to zero. The legacy command's output lookup and
 status for `-a` and `-l` are preserved when no previous output file exists.
 
-The port remains under development. The generated engine retains process-wide
-compiler state. The command performs one compilation per process.
+The port remains under development. Each invocation has its own compiler
+state and file buffers. Engine calls are serialized while they share the libc
+compatibility runtime.
 
 See [LICENSE](LICENSE) and [NOTICE](NOTICE) for licensing and upstream attribution.

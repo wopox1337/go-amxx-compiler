@@ -3,6 +3,7 @@ package engine
 
 import (
 	"fmt"
+	"sync"
 	"unsafe"
 
 	"modernc.org/libc"
@@ -20,27 +21,36 @@ type compilerFiles struct {
 	nextSource uintptr
 }
 
-var files *compilerFiles
+type compilerContext struct {
+	*libc.TLS
+	state coreState
+	files compilerFiles
+}
+
+// Some libc functions used by the translated engine retain process state.
+var compileMu sync.Mutex
 
 // Compile runs the Pawn compiler with argv including its program name.
-// The underlying compiler owns process-wide state. Call Compile only once.
 func Compile(argv []string) (Output, error) {
-	tls := libc.NewTLS()
+	compileMu.Lock()
+	defer compileMu.Unlock()
+	tls := &compilerContext{
+		TLS:   libc.NewTLS(),
+		state: initialCoreState(),
+		files: compilerFiles{sources: make(map[uintptr]*sourceFile)},
+	}
 	defer tls.Close()
-
-	files = &compilerFiles{sources: make(map[uintptr]*sourceFile)}
 	defer func() {
-		for handle := range files.sources {
+		for handle := range tls.files.sources {
 			pc_closesrc(tls, handle)
 		}
-		files = nil
 	}()
 	argvBytes := (len(argv) + 1) * int(unsafe.Sizeof(uintptr(0)))
-	argvAddress := libc.Xcalloc(tls, 1, size_t(argvBytes))
+	argvAddress := libc.Xcalloc(tls.TLS, 1, size_t(argvBytes))
 	if argvAddress == 0 {
 		return Output{}, fmt.Errorf("allocate compiler argument vector")
 	}
-	defer libc.Xfree(tls, argvAddress)
+	defer libc.Xfree(tls.TLS, argvAddress)
 	pointers := unsafe.Slice((*uintptr)(__ccgo_ptr(argvAddress)), len(argv)+1)
 	for i, arg := range argv {
 		value, err := libc.CString(arg)
@@ -48,12 +58,12 @@ func Compile(argv []string) (Output, error) {
 			return Output{}, fmt.Errorf("allocate compiler argument: %w", err)
 		}
 		pointers[i] = value
-		defer libc.Xfree(tls, value)
+		defer libc.Xfree(tls.TLS, value)
 	}
 
 	output := Output{Code: int(pc_compile(tls, int32(len(argv)), argvAddress))}
-	if output.Code <= 1 && sc_listing == 0 && sc_asmfile == 0 {
-		output.Image = libc.GoString(uintptr(unsafe.Pointer(&binfname[0])))
+	if output.Code <= 1 && tls.state.sc_listing == 0 && tls.state.sc_asmfile == 0 {
+		output.Image = libc.GoString(uintptr(unsafe.Pointer(&tls.state.binfname[0])))
 	}
 	return output, nil
 }
@@ -81,12 +91,12 @@ func catch(target uintptr, run func()) (code int32) {
 	return 0
 }
 
-func assemble(tls *libc.TLS, fout, fin uintptr) (size int32) {
-	target := uintptr(unsafe.Pointer(&compact_err))
+func assemble(tls *compilerContext, fout, fin uintptr) (size int32) {
+	target := uintptr(unsafe.Pointer(&tls.state.compact_err))
 	if catch(target, func() { size = assembleImage(tls, fout, fin) }) == 0 {
 		return size
 	}
-	sc_compress = FALSE
+	tls.state.sc_compress = FALSE
 	pc_resetbin(tls, fout, 0)
 	pc_resetasm(tls, fin)
 	error1(tls, 232, 0)

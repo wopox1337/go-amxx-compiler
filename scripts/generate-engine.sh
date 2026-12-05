@@ -23,6 +23,8 @@ git -C "$upstream" archive "$revision" compiler/libpc300 | tar -xf - -C "$scratc
 cp "$root/go.mod" "$root/go.sum" "$scratch/src/"
 GOBIN="$scratch" go install modernc.org/ccgo/v4@v4.39.4
 
+(cd "$root" && go build -o "$scratch/corestate" ./internal/cmd/corestate)
+
 cd "$scratch/src/compiler/libpc300"
 iconv -f latin1 -t utf8 sclist.c > sclist.utf8
 mv sclist.utf8 sclist.c
@@ -57,6 +59,7 @@ for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
         sc1.c sc2.c sc3.c sc4.c sc5.c sc6.c sc7.c scvars.c scmemfil.c \
         scstate.c sclist.c sci18n.c libpawnc.c memfile.c sp_symhash.c
     python3 "$root/scripts/port-core.py" "$filename"
+    "$scratch/corestate" "$filename"
     gofmt -w "$filename"
 done
 

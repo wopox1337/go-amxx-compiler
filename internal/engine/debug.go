@@ -11,7 +11,7 @@ import (
 	"modernc.org/libc"
 )
 
-func appendDebugInfo(tls *libc.TLS, output uintptr) {
+func appendDebugInfo(tls *compilerContext, output uintptr) {
 	debug := amxx.DebugInfo{FileVersion: CUR_FILE_VERSION, AMXVersion: MIN_AMX_VERSION}
 	for i := int32(0); ; i++ {
 		record := get_dbgstring(tls, i)
@@ -22,15 +22,15 @@ func appendDebugInfo(tls *libc.TLS, output uintptr) {
 			panic(err)
 		}
 	}
-	for entry := debugConstant(tagname_tab.Fnext); entry != nil; entry = debugConstant(entry.Fnext) {
+	for entry := debugConstant(tls.state.tagname_tab.Fnext); entry != nil; entry = debugConstant(entry.Fnext) {
 		debug.Tags = append(debug.Tags, amxx.DebugTag{ID: uint16(entry.Fvalue), Name: debugConstantName(entry)})
 	}
-	for entry := debugConstant(sc_automaton_tab.Fnext); entry != nil; entry = debugConstant(entry.Fnext) {
+	for entry := debugConstant(tls.state.sc_automaton_tab.Fnext); entry != nil; entry = debugConstant(entry.Fnext) {
 		debug.Automatons = append(debug.Automatons, amxx.DebugAutomaton{
 			ID: uint16(entry.Findex), Address: uint32(entry.Fvalue), Name: debugConstantName(entry),
 		})
 	}
-	for entry := debugConstant(sc_state_tab.Fnext); entry != nil; entry = debugConstant(entry.Fnext) {
+	for entry := debugConstant(tls.state.sc_state_tab.Fnext); entry != nil; entry = debugConstant(entry.Fnext) {
 		debug.States = append(debug.States, amxx.DebugState{
 			ID: uint16(entry.Fvalue), Automaton: uint16(entry.Findex), Name: debugConstantName(entry),
 		})
@@ -44,7 +44,7 @@ func appendDebugInfo(tls *libc.TLS, output uintptr) {
 		return
 	}
 	if pc_writebin(tls, output, uintptr(unsafe.Pointer(&data[0])), int32(len(data))) == 0 {
-		writeerror = 1
+		tls.state.writeerror = 1
 	}
 	runtime.KeepAlive(data)
 	delete_dbgstringtable(tls)

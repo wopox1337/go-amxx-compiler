@@ -18,7 +18,7 @@ func (fs *compilerFiles) addSource(source *sourceFile) uintptr {
 	return fs.nextSource
 }
 
-func pc_opensrc(_ *libc.TLS, filename uintptr) uintptr {
+func pc_opensrc(tls *compilerContext, filename uintptr) uintptr {
 	name := libc.GoString(filename)
 	info, err := os.Stat(name)
 	if err != nil || !info.Mode().IsRegular() {
@@ -28,19 +28,19 @@ func pc_opensrc(_ *libc.TLS, filename uintptr) uintptr {
 	if err != nil || len(data) == 0 {
 		return 0
 	}
-	return files.addSource(&sourceFile{data: data})
+	return tls.files.addSource(&sourceFile{data: data})
 }
 
-func pc_createsrc(_ *libc.TLS, filename uintptr) uintptr {
+func pc_createsrc(tls *compilerContext, filename uintptr) uintptr {
 	file, err := os.Create(libc.GoString(filename))
 	if err != nil {
 		return 0
 	}
-	return files.addSource(&sourceFile{writer: file})
+	return tls.files.addSource(&sourceFile{writer: file})
 }
 
-func pc_closesrc(_ *libc.TLS, handle uintptr) {
-	stream := files.sources[handle]
+func pc_closesrc(tls *compilerContext, handle uintptr) {
+	stream := tls.files.sources[handle]
 	if stream == nil {
 		return
 	}
@@ -48,27 +48,27 @@ func pc_closesrc(_ *libc.TLS, handle uintptr) {
 		_, _ = stream.writer.Write(stream.data)
 		_ = stream.writer.Close()
 	}
-	delete(files.sources, handle)
+	delete(tls.files.sources, handle)
 }
 
-func pc_getpossrc(_ *libc.TLS, handle uintptr) uintptr {
-	return uintptr(files.sources[handle].offset)
+func pc_getpossrc(tls *compilerContext, handle uintptr) uintptr {
+	return uintptr(tls.files.sources[handle].offset)
 }
 
-func pc_resetsrc(_ *libc.TLS, handle, offset uintptr) {
-	files.sources[handle].offset = int(offset)
+func pc_resetsrc(tls *compilerContext, handle, offset uintptr) {
+	tls.files.sources[handle].offset = int(offset)
 }
 
-func pc_eofsrc(_ *libc.TLS, handle uintptr) int32 {
-	stream := files.sources[handle]
+func pc_eofsrc(tls *compilerContext, handle uintptr) int32 {
+	stream := tls.files.sources[handle]
 	if stream.offset == len(stream.data) {
 		return 1
 	}
 	return 0
 }
 
-func pc_readsrc(_ *libc.TLS, handle, into uintptr, limit int32) uintptr {
-	stream := files.sources[handle]
+func pc_readsrc(tls *compilerContext, handle, into uintptr, limit int32) uintptr {
+	stream := tls.files.sources[handle]
 	if stream.offset == len(stream.data) {
 		return 0
 	}
@@ -102,8 +102,8 @@ func (s *sourceFile) readLine(dst []byte) int {
 	return n
 }
 
-func pc_writesrc(_ *libc.TLS, handle, text uintptr) int32 {
-	stream := files.sources[handle]
+func pc_writesrc(tls *compilerContext, handle, text uintptr) int32 {
+	stream := tls.files.sources[handle]
 	stream.data = append(stream.data, libc.GoString(text)...)
 	return 0
 }

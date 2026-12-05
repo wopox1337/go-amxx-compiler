@@ -17,29 +17,29 @@ type assemblyStream struct {
 
 const assemblyHandle = uintptr(1)
 
-func pc_openasm(_ *libc.TLS, filename uintptr) uintptr {
-	files.assembly = &assemblyStream{
+func pc_openasm(tls *compilerContext, filename uintptr) uintptr {
+	tls.files.assembly = &assemblyStream{
 		path: libc.GoString(filename),
 		data: make([]byte, 0, 4096),
 	}
 	return assemblyHandle
 }
 
-func pc_closeasm(_ *libc.TLS, handle uintptr, discard int32) {
-	stream := assemblyAt(handle)
+func pc_closeasm(tls *compilerContext, handle uintptr, discard int32) {
+	stream := assemblyAt(tls, handle)
 	if discard == 0 {
 		// The legacy compiler treats an optional text dump as best effort.
 		_ = os.WriteFile(stream.path, stream.data, 0o666)
 	}
-	files.assembly = nil
+	tls.files.assembly = nil
 }
 
-func pc_resetasm(_ *libc.TLS, handle uintptr) {
-	assemblyAt(handle).offset = 0
+func pc_resetasm(tls *compilerContext, handle uintptr) {
+	assemblyAt(tls, handle).offset = 0
 }
 
-func pc_writeasm(_ *libc.TLS, handle, text uintptr) int32 {
-	stream := assemblyAt(handle)
+func pc_writeasm(tls *compilerContext, handle, text uintptr) int32 {
+	stream := assemblyAt(tls, handle)
 	line := libc.GoString(text)
 	replaced := copy(stream.data[stream.offset:], line)
 	stream.data = append(stream.data, line[replaced:]...)
@@ -47,11 +47,11 @@ func pc_writeasm(_ *libc.TLS, handle, text uintptr) int32 {
 	return 1
 }
 
-func pc_readasm(_ *libc.TLS, handle, into uintptr, size int32) uintptr {
+func pc_readasm(tls *compilerContext, handle, into uintptr, size int32) uintptr {
 	if size <= 1 {
 		return 0
 	}
-	stream := assemblyAt(handle)
+	stream := assemblyAt(tls, handle)
 	if stream.offset == len(stream.data) {
 		return 0
 	}
@@ -67,9 +67,9 @@ func pc_readasm(_ *libc.TLS, handle, into uintptr, size int32) uintptr {
 	return into
 }
 
-func assemblyAt(handle uintptr) *assemblyStream {
-	if handle != assemblyHandle || files.assembly == nil {
+func assemblyAt(tls *compilerContext, handle uintptr) *assemblyStream {
+	if handle != assemblyHandle || tls.files.assembly == nil {
 		panic("invalid Pawn assembly stream")
 	}
-	return files.assembly
+	return tls.files.assembly
 }
