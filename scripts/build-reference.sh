@@ -56,5 +56,5 @@ cd "$scratch/compiler/libpc300"
     -lm -o "$build/$library"
 
 cd "$scratch/compiler/amxxpc"
-"${CXX:-c++}" $abi_flags -std=c++11 -O0 -g -DAMX_ANSIONLY -DAMX_ALIGN -I"$scratch" \
+"${CXX:-c++}" $abi_flags -std=c++11 -O0 -g -DAMX_ANSIONLY -DAMX_ALIGN -DHAVE_STDINT_H -I"$scratch" \
     amxxpc.cpp amx.cpp Binary.cpp -lz $loader_flags -o "$build/amxxpc"
