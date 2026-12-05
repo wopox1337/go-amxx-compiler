@@ -19,7 +19,13 @@ type Output struct {
 func Compile(argv []string) (Output, error) {
 	tls := libc.NewTLS()
 	defer tls.Close()
-	pointers := make([]uintptr, len(argv)+1)
+	argvBytes := (len(argv) + 1) * int(unsafe.Sizeof(uintptr(0)))
+	argvAddress := libc.Xcalloc(tls, 1, size_t(argvBytes))
+	if argvAddress == 0 {
+		return Output{}, fmt.Errorf("allocate compiler argument vector")
+	}
+	defer libc.Xfree(tls, argvAddress)
+	pointers := unsafe.Slice((*uintptr)(__ccgo_ptr(argvAddress)), len(argv)+1)
 	for i, arg := range argv {
 		value, err := libc.CString(arg)
 		if err != nil {
@@ -29,7 +35,7 @@ func Compile(argv []string) (Output, error) {
 		defer libc.Xfree(tls, value)
 	}
 
-	output := Output{Code: int(pc_compile(tls, int32(len(argv)), uintptr(unsafe.Pointer(&pointers[0]))))}
+	output := Output{Code: int(pc_compile(tls, int32(len(argv)), argvAddress))}
 	if output.Code <= 1 && sc_listing == 0 && sc_asmfile == 0 {
 		output.Image = libc.GoString(uintptr(unsafe.Pointer(&binfname[0])))
 	}

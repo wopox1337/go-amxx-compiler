@@ -48,9 +48,17 @@ def adapt(text):
 
     # Debug structures must use their packed wire layout on every platform.
     text = replace_once(text, "append_dbginfo(tls, fout)", "appendDebugInfo(tls, fout)")
-    text, count = re.subn(r"(?ms)^func append_dbginfo\(.*?^}\n\n", "", text)
-    if count != 1:
-        raise ValueError("could not replace the generated debug encoder")
+    replaced = (
+        "append_dbginfo",
+        "pc_openasm", "pc_closeasm", "pc_resetasm", "pc_writeasm", "pc_readasm",
+        "mfcreate", "mfclose", "mfdump", "mflength", "mfseek", "mfgets", "mfputs", "mfread", "mfwrite",
+        "memfile_creat", "memfile_destroy", "memfile_seek", "memfile_tell", "memfile_read", "memfile_write",
+    )
+    for name in replaced:
+        text, count = re.subn(rf"(?ms)^func {name}\(.*?^}}\n\n", "", text)
+        if count != 1:
+            raise ValueError(f"could not replace {name}")
+
     return text
 
 

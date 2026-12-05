@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"runtime"
 	"strconv"
 	"strings"
 	"unsafe"
@@ -45,6 +46,7 @@ func appendDebugInfo(tls *libc.TLS, output uintptr) {
 	if pc_writebin(tls, output, uintptr(unsafe.Pointer(&data[0])), int32(len(data))) == 0 {
 		writeerror = 1
 	}
+	runtime.KeepAlive(data)
 	delete_dbgstringtable(tls)
 }
 
