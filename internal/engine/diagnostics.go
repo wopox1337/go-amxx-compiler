@@ -1,14 +1,39 @@
 package engine
 
 import (
-	"github.com/wopox1337/go-amxx-compiler/internal/console"
+	"fmt"
+	"io"
+	"os"
 
+	"github.com/wopox1337/go-amxx-compiler/internal/console"
 	"modernc.org/libc"
 )
 
 // writeDiagnostic formats Pawn's C-style diagnostic templates and writes them
 // through the same stream as the Go driver. libc stdout can have its own buffer.
 func writeDiagnostic(tls *compilerContext, format, arguments uintptr) int32 {
+	return writeFormattedDiagnostic(tls, os.Stdout, format, arguments)
+}
+
+func appendDiagnosticFile(tls *compilerContext, path, filename uintptr, start, end, number int32, severity, format, arguments uintptr) {
+	file, err := os.OpenFile(libc.GoString(path), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o666)
+	if err != nil {
+		return
+	}
+	defer file.Close()
+
+	name, label := libc.GoString(filename), libc.GoString(severity)
+	var prefix []byte
+	if start >= 0 && start != end {
+		prefix = fmt.Appendf(nil, "%s(%d -- %d) : %s %03d: ", name, start, end, label, number)
+	} else {
+		prefix = fmt.Appendf(nil, "%s(%d) : %s %03d: ", name, end, label, number)
+	}
+	_, _ = console.Write(file, prefix)
+	writeFormattedDiagnostic(tls, file, format, arguments)
+}
+
+func writeFormattedDiagnostic(tls *compilerContext, output io.Writer, format, arguments uintptr) int32 {
 	const initialSize = 256
 	buffer := tls.Alloc(initialSize)
 	defer tls.Free(initialSize)
@@ -25,7 +50,7 @@ func writeDiagnostic(tls *compilerContext, format, arguments uintptr) int32 {
 			return -1
 		}
 	}
-	if _, err := console.Stdout.Write(libc.GoBytes(buffer, int(count))); err != nil {
+	if _, err := console.Write(output, libc.GoBytes(buffer, int(count))); err != nil {
 		return -1
 	}
 	return count

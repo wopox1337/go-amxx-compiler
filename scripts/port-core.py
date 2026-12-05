@@ -49,6 +49,22 @@ def adapt(text, windows):
         + text[finish:]
     )
 
+    # The error file is a legacy text stream, including CRLF on Windows.
+    start = text.index("\t\tfp = libc.Xfopen(tls, uintptr(unsafe.Pointer(&errfname)),")
+    end = text.index("\n\t} /* if */", start)
+    text = (
+        text[:start]
+        + "\t\tappendDiagnosticFile(tls, uintptr(unsafe.Pointer(&errfname)), filename, errstart, errline, number, pre, msg, argptr)"
+        + text[end:]
+    )
+
+    text = replace_once(
+        text,
+        "func error1(tls *libc.TLS, number int32, va uintptr) (r int32) {\n"
+        "\tbp := tls.Alloc(48)\n\tdefer tls.Free(48)",
+        "func error1(tls *libc.TLS, number int32, va uintptr) (r int32) {",
+    )
+
     # Go restarts the assembler at its entry point after a compaction failure.
     text = replace_once(text, "func assemble(", "func assembleImage(")
     start = text.index("\t/* if compression failed, restart the assembly")

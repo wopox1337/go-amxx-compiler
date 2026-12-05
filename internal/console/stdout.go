@@ -3,6 +3,7 @@ package console
 
 import (
 	"bytes"
+	"io"
 	"os"
 	"runtime"
 )
@@ -12,10 +13,15 @@ var Stdout stdoutWriter
 type stdoutWriter struct{}
 
 func (stdoutWriter) Write(text []byte) (int, error) {
+	return Write(os.Stdout, text)
+}
+
+// Write emits text as a legacy C text stream on the current platform.
+func Write(output io.Writer, text []byte) (int, error) {
 	if runtime.GOOS != "windows" {
-		return os.Stdout.Write(text)
+		return output.Write(text)
 	}
-	if _, err := os.Stdout.Write(bytes.ReplaceAll(text, []byte("\n"), []byte("\r\n"))); err != nil {
+	if _, err := output.Write(bytes.ReplaceAll(text, []byte("\n"), []byte("\r\n"))); err != nil {
 		return 0, err
 	}
 	return len(text), nil

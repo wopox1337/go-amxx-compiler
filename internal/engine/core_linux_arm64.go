@@ -18042,8 +18042,6 @@ const uWRITTEN1 = 0x04
 //	 *                     errflag    (altered)
 //	 */
 func error1(tls *compilerContext, number int32, va uintptr) (r int32) {
-	bp := tls.Alloc(48)
-	defer tls.Free(48)
 	var argptr va_list
 	var filename, fp, msg, pre uintptr
 	var index, is_warning, mask, start, v2 int32
@@ -18120,16 +18118,7 @@ func error1(tls *compilerContext, number int32, va uintptr) (r int32) {
 			jump(uintptr(unsafe.Pointer(&tls.state.errbuf)), libc.Int32FromInt32(3)) /* user abort */
 		} /* if */
 	} else {
-		fp = libc.Xfopen(tls.TLS, uintptr(unsafe.Pointer(&tls.state.errfname)), __ccgo_ts+18395)
-		if fp != libc.UintptrFromInt32(0) {
-			if tls.state.errstart >= 0 && tls.state.errstart != tls.state.errline {
-				libc.Xfprintf(tls.TLS, fp, __ccgo_ts+18397, libc.VaList(bp+8, filename, tls.state.errstart, tls.state.errline, pre, number))
-			} else {
-				libc.Xfprintf(tls.TLS, fp, __ccgo_ts+18422, libc.VaList(bp+8, filename, tls.state.errline, pre, number))
-			}
-			libc.Xvfprintf(tls.TLS, fp, msg, argptr)
-			libc.Xfclose(tls.TLS, fp)
-		} /* if */
+		appendDiagnosticFile(tls, uintptr(unsafe.Pointer(&tls.state.errfname)), filename, tls.state.errstart, tls.state.errline, number, pre, msg, argptr)
 	} /* if */
 	_ = argptr
 	if number >= int32(100) && number < int32(200) || tls.state.errnum > int32(25) {
