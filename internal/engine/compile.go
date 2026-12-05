@@ -3,6 +3,7 @@ package engine
 
 import (
 	"fmt"
+	"os"
 	"sync"
 	"unsafe"
 
@@ -17,6 +18,7 @@ type Output struct {
 
 type compilerFiles struct {
 	assembly   *assemblyStream
+	binary     *binaryStream
 	sources    map[uintptr]*sourceFile
 	nextSource uintptr
 }
@@ -25,6 +27,10 @@ type compilerContext struct {
 	*libc.TLS
 	state coreState
 	files compilerFiles
+
+	// Used by the Windows compatibility callbacks.
+	responseToken   uintptr
+	temporarySource string
 }
 
 // Some libc functions used by the translated engine retain process state.
@@ -43,6 +49,12 @@ func Compile(argv []string) (Output, error) {
 	defer func() {
 		for handle := range tls.files.sources {
 			pc_closesrc(tls, handle)
+		}
+		if tls.files.binary != nil {
+			pc_closebin(tls, binaryHandle, 1)
+		}
+		if tls.temporarySource != "" {
+			_ = os.Remove(tls.temporarySource)
 		}
 	}()
 	argvBytes := (len(argv) + 1) * int(unsafe.Sizeof(uintptr(0)))

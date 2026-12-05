@@ -1,0 +1,29 @@
+package engine
+
+import (
+	"os"
+	"time"
+
+	"modernc.org/libc"
+)
+
+func inst_datetime_defines(tls *compilerContext) {
+	now := time.Now()
+	defineString(tls, "__DATE__", now.Format(`"01/02/2006"`))
+	defineString(tls, "__TIME__", now.Format(`"15:04:05"`))
+}
+
+func defineString(tls *compilerContext, name, value string) {
+	cName := compilerString(tls, name)
+	defer libc.Xfree(tls.TLS, cName)
+	cValue := compilerString(tls, value)
+	defer libc.Xfree(tls.TLS, cValue)
+	insert_subst(tls, cName, cValue, int32(len(name)))
+}
+
+func removeCompilerFile(_ *compilerContext, path uintptr) int32 {
+	if err := os.Remove(libc.GoString(path)); err != nil {
+		return -1
+	}
+	return 0
+}

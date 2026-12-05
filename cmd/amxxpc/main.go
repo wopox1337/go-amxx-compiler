@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/wopox1337/go-amxx-compiler/internal/amxx"
+	"github.com/wopox1337/go-amxx-compiler/internal/console"
 	"github.com/wopox1337/go-amxx-compiler/internal/engine"
 )
 
@@ -41,50 +42,50 @@ func main() {
 }
 
 func run(args []string) int {
-	fmt.Print(banner)
+	fmt.Fprint(console.Stdout, banner)
 	if len(args) < 2 {
-		fmt.Print("Usage: <file.sma> [options]\nUse -? or --help to see full options\n\n")
+		fmt.Fprint(console.Stdout, "Usage: <file.sma> [options]\nUse -? or --help to see full options\n\n")
 		waitForKey()
 		return 1
 	}
 	if args[1] == "-?" || args[1] == "--help" {
-		fmt.Print(help, "Press any key to continue.\n")
+		fmt.Fprint(console.Stdout, help, "Press any key to continue.\n")
 		waitForKey()
 		return 0
 	}
 
 	output, err := engine.Compile(args)
 	if err != nil {
-		fmt.Println(err)
+		fmt.Fprintln(console.Stdout, err)
 		return 1
 	}
 	lookup := legacyOutputName(args[1:])
 	if lookup == "" {
-		fmt.Println("Could not locate the output file.")
+		fmt.Fprintln(console.Stdout, "Could not locate the output file.")
 		return 1
 	}
 	if strings.Contains(lookup, ".asm") {
-		fmt.Println("Assembler output succeeded.")
+		fmt.Fprintln(console.Stdout, "Assembler output succeeded.")
 		return 0
 	}
 	if output.Image == "" || filepath.Clean(lookup) != filepath.Clean(output.Image) {
-		fmt.Printf("Could not locate output file %s (compile failed).\n", lookup)
+		fmt.Fprintf(console.Stdout, "Could not locate output file %s (compile failed).\n", lookup)
 		return 1
 	}
 
 	image, err := os.ReadFile(output.Image)
 	if err != nil {
-		fmt.Printf("Could not locate output file %s (compile failed).\n", output.Image)
+		fmt.Fprintf(console.Stdout, "Could not locate output file %s (compile failed).\n", output.Image)
 		return 1
 	}
 	defer os.Remove(output.Image)
 
 	plugin := strings.TrimSuffix(output.Image, filepath.Ext(output.Image)) + ".amxx"
 	if err := writePlugin(plugin, image); err != nil {
-		fmt.Printf("Error trying to write file %s.\n", plugin)
+		fmt.Fprintf(console.Stdout, "Error trying to write file %s.\n", plugin)
 		return 1
 	}
-	fmt.Println("Done.")
+	fmt.Fprintln(console.Stdout, "Done.")
 	return 0
 }
 
@@ -126,11 +127,18 @@ func waitForKey() {
 }
 
 func writePlugin(filename string, image []byte) error {
-	file, err := os.CreateTemp(filepath.Dir(filename), ".amxxpc-*")
+	dir, err := os.MkdirTemp(filepath.Dir(filename), ".amxxpc-*")
 	if err != nil {
 		return err
 	}
-	defer os.Remove(file.Name())
+	defer os.Remove(dir)
+	temp := filepath.Join(dir, "plugin.amxx")
+	file, err := os.OpenFile(temp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o666)
+	if err != nil {
+		return err
+	}
+	defer os.Remove(temp)
+
 	err = amxx.WritePlugin(file, image)
 	closeErr := file.Close()
 	if err != nil {
@@ -139,5 +147,10 @@ func writePlugin(filename string, image []byte) error {
 	if closeErr != nil {
 		return closeErr
 	}
-	return os.Rename(file.Name(), filename)
+	if info, err := os.Stat(filename); err == nil && info.Mode().IsRegular() {
+		if err := os.Chmod(temp, info.Mode().Perm()); err != nil {
+			return err
+		}
+	}
+	return os.Rename(temp, filename)
 }

@@ -44,11 +44,14 @@ func TestCompiler(t *testing.T) {
 	}{
 		{name: "default", input: source, exit: 0, artifact: "result.amxx", diagnostic: "Done."},
 		{name: "no debug", input: source, options: []string{"-d0"}, exit: 0, artifact: "result.amxx"},
+		{name: "bounds checks", input: source, options: []string{"-d1"}, exit: 0, artifact: "result.amxx"},
+		{name: "cross reference", input: source, options: []string{"-rresult.xml"}, exit: 0, artifact: "result.xml"},
 		{name: "unoptimized", input: source, options: []string{"-d3"}, exit: 0, artifact: "result.amxx"},
 		{name: "compact", input: source, options: []string{"-C+"}, exit: 0, artifact: "result.amxx"},
 		{name: "assembly", input: source, options: []string{"-a"}, exit: 1, artifact: "result.asm"},
 		{name: "listing", input: source, options: []string{"-l"}, exit: 1, artifact: "result.lst"},
 		{name: "error", input: "#include <missing_header>\n", exit: 1, diagnostic: "fatal error 100"},
+		{name: "error log", input: "#include <missing_header>\n", options: []string{"-eresult.err"}, exit: 1, artifact: "result.err"},
 		{name: "warning", input: "public fn() {\n    new unused;\n    return 0;\n}\n", exit: 0, artifact: "result.amxx", diagnostic: "warning 203"},
 		{name: "warnings as errors", input: "public fn() {\n    new unused;\n    return 0;\n}\n", options: []string{"-E"}, exit: 1, diagnostic: "error 203"},
 	} {
@@ -69,6 +72,30 @@ func TestCompiler(t *testing.T) {
 				compare(t, got, want)
 			}
 		})
+	}
+}
+
+func TestIncludeBesideExecutable(t *testing.T) {
+	binaryPath := buildCompiler(t)
+	root := t.TempDir()
+	include := filepath.Join(root, "include")
+	if err := os.Mkdir(include, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	writeFile(t, filepath.Join(include, "fixture.inc"), "#define BASE 100\n")
+	executable := filepath.Join(root, filepath.Base(binaryPath))
+	binaryData, err := os.ReadFile(binaryPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(executable, binaryData, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "source.sma"), "#include <fixture>\npublic fn() {\n    return BASE;\n}\n")
+	result := runCompiler(t, executable, dir, []string{"source.sma", "-oresult"})
+	if result.exit != 0 || len(result.files["result.amxx"]) == 0 {
+		t.Fatalf("compiler could not find include files beside the executable: %s", result.stdout)
 	}
 }
 
@@ -96,6 +123,7 @@ func TestUpstreamCorpus(t *testing.T) {
 		name := strings.TrimPrefix(filename, filepath.Join(upstream, "plugins")+string(os.PathSeparator))
 		for _, mode := range []string{"-d0", "-d2", "-d3", "-C+"} {
 			t.Run(name+"/"+mode, func(t *testing.T) {
+				t.Parallel()
 				dir := t.TempDir()
 				args := []string{filename, mode, "-i" + filepath.Join(upstream, "plugins", "include"), "-oresult"}
 				want := runCompiler(t, reference, dir, args)

@@ -1690,22 +1690,6 @@ type HashEntry = struct {
 
 /* main documentation */
 
-func inst_datetime_defines(tls *compilerContext) {
-	bp := tls.Alloc(144)
-	defer tls.Free(144)
-	var curtime uintptr
-	var _ /* date at bp+0 */ [64]int8
-	var _ /* ltime at bp+64 */ [64]int8
-	var _ /* td at bp+128 */ time_t
-	_ = curtime
-	libc.Xtime(tls.TLS, bp+128)
-	curtime = libc.Xlocaltime(tls.TLS, bp+128)
-	libc.Xstrftime(tls.TLS, bp, uint64(31), __ccgo_ts, curtime)
-	libc.Xstrftime(tls.TLS, bp+64, uint64(31), __ccgo_ts+11, curtime)
-	insert_subst(tls, __ccgo_ts+22, bp, int32(8))
-	insert_subst(tls, __ccgo_ts+31, bp+64, int32(8))
-}
-
 func inst_file_name(tls *compilerContext, file uintptr, strip_path int32) {
 	bp := tls.Alloc(4112)
 	defer tls.Free(4112)
@@ -1826,7 +1810,7 @@ func pc_compile(tls *compilerContext, argc int32, argv uintptr) (r int32) {
 		libc.Xstrcpy(tls.TLS, uintptr(unsafe.Pointer(&tls.state.binfname)), uintptr(unsafe.Pointer(&tls.state.outfname)))
 		set_extension(tls, uintptr(unsafe.Pointer(&tls.state.binfname)), __ccgo_ts+75, int32(TRUE))
 		if libc.Xstrlen(tls.TLS, uintptr(unsafe.Pointer(&tls.state.errfname))) != uint64(0) {
-			libc.Xremove(tls.TLS, uintptr(unsafe.Pointer(&tls.state.errfname)))
+			removeCompilerFile(tls, uintptr(unsafe.Pointer(&tls.state.errfname)))
 		} else {
 			if tls.state.verbosity > 0 {
 				setcaption(tls)
@@ -2117,7 +2101,7 @@ func pc_compile(tls *compilerContext, argc int32, argv uintptr) (r int32) {
 
 	if tls.state.inpfname != libc.UintptrFromInt32(0) {
 		if get_sourcefile(tls, int32(1)) != libc.UintptrFromInt32(0) {
-			libc.Xremove(tls.TLS, tls.state.inpfname)
+			removeCompilerFile(tls, tls.state.inpfname)
 		} /* the "input file" was in fact a temporary file */
 		libc.Xfree(tls.TLS, tls.state.inpfname)
 	} /* if */
@@ -2705,65 +2689,6 @@ func setopt(tls *compilerContext, argc int32, argv uintptr, oname uintptr, ename
 	if get_sourcefile(tls, 0) == libc.UintptrFromInt32(0) {
 		about(tls)
 	}
-}
-
-func setconfig(tls *compilerContext, root uintptr) {
-	bp := tls.Alloc(4112)
-	defer tls.Free(4112)
-	var base, ptr, v1, v2 uintptr
-	var len1 int32
-	var v3 bool
-	var _ /* path at bp+0 */ [4096]int8
-	_, _, _, _, _, _ = base, len1, ptr, v1, v2, v3
-	/* add the default "include" directory */
-	if root != libc.UintptrFromInt32(0) {
-		libc.Xstrncpy(tls.TLS, bp, root, uint64(4096))
-	} /* path + filename (hopefully) */
-	/* terminate just behind last \ or : */
-	v1 = libc.Xstrrchr(tls.TLS, bp, int32('/'))
-	ptr = v1
-	if v3 = v1 != libc.UintptrFromInt32(0); !v3 {
-		v2 = libc.Xstrchr(tls.TLS, bp, int32(':'))
-		ptr = v2
-	}
-	if v3 || v2 != libc.UintptrFromInt32(0) {
-		/* If there is no "\" or ":", the string probably does not contain the
-		 * path; so we just don't add it to the list in that case
-		 */
-		*(*int8)(__ccgo_ptr(ptr + libc.UintptrFromInt32(1))) = int8('\000')
-		base = ptr
-		libc.Xstrcat(tls.TLS, bp, __ccgo_ts+894)
-		len1 = libc.Int32FromUint64(libc.Xstrlen(tls.TLS, bp))
-		(*(*[4096]int8)(__ccgo_ptr(bp)))[len1] = int8('/')
-		(*(*[4096]int8)(__ccgo_ptr(bp)))[len1+int32(1)] = int8('\000')
-		/* see if it exists */
-		if libc.Xaccess(tls.TLS, bp, 0) != 0 && int32(*(*int8)(__ccgo_ptr(base))) == int32('/') {
-			/* There is no "include" directory below the directory where the compiler
-			 * is found. This typically means that the compiler is in a "bin" sub-directory
-			 * and the "include" is below the *parent*. So find the parent...
-			 */
-			*(*int8)(__ccgo_ptr(base)) = int8('\000')
-			v1 = libc.Xstrrchr(tls.TLS, bp, int32('/'))
-			ptr = v1
-			if v1 != libc.UintptrFromInt32(0) {
-				*(*int8)(__ccgo_ptr(ptr + libc.UintptrFromInt32(1))) = int8('\000')
-				libc.Xstrcat(tls.TLS, bp, __ccgo_ts+894)
-				len1 = libc.Int32FromUint64(libc.Xstrlen(tls.TLS, bp))
-				(*(*[4096]int8)(__ccgo_ptr(bp)))[len1] = int8('/')
-				(*(*[4096]int8)(__ccgo_ptr(bp)))[len1+int32(1)] = int8('\000')
-			} else {
-				*(*int8)(__ccgo_ptr(base)) = int8('/')
-			} /* if */
-		} /* if */
-		insert_path(tls, bp)
-		/* same for the codepage root */
-		if ptr != 0 {
-			*(*int8)(__ccgo_ptr(ptr)) = int8('\000')
-		}
-		if !(cp_path(tls, bp, __ccgo_ts+902) != 0) {
-			error1(tls, int32(109), libc.VaList(bp+4104, bp))
-		} /* codepage path */
-	} /* if */
 }
 
 func setcaption(tls *compilerContext) {
@@ -19871,7 +19796,7 @@ func assembleImage(tls *compilerContext, fout uintptr, fin uintptr) (r int32) {
 		if !(nameofs < int64((*(*AMX_HEADER)(__ccgo_ptr(bp))).Fcod)) {
 			break
 		}
-		libc.Xputc(tls.TLS, 0, fout)
+		writeBinaryPadding(tls, fout)
 		goto _21
 	_21:
 		;
@@ -23400,7 +23325,7 @@ func pc_printf(tls *compilerContext, message uintptr, va uintptr) (r int32) {
 	var ret int32
 	_, _ = argptr, ret
 	argptr = va
-	ret = libc.Xvprintf(tls.TLS, message, argptr)
+	ret = writeDiagnostic(tls, message, argptr)
 	_ = argptr
 	return ret
 }
@@ -23444,7 +23369,7 @@ func pc_error(tls *compilerContext, number int32, message uintptr, filename uint
 			pc_printf(tls, __ccgo_ts+18422, libc.VaList(bp+8, filename, lastline, pre, number))
 		}
 	} /* if */
-	libc.Xvprintf(tls.TLS, message, argptr)
+	writeDiagnostic(tls, message, argptr)
 	return 0
 }
 
@@ -23535,36 +23460,12 @@ var __func__183 = [12]int8{'p', 'c', '_', 'r', 'e', 's', 'e', 't', 'a', 's', 'm'
 //	/* Should return a pointer, which is used as a "magic cookie" to all I/O
 //	 * functions; return NULL for failure.
 //	 */
-func pc_openbin(tls *compilerContext, filename uintptr) (r uintptr) {
-	return libc.Xfopen(tls.TLS, filename, __ccgo_ts+240)
-}
-
-func pc_closebin(tls *compilerContext, handle uintptr, deletefile int32) {
-	libc.Xfclose(tls.TLS, handle)
-	if deletefile != 0 {
-		libc.Xremove(tls.TLS, uintptr(unsafe.Pointer(&tls.state.binfname)))
-	}
-}
-
 // C documentation
 //
 //	/* pc_resetbin()
 //	 * Can seek to any location in the file.
 //	 * The offset is always from the start of the file.
 //	 */
-func pc_resetbin(tls *compilerContext, handle uintptr, offset int64) {
-	libc.Xfflush(tls.TLS, handle)
-	libc.Xfseek(tls.TLS, handle, offset, 0)
-}
-
-func pc_writebin(tls *compilerContext, handle uintptr, buffer uintptr, size int32) (r int32) {
-	return libc.BoolInt32(libc.Int32FromUint64(libc.Xfwrite(tls.TLS, buffer, uint64(1), libc.Uint64FromInt32(size), handle)) == size)
-}
-
-func pc_lengthbin(tls *compilerContext, handle uintptr) (r int64) {
-	return libc.Xftell(tls.TLS, handle)
-}
-
 /* still undefined, try a common alternative name */
 /* no _MAX_PATH and no MAX_PATH, perhaps it is in limits.h */
 

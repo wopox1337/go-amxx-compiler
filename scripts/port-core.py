@@ -12,8 +12,12 @@ def replace_once(text, old, new):
     return text.replace(old, new)
 
 
-def adapt(text):
+def adapt(text, windows):
     text = text.replace("tls.Longjmp(", "jump(")
+    text = text.replace("libc.Xvprintf(tls,", "writeDiagnostic(tls,")
+    text = replace_once(text, "libc.Xputc(tls, 0, fout)", "writeBinaryPadding(tls, fout)")
+    for remove in ("libc.Xremove", "libc.X_unlink"):
+        text = text.replace(remove + "(tls,", "removeCompilerFile(tls,")
     text = replace_once(
         text,
         "\tv1 = libc.Xsetjmp(tls, uintptr(unsafe.Pointer(&errbuf)))\n"
@@ -54,13 +58,16 @@ def adapt(text):
     # Debug structures must use their packed wire layout on every platform.
     text = replace_once(text, "append_dbginfo(tls, fout)", "appendDebugInfo(tls, fout)")
     replaced = (
-        "append_dbginfo",
+        "append_dbginfo", "setconfig", "inst_datetime_defines",
         "pc_opensrc", "pc_createsrc", "pc_closesrc", "pc_resetsrc",
         "pc_readsrc", "pc_writesrc", "pc_getpossrc", "pc_eofsrc",
         "pc_openasm", "pc_closeasm", "pc_resetasm", "pc_writeasm", "pc_readasm",
+        "pc_openbin", "pc_closebin", "pc_resetbin", "pc_writebin", "pc_lengthbin",
         "mfcreate", "mfclose", "mfdump", "mflength", "mfseek", "mfgets", "mfputs", "mfread", "mfwrite",
         "memfile_creat", "memfile_destroy", "memfile_seek", "memfile_tell", "memfile_read", "memfile_write",
     )
+    if windows:
+        replaced += ("pawn_temp_source", "pawn_strtok", "pawn_notify", "pawn_changedir", "pawn_iswindow")
     for name in replaced:
         text, count = re.subn(rf"(?ms)^func {name}\(.*?^}}\n\n", "", text)
         if count != 1:
@@ -71,4 +78,4 @@ def adapt(text):
 
 if __name__ == "__main__":
     path = Path(sys.argv[1])
-    path.write_text(adapt(path.read_text()))
+    path.write_text(adapt(path.read_text(), path.name.startswith("core_windows_")))

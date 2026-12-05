@@ -2,12 +2,16 @@
 # Regenerate the Go translation from the pinned upstream tree.
 set -eu
 
-if [ "$#" -ne 1 ]; then
-    printf '%s\n' "Usage: $0 AMXMODX_CHECKOUT" >&2
+if [ "$#" -lt 1 ]; then
+    printf '%s\n' "Usage: $0 AMXMODX_CHECKOUT [GOOS/GOARCH ...]" >&2
     exit 2
 fi
 
 upstream=$(cd "$1" && pwd)
+shift
+if [ "$#" -eq 0 ]; then
+    set -- linux/amd64 linux/arm64 darwin/amd64 darwin/arm64
+fi
 revision=edfa842d75d261bce362d40642a8c9731f75529e
 if [ "$(git -C "$upstream" rev-parse HEAD)" != "$revision" ]; then
     printf 'Expected AMX Mod X revision %s\n' "$revision" >&2
@@ -45,15 +49,30 @@ text = text.replace("pc_readsrc(fsrc,tstring,sizeof tstring);",
 path.write_text(text)
 PY
 
-for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
+translation_dir=$PWD
+for target do
     goos=${target%/*}
     goarch=${target#*/}
     filename=core_${goos}_${goarch}.go
+    cpp=
     platform_flags=
-    if [ "$goos" = linux ]; then
-        platform_flags=-DLINUX
-    fi
-    GOOS="$goos" GOARCH="$goarch" "$scratch/ccgo" \
+    cd "$translation_dir"
+    case "$target" in
+        linux/amd64|linux/arm64) platform_flags=-DLINUX ;;
+        darwin/amd64|darwin/arm64) ;;
+        windows/amd64)
+            : "${AMXX_MINGW_CC:?set AMXX_MINGW_CC to an x86_64 MinGW C preprocessor}"
+            mkdir "$scratch/windows"
+            cp ./*.[ch] ./*.scp "$scratch/windows/"
+            cp "$root/go.mod" "$root/go.sum" "$scratch/windows/"
+            cd "$scratch/windows"
+            python3 "$root/scripts/prepare-windows.py"
+            cpp="$root/scripts/mingw-preprocess.py"
+            platform_flags="-Dremove=_unlink -Dstricmp=_stricmp"
+            ;;
+        *) printf 'Unsupported target %s\n' "$target" >&2; exit 2 ;;
+    esac
+    CCGO_CPP="$cpp" GOOS="$goos" GOARCH="$goarch" "$scratch/ccgo" \
         --package-name=engine --no-packed-warning \
         -DHAVE_STDINT_H -D_GNU_SOURCE -DNO_MAIN $platform_flags -I. -o "$filename" \
         sc1.c sc2.c sc3.c sc4.c sc5.c sc6.c sc7.c scvars.c scmemfil.c \
@@ -61,6 +80,5 @@ for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
     python3 "$root/scripts/port-core.py" "$filename"
     "$scratch/corestate" "$filename"
     gofmt -w "$filename"
+    cp "$filename" "$root/internal/engine/"
 done
-
-cp core_*.go "$root/internal/engine/"

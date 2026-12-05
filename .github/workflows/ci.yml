@@ -12,8 +12,11 @@ jobs:
   test:
     strategy:
       matrix:
-        runner: [ubuntu-24.04, macos-15]
+        runner: [ubuntu-24.04, macos-15, windows-2025]
     runs-on: ${{ matrix.runner }}
+    defaults:
+      run:
+        shell: bash
     env:
       CGO_ENABLED: '0'
     steps:
