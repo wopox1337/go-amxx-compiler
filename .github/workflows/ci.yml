@@ -1,0 +1,52 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.runner }}
+    env:
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: test -z "$(gofmt -l cmd internal)"
+      - run: go test ./...
+      - run: go build ./cmd/amxxpc
+      - run: go vet ./cmd/... ./internal/amxx ./internal/compat
+
+  compatibility:
+    runs-on: ubuntu-24.04
+    env:
+      CGO_ENABLED: '0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Install 32-bit compiler and zlib
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-multilib g++-multilib lib32z1-dev
+      - name: Build reference compiler
+        run: |
+          git init "$RUNNER_TEMP/amxx-upstream"
+          git -C "$RUNNER_TEMP/amxx-upstream" fetch --depth 1 https://github.com/alliedmodders/amxmodx.git edfa842d75d261bce362d40642a8c9731f75529e
+          git -C "$RUNNER_TEMP/amxx-upstream" checkout --detach FETCH_HEAD
+          scripts/build-reference.sh "$RUNNER_TEMP/amxx-upstream" "$RUNNER_TEMP/amxx-reference"
+      - name: Compare compiler behavior
+        run: |
+          export AMXX_UPSTREAM="$RUNNER_TEMP/amxx-upstream"
+          export AMXX_REFERENCE="$RUNNER_TEMP/amxx-reference/amxxpc"
+          go test -count=1 ./internal/compat
