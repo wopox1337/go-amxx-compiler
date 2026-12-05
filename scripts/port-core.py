@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Adapt ccgo output at the Go boundaries of the Pawn compiler."""
+
+import re
+import sys
+from pathlib import Path
+
+
+def replace_once(text, old, new):
+    if text.count(old) != 1:
+        raise ValueError(f"expected exactly one occurrence of {old!r}")
+    return text.replace(old, new)
+
+
+def adapt(text):
+    text = text.replace("tls.Longjmp(", "jump(")
+    text = replace_once(
+        text,
+        "\tv1 = libc.Xsetjmp(tls, uintptr(unsafe.Pointer(&errbuf)))\n"
+        "\tjmpcode = v1\n\tif v1 != 0 {\n\t\tgoto cleanup\n\t}",
+        "\tjmpcode = catch(uintptr(unsafe.Pointer(&errbuf)), func() {",
+    )
+    start = text.index("\tjmpcode = catch(")
+    end = text.index("\ncleanup:\n\t;", start)
+    text = (
+        text[:start]
+        + text[start:end].replace("goto cleanup", "return")
+        + "\n\t})"
+        + text[end + len("\ncleanup:\n\t;") :]
+    )
+
+    # The assembler and stack size check can also raise a fatal diagnostic.
+    start = text.index("\t/* write the binary file (the file is already open) */", start)
+    end = text.index("\n\tif inpfname !=", start)
+    text = (
+        text[:start]
+        + "\tjmpcode = max(jmpcode, catch(uintptr(unsafe.Pointer(&errbuf)), func() {\n"
+        + text[start:end]
+        + "\n\t}))"
+        + text[end:]
+    )
+
+    # Go restarts the assembler at its entry point after a compaction failure.
+    text = replace_once(text, "func assemble(", "func assembleImage(")
+    start = text.index("\t/* if compression failed, restart the assembly")
+    end = text.index("\t/* verify that the opcode", start)
+    text = text[:start] + text[end:]
+
+    # Debug structures must use their packed wire layout on every platform.
+    text = replace_once(text, "append_dbginfo(tls, fout)", "appendDebugInfo(tls, fout)")
+    text, count = re.subn(r"(?ms)^func append_dbginfo\(.*?^}\n\n", "", text)
+    if count != 1:
+        raise ValueError("could not replace the generated debug encoder")
+    return text
+
+
+if __name__ == "__main__":
+    path = Path(sys.argv[1])
+    path.write_text(adapt(path.read_text()))
