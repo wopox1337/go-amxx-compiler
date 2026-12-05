@@ -10,10 +10,8 @@ import (
 
 // Output describes the artifacts and exit status of one compiler invocation.
 type Output struct {
-	Code     int
-	Image    string
-	Assembly string
-	Listing  string
+	Code  int
+	Image string
 }
 
 // Compile runs the Pawn compiler with argv including its program name.
@@ -32,15 +30,7 @@ func Compile(argv []string) (Output, error) {
 	}
 
 	output := Output{Code: int(pc_compile(tls, int32(len(argv)), uintptr(unsafe.Pointer(&pointers[0]))))}
-	if output.Code > 1 {
-		return output, nil
-	}
-	switch {
-	case sc_listing != 0:
-		output.Listing = libc.GoString(uintptr(unsafe.Pointer(&outfname[0])))
-	case sc_asmfile != 0:
-		output.Assembly = libc.GoString(uintptr(unsafe.Pointer(&outfname[0])))
-	default:
+	if output.Code <= 1 && sc_listing == 0 && sc_asmfile == 0 {
 		output.Image = libc.GoString(uintptr(unsafe.Pointer(&binfname[0])))
 	}
 	return output, nil
