@@ -22,20 +22,39 @@ mkdir "$scratch/zlib"
 printf '#include <zlib.h>\n' > "$scratch/zlib/zlib.h"
 printf '#define AMXX_VERSION "1.10.0"\n' > "$scratch/amxmodx_version.h"
 
+# Build from the pinned revision even when the checkout has local edits.
+git -C "$upstream" archive "$revision" compiler | tar -xf - -C "$scratch"
+abi_flags=
+platform_flags=
 case $(uname -s) in
-    Darwin) library=amxxpc32.dylib; library_flags=-dynamiclib; loader_flags= ;;
-    Linux) library=amxxpc32.so; library_flags=-shared; loader_flags=-ldl ;;
+    Darwin)
+        library=amxxpc32.dylib
+        library_flags=-dynamiclib
+        loader_flags=
+        # The official compiler uses an ILP32 ABI even though this local
+        # macOS toolchain uses LP64. Preserve the two public cell constants.
+        sed -i '' -e 's/"cellmax",LONG_MAX/"cellmax",INT32_MAX/' \
+            -e 's/"cellmin",LONG_MIN/"cellmin",INT32_MIN/' \
+            "$scratch/compiler/libpc300/sc1.c"
+        ;;
+    Linux)
+        library=amxxpc32.so
+        library_flags=-shared
+        loader_flags=-ldl
+        platform_flags=-DLINUX
+        abi_flags=-m32
+        ;;
     *) printf '%s\n' 'The reference build supports Linux and macOS.' >&2; exit 2 ;;
 esac
 
-cd "$upstream/compiler/libpc300"
-"${CC:-cc}" $library_flags -std=gnu99 -fPIC -O0 -g \
+cd "$scratch/compiler/libpc300"
+"${CC:-cc}" $abi_flags $library_flags -std=gnu99 -fPIC -O0 -g \
     -Wno-implicit-function-declaration -Wno-int-conversion \
-    -DNO_MAIN -DPAWNC_DLL -DHAVE_STDINT_H -D_GNU_SOURCE -I. \
+    -DNO_MAIN -DPAWNC_DLL -DHAVE_STDINT_H -D_GNU_SOURCE $platform_flags -I. \
     sc1.c sc2.c sc3.c sc4.c sc5.c sc6.c sc7.c scvars.c scmemfil.c \
     scstate.c sclist.c sci18n.c pawncc.c libpawnc.c prefix.c memfile.c sp_symhash.c \
     -lm -o "$build/$library"
 
-cd "$upstream/compiler/amxxpc"
-"${CXX:-c++}" -std=c++11 -O0 -g -DAMX_ANSIONLY -DAMX_ALIGN -I"$scratch" \
+cd "$scratch/compiler/amxxpc"
+"${CXX:-c++}" $abi_flags -std=c++11 -O0 -g -DAMX_ANSIONLY -DAMX_ALIGN -I"$scratch" \
     amxxpc.cpp amx.cpp Binary.cpp -lz $loader_flags -o "$build/amxxpc"

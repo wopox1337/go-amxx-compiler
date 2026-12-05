@@ -1,0 +1,308 @@
+package compat
+
+import (
+	"bytes"
+	"compress/zlib"
+	"context"
+	"encoding/binary"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"sort"
+	"strings"
+	"testing"
+	"time"
+)
+
+const source = `#include "numbers.inc"
+native log_amx(const message[], any:...);
+new g_Data[] = { ITEM(1), ITEM(2), ITEM(3) };
+public plugin_init() {
+    new total;
+    for (new i = 0; i < sizeof g_Data; i++) {
+        total += g_Data[i];
+    }
+    log_amx("total = %d", total);
+    return total;
+}
+`
+
+func TestCompiler(t *testing.T) {
+	goCompiler := buildCompiler(t)
+	reference := os.Getenv("AMXX_REFERENCE")
+	if reference != "" {
+		reference = absolute(t, reference)
+	}
+	for _, tc := range []struct {
+		name, input string
+		options     []string
+		exit        int
+		artifact    string
+		diagnostic  string
+	}{
+		{name: "default", input: source, exit: 0, artifact: "result.amxx", diagnostic: "Done."},
+		{name: "no debug", input: source, options: []string{"-d0"}, exit: 0, artifact: "result.amxx"},
+		{name: "unoptimized", input: source, options: []string{"-d3"}, exit: 0, artifact: "result.amxx"},
+		{name: "compact", input: source, options: []string{"-C+"}, exit: 0, artifact: "result.amxx"},
+		{name: "assembly", input: source, options: []string{"-a"}, exit: 1, artifact: "result.asm"},
+		{name: "listing", input: source, options: []string{"-l"}, exit: 1, artifact: "result.lst"},
+		{name: "error", input: "#include <missing_header>\n", exit: 1, diagnostic: "fatal error 100"},
+		{name: "warning", input: "public fn() {\n    new unused;\n    return 0;\n}\n", exit: 0, artifact: "result.amxx", diagnostic: "warning 203"},
+		{name: "warnings as errors", input: "public fn() {\n    new unused;\n    return 0;\n}\n", options: []string{"-E"}, exit: 1, diagnostic: "error 203"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeFile(t, filepath.Join(dir, "source.sma"), tc.input)
+			writeFile(t, filepath.Join(dir, "numbers.inc"), "#define ITEM(%1) ((%1) + 10)\n")
+			args := append([]string{"source.sma", "-oresult"}, tc.options...)
+			got := runCompiler(t, goCompiler, dir, args)
+			if got.exit != tc.exit || !strings.Contains(got.stdout, tc.diagnostic) {
+				t.Fatalf("exit %d, want %d and %q in output\n%s", got.exit, tc.exit, tc.diagnostic, got.stdout)
+			}
+			if tc.artifact != "" && len(got.files[tc.artifact]) == 0 {
+				t.Fatalf("missing %s", tc.artifact)
+			}
+			if reference != "" {
+				want := runCompiler(t, reference, dir, args)
+				compare(t, got, want)
+			}
+		})
+	}
+}
+
+func TestUpstreamCorpus(t *testing.T) {
+	reference, upstream := os.Getenv("AMXX_REFERENCE"), os.Getenv("AMXX_UPSTREAM")
+	if reference == "" || upstream == "" {
+		t.Skip("set AMXX_REFERENCE and AMXX_UPSTREAM to run the upstream corpus")
+	}
+	reference, upstream = absolute(t, reference), absolute(t, upstream)
+	goCompiler := buildCompiler(t)
+
+	var sources []string
+	for _, glob := range []string{"*.sma", "*/*.sma"} {
+		matches, err := filepath.Glob(filepath.Join(upstream, "plugins", glob))
+		if err != nil {
+			t.Fatal(err)
+		}
+		sources = append(sources, matches...)
+	}
+	if len(sources) == 0 {
+		t.Fatal("no upstream scripts found")
+	}
+	sort.Strings(sources)
+	for _, filename := range sources {
+		name := strings.TrimPrefix(filename, filepath.Join(upstream, "plugins")+string(os.PathSeparator))
+		for _, mode := range []string{"-d0", "-d2", "-d3", "-C+"} {
+			t.Run(name+"/"+mode, func(t *testing.T) {
+				dir := t.TempDir()
+				args := []string{filename, mode, "-i" + filepath.Join(upstream, "plugins", "include"), "-oresult"}
+				want := runCompiler(t, reference, dir, args)
+				got := runCompiler(t, goCompiler, dir, args)
+				compare(t, got, want)
+			})
+		}
+	}
+}
+
+type result struct {
+	exit   int
+	stdout string
+	files  map[string][]byte
+}
+
+func runCompiler(t *testing.T, compiler, dir string, args []string) result {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, compiler, args...)
+	cmd.Dir = dir
+	// The native reference loads its compiler shared library at startup.
+	libraryDir := filepath.Dir(compiler)
+	cmd.Env = append(os.Environ(), "DYLD_LIBRARY_PATH="+libraryDir, "LD_LIBRARY_PATH="+libraryDir)
+	out, err := cmd.CombinedOutput()
+	if ctx.Err() != nil {
+		t.Fatalf("%s %v: %v\n%s", compiler, args, ctx.Err(), out)
+	}
+	code := 0
+	if err != nil {
+		if exit, ok := err.(*exec.ExitError); ok {
+			code = exit.ExitCode()
+		} else {
+			t.Fatal(err)
+		}
+	}
+	artifacts, err := filepath.Glob(filepath.Join(dir, "result.*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	files := make(map[string][]byte, len(artifacts))
+	for _, filename := range artifacts {
+		data, err := os.ReadFile(filename)
+		if err != nil {
+			t.Fatal(err)
+		}
+		files[filepath.Base(filename)] = data
+		if err := os.Remove(filename); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return result{code, string(out), files}
+}
+
+func compare(t *testing.T, got, want result) {
+	t.Helper()
+	if got.exit != want.exit {
+		t.Errorf("exit %d, want %d", got.exit, want.exit)
+	}
+	if got.stdout != want.stdout {
+		t.Errorf("output\ngot:\n%s\nwant:\n%s", got.stdout, want.stdout)
+	}
+	for name, expected := range want.files {
+		actual, ok := got.files[name]
+		if !ok {
+			t.Errorf("missing artifact %s", name)
+			continue
+		}
+		if filepath.Ext(name) == ".amxx" {
+			actualMeta, actualImage := decodePlugin(t, actual)
+			expectedMeta, expectedImage := decodePlugin(t, expected)
+			if actualMeta != expectedMeta {
+				t.Errorf("metadata %v, want %v", actualMeta, expectedMeta)
+			}
+			end := debugEnd(t, expectedImage)
+			for _, b := range actualImage[min(end, len(actualImage)):] {
+				if b != 0 {
+					t.Error("nonzero bytes in AMX debug padding")
+					break
+				}
+			}
+			actual = actualImage[:min(end, len(actualImage))]
+			expected = expectedImage[:end]
+		}
+		if !bytes.Equal(actual, expected) {
+			n := min(len(actual), len(expected))
+			offset := 0
+			for offset < n && actual[offset] == expected[offset] {
+				offset++
+			}
+			t.Errorf("%s differs at byte %d (got %d bytes, want %d)", name, offset, len(actual), len(expected))
+		}
+	}
+	for name := range got.files {
+		if _, ok := want.files[name]; !ok {
+			t.Errorf("unexpected artifact %s", name)
+		}
+	}
+}
+
+func decodePlugin(t *testing.T, data []byte) ([8]byte, []byte) {
+	t.Helper()
+	const headerSize = 24
+	if len(data) < headerSize || string(data[:8]) != "XXMA\x00\x03\x01\x04" ||
+		binary.LittleEndian.Uint32(data[20:24]) != headerSize ||
+		uint64(binary.LittleEndian.Uint32(data[8:12])) != uint64(len(data)-headerSize) {
+		t.Fatal("invalid 32-bit AMXX container")
+	}
+	reader, err := zlib.NewReader(bytes.NewReader(data[headerSize:]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	image, err := io.ReadAll(reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if uint64(binary.LittleEndian.Uint32(data[12:16])) != uint64(len(image)) {
+		t.Fatal("AMXX header and decompressed image disagree on image size")
+	}
+	return [8]byte(data[12:20]), image
+}
+
+// debugEnd locates the last actual debug record. The original C++ wrapper
+// includes trailing bytes from an oversized read of the debug section.
+func debugEnd(t *testing.T, image []byte) int {
+	t.Helper()
+	fail := func() { t.Fatal("invalid AMX debug records") }
+	u16 := binary.LittleEndian.Uint16
+	u32 := binary.LittleEndian.Uint32
+	if len(image) < 56 || u16(image[4:]) != 0xf1e0 {
+		fail()
+	}
+	if u16(image[8:])&2 == 0 {
+		return len(image)
+	}
+	start := int(u32(image))
+	if start < 56 || start > len(image)-22 || u16(image[start+4:]) != 0xf1ef {
+		fail()
+	}
+	header, offset := image[start:start+22], start+22
+
+	skip := func(n int) {
+		offset += n
+		if offset > len(image) {
+			fail()
+		}
+	}
+	skipName := func() {
+		n := bytes.IndexByte(image[offset:], 0)
+		if n < 0 {
+			fail()
+		}
+		skip(n + 1)
+	}
+
+	for range u16(header[10:]) {
+		skip(4)
+		skipName()
+	}
+	skip(8 * int(u16(header[12:])))
+	for range u16(header[14:]) {
+		skip(18)
+		dimensions := int(u16(image[offset-2:]))
+		skipName()
+		skip(6 * dimensions)
+	}
+	for i, size := range []int{2, 6, 4} {
+		for range u16(header[16+i*2:]) {
+			skip(size)
+			skipName()
+		}
+	}
+	return offset
+}
+
+func buildCompiler(t *testing.T) string {
+	t.Helper()
+	if path := os.Getenv("AMXX_GO_COMPILER"); path != "" {
+		return absolute(t, path)
+	}
+	path := filepath.Join(t.TempDir(), "amxxpc")
+	if strings.EqualFold(filepath.Ext(os.Args[0]), ".exe") {
+		path += ".exe"
+	}
+	cmd := exec.CommandContext(t.Context(), "go", "build", "-o", path, "./cmd/amxxpc")
+	cmd.Dir = "../.."
+	cmd.Env = append(os.Environ(), "CGO_ENABLED=0")
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatal(fmt.Errorf("build amxxpc: %w\n%s", err, out))
+	}
+	return path
+}
+
+func absolute(t *testing.T, path string) string {
+	t.Helper()
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return abs
+}
+
+func writeFile(t *testing.T, path, text string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(text), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
