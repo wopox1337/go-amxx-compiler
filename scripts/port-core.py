@@ -29,15 +29,20 @@ def adapt(text):
         + text[end + len("\ncleanup:\n\t;") :]
     )
 
-    # The assembler and stack size check can also raise a fatal diagnostic.
-    start = text.index("\t/* write the binary file (the file is already open) */", start)
-    end = text.index("\n\tif inpfname !=", start)
+    # Assembly can raise a fatal diagnostic. Close open outputs before
+    # entering the separate stack reporting phase regardless of its status.
+    open_catch = "\tjmpcode = max(jmpcode, catch(uintptr(unsafe.Pointer(&errbuf)), func() {\n"
+    close_catch = "\n\t}))\n"
+    assembly = text.index("\t/* write the binary file (the file is already open) */", start)
+    close_outputs = text.index("\n\tif outf !=", assembly)
+    report = text.index("\n\tif errnum == 0 && libc.Xstrlen", close_outputs)
+    finish = text.index("\n\tif inpfname !=", report)
     text = (
-        text[:start]
-        + "\tjmpcode = max(jmpcode, catch(uintptr(unsafe.Pointer(&errbuf)), func() {\n"
-        + text[start:end]
-        + "\n\t}))"
-        + text[end:]
+        text[:assembly]
+        + open_catch + text[assembly:close_outputs] + close_catch
+        + text[close_outputs:report] + "\n"
+        + open_catch + text[report:finish] + close_catch
+        + text[finish:]
     )
 
     # Go restarts the assembler at its entry point after a compaction failure.
@@ -50,6 +55,8 @@ def adapt(text):
     text = replace_once(text, "append_dbginfo(tls, fout)", "appendDebugInfo(tls, fout)")
     replaced = (
         "append_dbginfo",
+        "pc_opensrc", "pc_createsrc", "pc_closesrc", "pc_resetsrc",
+        "pc_readsrc", "pc_writesrc", "pc_getpossrc", "pc_eofsrc",
         "pc_openasm", "pc_closeasm", "pc_resetasm", "pc_writeasm", "pc_readasm",
         "mfcreate", "mfclose", "mfdump", "mflength", "mfseek", "mfgets", "mfputs", "mfread", "mfwrite",
         "memfile_creat", "memfile_destroy", "memfile_seek", "memfile_tell", "memfile_read", "memfile_write",

@@ -14,11 +14,27 @@ type Output struct {
 	Image string
 }
 
+type compilerFiles struct {
+	assembly   *assemblyStream
+	sources    map[uintptr]*sourceFile
+	nextSource uintptr
+}
+
+var files *compilerFiles
+
 // Compile runs the Pawn compiler with argv including its program name.
 // The underlying compiler owns process-wide state. Call Compile only once.
 func Compile(argv []string) (Output, error) {
 	tls := libc.NewTLS()
 	defer tls.Close()
+
+	files = &compilerFiles{sources: make(map[uintptr]*sourceFile)}
+	defer func() {
+		for handle := range files.sources {
+			pc_closesrc(tls, handle)
+		}
+		files = nil
+	}()
 	argvBytes := (len(argv) + 1) * int(unsafe.Sizeof(uintptr(0)))
 	argvAddress := libc.Xcalloc(tls, 1, size_t(argvBytes))
 	if argvAddress == 0 {

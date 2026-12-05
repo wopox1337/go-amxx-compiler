@@ -15,12 +15,10 @@ type assemblyStream struct {
 	offset int
 }
 
-var assemblyOutput *assemblyStream
-
 const assemblyHandle = uintptr(1)
 
 func pc_openasm(_ *libc.TLS, filename uintptr) uintptr {
-	assemblyOutput = &assemblyStream{
+	files.assembly = &assemblyStream{
 		path: libc.GoString(filename),
 		data: make([]byte, 0, 4096),
 	}
@@ -33,7 +31,7 @@ func pc_closeasm(_ *libc.TLS, handle uintptr, discard int32) {
 		// The legacy compiler treats an optional text dump as best effort.
 		_ = os.WriteFile(stream.path, stream.data, 0o666)
 	}
-	assemblyOutput = nil
+	files.assembly = nil
 }
 
 func pc_resetasm(_ *libc.TLS, handle uintptr) {
@@ -70,8 +68,8 @@ func pc_readasm(_ *libc.TLS, handle, into uintptr, size int32) uintptr {
 }
 
 func assemblyAt(handle uintptr) *assemblyStream {
-	if handle != assemblyHandle || assemblyOutput == nil {
+	if handle != assemblyHandle || files.assembly == nil {
 		panic("invalid Pawn assembly stream")
 	}
-	return assemblyOutput
+	return files.assembly
 }

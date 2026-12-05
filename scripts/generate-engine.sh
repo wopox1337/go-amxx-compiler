@@ -36,6 +36,10 @@ path = Path("sc1.c")
 text = path.read_text()
 text = text.replace('add_constant("cellmax",LONG_MAX', 'add_constant("cellmax",INT32_MAX')
 text = text.replace('add_constant("cellmin",LONG_MIN', 'add_constant("cellmin",INT32_MIN')
+# The read API reserves one extra byte for the trailing NUL.
+text = text.replace("unsigned char tstring[128];", "unsigned char tstring[129];")
+text = text.replace("pc_readsrc(fsrc,tstring,sizeof tstring);",
+                    "pc_readsrc(fsrc,tstring,sizeof tstring-1);")
 path.write_text(text)
 PY
 

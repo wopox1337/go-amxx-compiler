@@ -3253,8 +3253,8 @@ func pc_compile(tls *libc.TLS, argc int32, argv uintptr) (r int32) {
 	var _ /* codepage at bp+2048 */ [13]int8
 	var _ /* incfname at bp+0 */ [1024]int8
 	var _ /* reportname at bp+1024 */ [1024]int8
-	var _ /* string at bp+2189 */ [150]int8
-	var _ /* tstring at bp+2061 */ [128]uint8
+	var _ /* string at bp+2190 */ [150]int8
+	var _ /* tstring at bp+2061 */ [129]uint8
 	_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ = binf, buffer, dynamicStackSizeLimit, entry, fidx, flag_exceed, frep, fsrc, ftmp, hdrsize, i, inpfmark, jmpcode, lcl_needsemicolon, lcl_packstr, lcl_tabsize, maxStackUsage, recursion, retcode, sname, stacksize, tname, totalsize, v1, v3, v5
 	hdrsize = 0
 	/* set global variables to their initial value */
@@ -3332,7 +3332,7 @@ func pc_compile(tls *libc.TLS, argc int32, argv uintptr) (r int32) {
 				pc_writesrc(tls, ftmp, sname)
 				pc_writesrc(tls, ftmp, __ccgo_ts+139)
 				for !(pc_eofsrc(tls, fsrc) != 0) {
-					pc_readsrc(tls, fsrc, bp+2061, int32(128))
+					pc_readsrc(tls, fsrc, bp+2061, libc.Int32FromUint64(libc.Uint64FromInt64(129)-libc.Uint64FromInt32(1)))
 					pc_writesrc(tls, ftmp, bp+2061)
 				} /* while */
 				pc_closesrc(tls, fsrc)
@@ -3393,8 +3393,8 @@ func pc_compile(tls *libc.TLS, argc int32, argv uintptr) (r int32) {
 			} else {
 				v5 = __ccgo_ts + 146
 			}
-			libc.X__builtin___sprintf_chk(tls, bp+2189, 0, ^__predefined_size_t(0), __ccgo_ts+152, libc.VaList(bp+2352, int32(sc_ctrlchar), v3, v5, sc_tabsize))
-			pc_writeasm(tls, outf, bp+2189)
+			libc.X__builtin___sprintf_chk(tls, bp+2190, 0, ^__predefined_size_t(0), __ccgo_ts+152, libc.VaList(bp+2352, int32(sc_ctrlchar), v3, v5, sc_tabsize))
+			pc_writeasm(tls, outf, bp+2190)
 			setfiledirect(tls, inpfname)
 		} /* if */
 		/* do the first pass through the file (or possibly two or more "first passes") */
@@ -3517,14 +3517,18 @@ func pc_compile(tls *libc.TLS, argc int32, argv uintptr) (r int32) {
 			pc_resetasm(tls, outf)              /* flush and loop back, for reading */
 			hdrsize = assemble(tls, binf, outf) /* assembler file is now input */
 		} /* if */
-		if outf != libc.UintptrFromInt32(0) {
-			pc_closeasm(tls, outf, libc.BoolInt32(!(sc_asmfile != 0 || sc_listing != 0)))
-			outf = libc.UintptrFromInt32(0)
-		} /* if */
-		if binf != libc.UintptrFromInt32(0) {
-			pc_closebin(tls, binf, libc.BoolInt32(errnum != 0))
-			binf = libc.UintptrFromInt32(0)
-		} /* if */
+	}))
+
+	if outf != libc.UintptrFromInt32(0) {
+		pc_closeasm(tls, outf, libc.BoolInt32(!(sc_asmfile != 0 || sc_listing != 0)))
+		outf = libc.UintptrFromInt32(0)
+	} /* if */
+	if binf != libc.UintptrFromInt32(0) {
+		pc_closebin(tls, binf, libc.BoolInt32(errnum != 0))
+		binf = libc.UintptrFromInt32(0)
+	} /* if */
+	jmpcode = max(jmpcode, catch(uintptr(unsafe.Pointer(&errbuf)), func() {
+
 		if errnum == 0 && libc.Xstrlen(tls, uintptr(unsafe.Pointer(&errfname))) == uint64(0) {
 			recursion = 0
 			flag_exceed = 0
@@ -3574,6 +3578,7 @@ func pc_compile(tls *libc.TLS, argc int32, argv uintptr) (r int32) {
 			} /* this causes a jump back to label "cleanup" */
 		} /* if */
 	}))
+
 	if inpfname != libc.UintptrFromInt32(0) {
 		if get_sourcefile(tls, int32(1)) != libc.UintptrFromInt32(0) {
 			libc.Xremove(tls, inpfname)
@@ -25045,52 +25050,7 @@ type src_file_s = src_file_t
 //	 *    Several "source files" may be open at the same time. Specifically, one
 //	 *    file can be open for reading and another for writing.
 //	 */
-func pc_opensrc(tls *libc.TLS, filename uintptr) (r uintptr) {
-	var fp, src, v1 uintptr
-	var length, v2 int64
-	_, _, _, _, _ = fp, length, src, v1, v2
-	fp = libc.UintptrFromInt32(0)
-	src = libc.UintptrFromInt32(0)
-	v1 = libc.Xfopen(tls, filename, __ccgo_ts+28148)
-	fp = v1
-	if v1 == libc.UintptrFromInt32(0) {
-		return libc.UintptrFromInt32(0)
-	}
-	if libc.Xfseek(tls, fp, 0, int32(SEEK_END)) == -int32(1) {
-		goto err
-	}
-	v2 = libc.Xftell(tls, fp)
-	length = v2
-	if v2 == int64(-int32(1)) {
-		goto err
-	}
-	if libc.Xfseek(tls, fp, 0, SEEK_SET) == -int32(1) {
-		goto err
-	}
-	v1 = libc.Xcalloc(tls, uint64(1), uint64(40))
-	src = v1
-	if v1 == libc.UintptrFromInt32(0) {
-		goto err
-	}
-	v1 = libc.Xcalloc(tls, libc.Uint64FromInt64(length), uint64(1))
-	(*src_file_t)(unsafe.Pointer(src)).Fbuffer = v1
-	if v1 == libc.UintptrFromInt32(0) {
-		goto err
-	}
-	if libc.Xfread(tls, (*src_file_t)(unsafe.Pointer(src)).Fbuffer, libc.Uint64FromInt64(length), uint64(1), fp) != uint64(1) {
-		goto err
-	}
-	(*src_file_t)(unsafe.Pointer(src)).Fpos = (*src_file_t)(unsafe.Pointer(src)).Fbuffer
-	(*src_file_t)(unsafe.Pointer(src)).Fend = (*src_file_t)(unsafe.Pointer(src)).Fbuffer + uintptr(length)
-	libc.Xfclose(tls, fp)
-	return src
-err:
-	;
-	pc_closesrc(tls, src)
-	libc.Xfclose(tls, fp)
-	return libc.UintptrFromInt32(0)
-}
-
+//
 // C documentation
 //
 //	/* pc_createsrc()
@@ -25105,73 +25065,20 @@ err:
 //	 *    Several "source files" may be open at the same time. Specifically, one
 //	 *    file can be open for reading and another for writing.
 //	 */
-func pc_createsrc(tls *libc.TLS, filename uintptr) (r uintptr) {
-	var src, v1 uintptr
-	_, _ = src, v1
-	src = libc.Xcalloc(tls, uint64(1), uint64(40))
-	if !(src != 0) {
-		return libc.UintptrFromInt32(0)
-	}
-	v1 = libc.Xfopen(tls, filename, __ccgo_ts+28151)
-	(*src_file_t)(unsafe.Pointer(src)).Ffp = v1
-	if v1 == libc.UintptrFromInt32(0) {
-		pc_closesrc(tls, src)
-		return libc.UintptrFromInt32(0)
-	}
-	(*src_file_t)(unsafe.Pointer(src)).Fmaxlength = uint64(1024)
-	v1 = libc.Xcalloc(tls, uint64(1), (*src_file_t)(unsafe.Pointer(src)).Fmaxlength)
-	(*src_file_t)(unsafe.Pointer(src)).Fbuffer = v1
-	if v1 == libc.UintptrFromInt32(0) {
-		pc_closesrc(tls, src)
-		return libc.UintptrFromInt32(0)
-	}
-	(*src_file_t)(unsafe.Pointer(src)).Fpos = (*src_file_t)(unsafe.Pointer(src)).Fbuffer
-	(*src_file_t)(unsafe.Pointer(src)).Fend = (*src_file_t)(unsafe.Pointer(src)).Fbuffer
-	return src
-}
-
+//
 // C documentation
 //
 //	/* pc_closesrc()
 //	 * Closes a source file (or include file). The "handle" parameter has the
 //	 * value that pc_opensrc() returned in an earlier call.
 //	 */
-func pc_closesrc(tls *libc.TLS, handle uintptr) {
-	var src uintptr
-	_ = src
-	src = handle
-	if !(src != 0) {
-		return
-	}
-	if (*src_file_t)(unsafe.Pointer(src)).Ffp != 0 {
-		libc.Xfwrite(tls, (*src_file_t)(unsafe.Pointer(src)).Fbuffer, libc.Uint64FromInt64(int64((*src_file_t)(unsafe.Pointer(src)).Fpos)-int64((*src_file_t)(unsafe.Pointer(src)).Fbuffer)), uint64(1), (*src_file_t)(unsafe.Pointer(src)).Ffp)
-		libc.Xfclose(tls, (*src_file_t)(unsafe.Pointer(src)).Ffp)
-	}
-	libc.Xfree(tls, (*src_file_t)(unsafe.Pointer(src)).Fbuffer)
-	libc.Xfree(tls, src)
-}
-
+//
 // C documentation
 //
 //	/* pc_resetsrc()
 //	 * "position" may only hold a pointer that was previously obtained from
 //	 * pc_getpossrc()
 //	 */
-func pc_resetsrc(tls *libc.TLS, handle uintptr, position uintptr) {
-	var pos ptrdiff_t
-	var src uintptr
-	_, _ = pos, src
-	src = handle
-	pos = int64(position)
-	if libc.BoolInt64(!!((*src_file_t)(unsafe.Pointer(src)).Ffp != 0)) != 0 {
-		libc.X__assert_rtn(tls, uintptr(unsafe.Pointer(&__func__167)), __ccgo_ts+28154, int32(258), __ccgo_ts+28165)
-	}
-	if libc.BoolInt64(!(pos >= 0 && (*src_file_t)(unsafe.Pointer(src)).Fbuffer+uintptr(pos) <= (*src_file_t)(unsafe.Pointer(src)).Fend)) != 0 {
-		libc.X__assert_rtn(tls, uintptr(unsafe.Pointer(&__func__167)), __ccgo_ts+28154, int32(259), __ccgo_ts+28174)
-	}
-	(*src_file_t)(unsafe.Pointer(src)).Fpos = (*src_file_t)(unsafe.Pointer(src)).Fbuffer + uintptr(pos)
-}
-
 var __func__167 = [12]int8{'p', 'c', '_', 'r', 'e', 's', 'e', 't', 's', 'r', 'c'}
 
 // C documentation
@@ -25180,48 +25087,6 @@ var __func__167 = [12]int8{'p', 'c', '_', 'r', 'e', 's', 'e', 't', 's', 'r', 'c'
 //	 * Reads a single line from the source file (or up to a maximum number of
 //	 * characters if the line in the input file is too long).
 //	 */
-func pc_readsrc(tls *libc.TLS, handle uintptr, target uintptr, maxchars int32) (r uintptr) {
-	var c int8
-	var outend, outptr, src, v1, v2, v3 uintptr
-	_, _, _, _, _, _, _ = c, outend, outptr, src, v1, v2, v3
-	src = handle
-	outptr = target
-	outend = outptr + uintptr(maxchars)
-	if libc.BoolInt64(!!((*src_file_t)(unsafe.Pointer(src)).Ffp != 0)) != 0 {
-		libc.X__assert_rtn(tls, uintptr(unsafe.Pointer(&__func__168)), __ccgo_ts+28154, int32(273), __ccgo_ts+28165)
-	}
-	if (*src_file_t)(unsafe.Pointer(src)).Fpos == (*src_file_t)(unsafe.Pointer(src)).Fend {
-		return libc.UintptrFromInt32(0)
-	}
-	for outptr < outend && (*src_file_t)(unsafe.Pointer(src)).Fpos < (*src_file_t)(unsafe.Pointer(src)).Fend {
-		v2 = src + 16
-		v1 = *(*uintptr)(unsafe.Pointer(v2))
-		*(*uintptr)(unsafe.Pointer(v2)) = *(*uintptr)(unsafe.Pointer(v2)) + 1
-		c = *(*int8)(__ccgo_ptr(v1))
-		v3 = outptr
-		outptr = outptr + 1
-		*(*int8)(__ccgo_ptr(v3)) = c
-		if int32(c) == int32('\n') {
-			break
-		}
-		if int32(c) == int32('\r') {
-			// Handle CRLF.
-			if (*src_file_t)(unsafe.Pointer(src)).Fpos < (*src_file_t)(unsafe.Pointer(src)).Fend && int32(*(*int8)(__ccgo_ptr((*src_file_t)(unsafe.Pointer(src)).Fpos))) == int32('\n') {
-				(*src_file_t)(unsafe.Pointer(src)).Fpos = (*src_file_t)(unsafe.Pointer(src)).Fpos + 1
-				if outptr < outend {
-					v1 = outptr
-					outptr = outptr + 1
-					*(*int8)(__ccgo_ptr(v1)) = int8('\n')
-				}
-			}
-			break
-		}
-	}
-	// Caller passes in a buffer of size >= maxchars+1.
-	*(*int8)(__ccgo_ptr(outptr)) = int8('\000')
-	return target
-}
-
 var __func__168 = [11]int8{'p', 'c', '_', 'r', 'e', 'a', 'd', 's', 'r', 'c'}
 
 // C documentation
@@ -25230,63 +25095,9 @@ var __func__168 = [11]int8{'p', 'c', '_', 'r', 'e', 'a', 'd', 's', 'r', 'c'}
 //	 * Writes to to the source file. There is no automatic line ending; to end a
 //	 * line, write a "\n".
 //	 */
-func pc_writesrc(tls *libc.TLS, handle uintptr, source uintptr) (r int32) {
-	var len1, newlen, newmax size_t
-	var newbuf, src, str uintptr
-	_, _, _, _, _, _ = len1, newbuf, newlen, newmax, src, str
-	str = source
-	len1 = libc.Xstrlen(tls, str)
-	src = handle
-	if libc.BoolInt64(!((*src_file_t)(unsafe.Pointer(src)).Ffp != 0 && (*src_file_t)(unsafe.Pointer(src)).Fmaxlength != 0)) != 0 {
-		libc.X__assert_rtn(tls, uintptr(unsafe.Pointer(&__func__169)), __ccgo_ts+28154, int32(310), __ccgo_ts+28216)
-	}
-	if (*src_file_t)(unsafe.Pointer(src)).Fpos+uintptr(len1) > (*src_file_t)(unsafe.Pointer(src)).Fend {
-		newmax = (*src_file_t)(unsafe.Pointer(src)).Fmaxlength
-		newlen = libc.Uint64FromInt64(int64((*src_file_t)(unsafe.Pointer(src)).Fpos)-int64((*src_file_t)(unsafe.Pointer(src)).Fbuffer)) + len1
-		for newmax < newlen {
-			// Grow by 1.5X
-			newmax = newmax + (newmax + newmax/uint64(2))
-			if newmax < (*src_file_t)(unsafe.Pointer(src)).Fmaxlength {
-				libc.Xabort(tls)
-			}
-		}
-		newbuf = libc.Xrealloc(tls, (*src_file_t)(unsafe.Pointer(src)).Fbuffer, newmax)
-		if !(newbuf != 0) {
-			libc.Xabort(tls)
-		}
-		(*src_file_t)(unsafe.Pointer(src)).Fpos = newbuf + uintptr(int64((*src_file_t)(unsafe.Pointer(src)).Fpos)-int64((*src_file_t)(unsafe.Pointer(src)).Fbuffer))
-		(*src_file_t)(unsafe.Pointer(src)).Fend = newbuf + uintptr(newmax)
-		(*src_file_t)(unsafe.Pointer(src)).Fbuffer = newbuf
-		(*src_file_t)(unsafe.Pointer(src)).Fmaxlength = newmax
-	}
-	libc.X__builtin___strcpy_chk(tls, (*src_file_t)(unsafe.Pointer(src)).Fpos, str, ^__predefined_size_t(0))
-	*(*uintptr)(__ccgo_ptr(src + 16)) += uintptr(len1)
-	return 0
-}
-
 var __func__169 = [12]int8{'p', 'c', '_', 'w', 'r', 'i', 't', 'e', 's', 'r', 'c'}
 
-func pc_getpossrc(tls *libc.TLS, handle uintptr) (r uintptr) {
-	var src uintptr
-	_ = src
-	src = handle
-	if libc.BoolInt64(!!((*src_file_t)(unsafe.Pointer(src)).Ffp != 0)) != 0 {
-		libc.X__assert_rtn(tls, uintptr(unsafe.Pointer(&__func__170)), __ccgo_ts+28154, int32(341), __ccgo_ts+28165)
-	}
-	return uintptr(int64((*src_file_t)(unsafe.Pointer(src)).Fpos) - int64((*src_file_t)(unsafe.Pointer(src)).Fbuffer))
-}
-
 var __func__170 = [13]int8{'p', 'c', '_', 'g', 'e', 't', 'p', 'o', 's', 's', 'r', 'c'}
-
-func pc_eofsrc(tls *libc.TLS, handle uintptr) (r int32) {
-	var src uintptr
-	_ = src
-	src = handle
-	if libc.BoolInt64(!!((*src_file_t)(unsafe.Pointer(src)).Ffp != 0)) != 0 {
-		libc.X__assert_rtn(tls, uintptr(unsafe.Pointer(&__func__171)), __ccgo_ts+28154, int32(349), __ccgo_ts+28165)
-	}
-	return libc.BoolInt32((*src_file_t)(unsafe.Pointer(src)).Fpos == (*src_file_t)(unsafe.Pointer(src)).Fend)
-}
 
 var __func__171 = [10]int8{'p', 'c', '_', 'e', 'o', 'f', 's', 'r', 'c'}
 
