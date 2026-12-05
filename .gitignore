@@ -1,0 +1,6 @@
+/bin/
+/dist/
+*.amx
+*.amxx
+*.asm
+*.lst
