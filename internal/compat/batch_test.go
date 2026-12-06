@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/wopox1337/go-amxx-compiler/internal/batch"
 )
@@ -173,8 +174,16 @@ func batchFixture(t *testing.T) string {
 	t.Helper()
 	dir := t.TempDir()
 	stageBinary(t, buildCompiler(t), filepath.Join(dir, batch.CompilerName()))
-	writeFile(t, filepath.Join(dir, "one.sma"), batchSource)
-	writeFile(t, filepath.Join(dir, "two words.sma"), batchSource)
+	// A sub-second timestamp exercises the DOS conversion used by Delphi, even
+	// when the runner happens to create files on an exact two-second boundary.
+	stamp := time.Date(2026, time.November, 12, 10, 5, 21, 625*int(time.Millisecond), time.UTC)
+	for _, name := range []string{"one.sma", "two words.sma"} {
+		path := filepath.Join(dir, name)
+		writeFile(t, path, batchSource)
+		if err := os.Chtimes(path, stamp, stamp); err != nil {
+			t.Fatal(err)
+		}
+	}
 	return dir
 }
 
