@@ -48,6 +48,15 @@ The language server never applies it or writes a file; the editor decides
 whether to apply it to the indicated document version. Diagnostics from
 older edits or earlier openings of that document do not offer a fix.
 
+The document outline lists functions, native and forward declarations,
+globals, constants, and enums from the same buffer. It groups named enum
+members for clients that support hierarchical symbols and gives older
+clients a flat list. Whole declaration ranges and separate name ranges
+let the editor show the scope and jump directly to a name. The outline
+has the same 64 KiB input limit and conservative preprocessing policy
+as navigation. Guarded declarations are not listed, and the total is
+limited to 256 symbols, including enum members.
+
 Use full text changes, not incremental edits. Individual buffers are capped at
 256 KiB, with up to 32 open documents and 4 MiB of retained source. Oversized
 buffers are not formatted. The next valid full replacement can recover a

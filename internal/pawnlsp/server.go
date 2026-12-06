@@ -50,14 +50,17 @@ type document struct {
 }
 
 type server struct {
-	initialized        bool
-	diagnosticVersions bool
-	quickFixes         bool
-	lastRevision       uint64
-	lint               *pawnlint.Engine
-	shutdown           bool
-	docs               map[string]document
-	bytes              int
+	initialized         bool
+	diagnosticVersions  bool
+	hierarchicalSymbols bool
+	knownSymbolKinds    [27]bool
+	customSymbolKinds   bool
+	quickFixes          bool
+	lastRevision        uint64
+	lint                *pawnlint.Engine
+	shutdown            bool
+	docs                map[string]document
+	bytes               int
 }
 
 // Serve handles framed JSON-RPC requests serially, never reads a document from
@@ -162,6 +165,12 @@ func (s *server) handle(raw []byte) (any, bool) {
 						VersionSupport bool `json:"versionSupport"`
 						DataSupport    bool `json:"dataSupport"`
 					} `json:"publishDiagnostics"`
+					DocumentSymbol struct {
+						Hierarchical bool `json:"hierarchicalDocumentSymbolSupport"`
+						SymbolKind   struct {
+							ValueSet []int `json:"valueSet"`
+						} `json:"symbolKind"`
+					} `json:"documentSymbol"`
 					CodeAction struct {
 						LiteralSupport *struct {
 							CodeActionKind struct {
@@ -183,6 +192,13 @@ func (s *server) handle(raw []byte) (any, bool) {
 		s.initialized = true
 		d := p.Capabilities.TextDocument
 		s.diagnosticVersions = d.PublishDiagnostics.VersionSupport
+		s.hierarchicalSymbols = d.DocumentSymbol.Hierarchical
+		for _, kind := range d.DocumentSymbol.SymbolKind.ValueSet {
+			if kind > 0 && kind < len(s.knownSymbolKinds) {
+				s.knownSymbolKinds[kind] = true
+				s.customSymbolKinds = true
+			}
+		}
 		literal := d.CodeAction.LiteralSupport
 		s.quickFixes = d.PublishDiagnostics.DataSupport && p.Capabilities.Workspace.WorkspaceEdit.DocumentChanges &&
 			literal != nil && permitsQuickFix(literal.CodeActionKind.ValueSet)
@@ -194,6 +210,7 @@ func (s *server) handle(raw []byte) (any, bool) {
 			},
 			"documentFormattingProvider": true,
 			"definitionProvider":         true,
+			"documentSymbolProvider":     true,
 			"hoverProvider":              true,
 		}
 		if s.quickFixes {
@@ -210,6 +227,8 @@ func (s *server) handle(raw []byte) (any, bool) {
 		return ok(m.ID, nil), false
 	case m.Method == "textDocument/definition" || m.Method == "textDocument/hover":
 		return s.navigate(m), false
+	case m.Method == "textDocument/documentSymbol":
+		return s.documentSymbols(m), false
 	case m.Method == "textDocument/codeAction" && s.quickFixes:
 		return s.codeAction(m), false
 	case m.Method == "textDocument/formatting":
