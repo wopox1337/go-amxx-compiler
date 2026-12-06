@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname -- "${BASH_SOURCE[0]}")/.."
 cli="${TREE_SITTER:-tree-sitter}"
 "$cli" generate --abi 15
-"$cli" parse -q test/fixtures/legacy.sma test/fixtures/ctrlchar.sma test/fixtures/api.inc test/fixtures/range.sma
+"$cli" parse -q test/fixtures/legacy.sma test/fixtures/ctrlchar.sma test/fixtures/api.inc test/fixtures/range.sma test/fixtures/packing.sma
 output=$("$cli" parse test/fixtures/recovery.sma 2>&1) && {
   printf 'Expected the inactive malformed branch to remain visible as a recovery node.\n' >&2
   exit 1

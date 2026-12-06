@@ -377,6 +377,8 @@ module.exports = grammar({
         "stock",
         "static",
         seq("public", "static"),
+        seq("public", "stock"),
+        seq("stock", "public"),
         seq("stock", "static"),
         seq("static", "stock"),
         seq("static", "public"),
@@ -844,7 +846,7 @@ module.exports = grammar({
       choice("void", "bool", "int", "int64", "float", "char"),
 
     // `void` appears in both styles: new `void Foo()` and old `void:Foo()`.
-    old_builtin_type: ($) => choice("_", "Float", "bool", "String", "void"),
+    old_builtin_type: ($) => choice("_", "Float", "bool", "void"),
 
     any_type: ($) => "any",
 
@@ -1114,6 +1116,7 @@ module.exports = grammar({
       seq(
         "(",
         field("expression", choice($._expression, $.comma_expression)),
+        optional(field("packing", $.dimension_packing)),
         ")",
       ),
 
