@@ -165,6 +165,11 @@ def adapt(text, windows):
         "memfile_creat", "memfile_destroy", "memfile_seek", "memfile_tell", "memfile_read", "memfile_write",
     )
     if windows:
+        # Windows -D affects subsequent reads without changing the process CWD.
+        if text.count("libc.Xfopen(tls, ") != 6:
+            raise ValueError("unexpected Windows response/codepage file reader count")
+        text = text.replace("libc.Xfopen(tls, ", "openCompilerInput(tls, ")
+        text = replace_once(text, "libc.Xaccess(tls, ", "accessCompilerInput(tls, ")
         replaced += ("pawn_temp_source", "pawn_strtok", "pawn_notify", "pawn_changedir", "pawn_iswindow")
     for name in replaced:
         text, count = re.subn(rf"(?ms)^func {name}\(.*?^}}\n\n", "", text)

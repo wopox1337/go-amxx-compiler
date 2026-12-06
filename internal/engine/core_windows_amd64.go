@@ -55567,7 +55567,7 @@ func parserespf(tls *compilerContext, filename uintptr, oname uintptr, ename uin
 	var argv, fp, ptr, string1, v1 uintptr
 	var v2 bool
 	_, _, _, _, _, _, _, _ = argc, argv, fp, ptr, size, string1, v1, v2
-	v1 = libc.Xfopen(tls.TLS, filename, __ccgo_ts+835)
+	v1 = openCompilerInput(tls, filename, __ccgo_ts+835)
 	fp = v1
 	if v1 == libc.UintptrFromInt32(0) {
 		error1(tls, int32(100), libc.VaList(bp+8, filename))
@@ -55646,7 +55646,7 @@ func setopt(tls *compilerContext, argc int32, argv uintptr, oname uintptr, ename
 		} else {
 			libc.Xstrcpy(tls.TLS, bp, __ccgo_ts+868)
 		} /* if */
-		if !tls.ignoreConfig && libc.Xaccess(tls.TLS, bp, int32(4)) == 0 {
+		if !tls.ignoreConfig && accessCompilerInput(tls, bp, int32(4)) == 0 {
 			parserespf(tls, bp, oname, ename, pname, rname, codepage)
 		}
 	} /* if */
@@ -75779,7 +75779,7 @@ func cp_set(tls *compilerContext, name uintptr) (r int32) {
 	}
 	/* try to open the file as-is */
 	if libc.Xstrchr(tls.TLS, name, int32('\\')) != libc.UintptrFromInt32(0) {
-		fp = libc.Xfopen(tls.TLS, name, __ccgo_ts+28256)
+		fp = openCompilerInput(tls, name, __ccgo_ts+28256)
 	}
 	if fp == libc.UintptrFromInt32(0) {
 		/* try opening the file in the "root path" for codepages */
@@ -75792,7 +75792,7 @@ func cp_set(tls *compilerContext, name uintptr) (r int32) {
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		libc.Xstrcpy(tls.TLS, bp, uintptr(unsafe.Pointer(&tls.state.cprootpath)))
 		libc.Xstrcat(tls.TLS, bp, name)
-		fp = libc.Xfopen(tls.TLS, bp, __ccgo_ts+28256)
+		fp = openCompilerInput(tls, bp, __ccgo_ts+28256)
 	} /* if */
 	if fp == libc.UintptrFromInt32(0) {
 		/* try opening the file in the "root path" for codepages, with a ".txt" extension */
@@ -75804,7 +75804,7 @@ func cp_set(tls *compilerContext, name uintptr) (r int32) {
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		libc.Xstrcat(tls.TLS, bp, __ccgo_ts+28330)
-		fp = libc.Xfopen(tls.TLS, bp, __ccgo_ts+28256)
+		fp = openCompilerInput(tls, bp, __ccgo_ts+28256)
 	} /* if */
 	if fp == libc.UintptrFromInt32(0) {
 		/* try opening the file in the "root path" for codepages, with "cp" prefixed before the name */
@@ -75818,7 +75818,7 @@ func cp_set(tls *compilerContext, name uintptr) (r int32) {
 		libc.Xstrcpy(tls.TLS, bp, uintptr(unsafe.Pointer(&tls.state.cprootpath)))
 		libc.Xstrcat(tls.TLS, bp, __ccgo_ts+28379)
 		libc.Xstrcat(tls.TLS, bp, name)
-		fp = libc.Xfopen(tls.TLS, bp, __ccgo_ts+28256)
+		fp = openCompilerInput(tls, bp, __ccgo_ts+28256)
 	} /* if */
 	if fp == libc.UintptrFromInt32(0) {
 		/* try opening the file in the "root path" for codepages, with "cp" prefixed an ".txt" appended */
@@ -75830,7 +75830,7 @@ func cp_set(tls *compilerContext, name uintptr) (r int32) {
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		libc.Xstrcat(tls.TLS, bp, __ccgo_ts+28330)
-		fp = libc.Xfopen(tls.TLS, bp, __ccgo_ts+28256)
+		fp = openCompilerInput(tls, bp, __ccgo_ts+28256)
 	} /* if */
 	if fp == libc.UintptrFromInt32(0) {
 		return FALSE

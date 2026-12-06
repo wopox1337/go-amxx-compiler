@@ -46,7 +46,8 @@ func pc_opensrc(tls *compilerContext, filename uintptr) uintptr {
 		file, size, err = tls.input(tls.resources.ctx, name)
 	} else {
 		var info os.FileInfo
-		info, err = os.Stat(name)
+		hostName := tls.hostPath(name)
+		info, err = os.Stat(hostName)
 		if err != nil || !info.Mode().IsRegular() {
 			return 0
 		}
@@ -54,7 +55,7 @@ func pc_opensrc(tls *compilerContext, filename uintptr) uintptr {
 		if size > budget {
 			reject()
 		}
-		file, err = os.Open(name)
+		file, err = os.Open(hostName)
 	}
 	if err != nil {
 		tls.checkpoint()
@@ -79,7 +80,7 @@ func pc_opensrc(tls *compilerContext, filename uintptr) uintptr {
 }
 
 func pc_createsrc(tls *compilerContext, filename uintptr) uintptr {
-	file, err := os.Create(libc.GoString(filename))
+	file, err := os.Create(tls.hostPath(libc.GoString(filename)))
 	if err != nil {
 		return 0
 	}

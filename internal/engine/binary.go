@@ -22,7 +22,7 @@ func pc_openbin(tls *compilerContext, filename uintptr) uintptr {
 		tls.files.binary = &binaryStream{}
 		return binaryHandle
 	}
-	file, err := os.Create(libc.GoString(filename))
+	file, err := os.Create(tls.hostPath(libc.GoString(filename)))
 	if err != nil {
 		return 0
 	}

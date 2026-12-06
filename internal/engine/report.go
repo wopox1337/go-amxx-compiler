@@ -16,7 +16,7 @@ type reportWriter = io.Writer
 func writeReport(tls *compilerContext, path uintptr) {
 	var output io.Writer = console.TextWriter{Writer: tls.diagnostics}
 	if name := libc.GoString(path); name != "" {
-		file, err := os.Create(name)
+		file, err := os.Create(tls.hostPath(name))
 		if err != nil {
 			return
 		}

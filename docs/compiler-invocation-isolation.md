@@ -10,7 +10,7 @@ The AMXX packaging step runs outside the engine slot.
 | Source handles, output streams, limits, diagnostic callbacks, debug records, warning pragmas, reproducible options | One `engine.compilerContext` | An output writer or an input FS supplied by the caller may itself share state. |
 | Portable runtime `ccruntime.TLS` (WASI compiler and zlib on all targets) | Individual TLS owns its scratch stack, file handles and ordinary allocation roots | Sharing one TLS between goroutines is not supported. Explicit TLS-less C strings (e.g. the static debug table label) still use a locked shared registry. |
 | Native `modernc.org/libc` | Per-invocation TLS; allocator has a shared mutex-protected arena | Host C file streams for response/config and codepage data, and multi-source temporary-file creation, call native libc. Audit each selected implementation before allowing simultaneous engine entry. |
-| Working directory | Process-wide on host | Windows `pawn_changedir` handles legacy `-D` with `os.Chdir`. Host path normalization and relative file access also depend on CWD. Replace `-D` with explicit invocation-relative file resolution before removing serialization; restoring the old directory would not protect unrelated goroutines during compilation. Virtual requests neither use `-D` nor resolve their input against the working directory. |
+| Working directory | Explicit override lives in `engine.compilerContext` | On Windows, legacy `-D` scopes relative source, include, response/config, codepage, diagnostic, report and output paths to the invocation without calling `os.Chdir`. A request with no override starts from the process directory. Paths on a drive not yet visited in the invocation use Windows's existing drive-relative default. Virtual workspaces do not depend on host CWD. |
 | Engine slot | One channel in `internal/engine/compile.go` | Waiting is cancellable. This change does not remove the slot. |
 
 The portable runtime stores a Go reference to each allocation because the
@@ -18,6 +18,15 @@ translated C code retains only its numeric address. Closing a TLS clears its
 remaining roots after terminal cleanup, including after a cancelled build.
 Neither freeing an allocation from the wrong TLS nor using a TLS-owned
 pointer after it closes is valid.
+
+## Windows legacy working directory
+
+A valid `-D` changes the base for subsequent file operations in that compile.
+Relative `-D` values use the previously selected base. Invalid paths remain
+ignored for compatibility. Source names shown in diagnostics and debug
+information keep the original spelling, while the CLI publishes the artifact
+at its resolved output path. This change does not add `-D` to the public Go API
+or introduce the legacy flag on other platforms.
 
 ## Regression checks
 
@@ -38,3 +47,8 @@ scripts/test-compiler-race.sh -count=5
 The script leaves checkptr enabled outside the C ABI packages and keeps race
 instrumentation active throughout. Also run `go test ./...` and the WASI VFS
 tests.
+
+The Windows CI runner also checks drive and UNC path resolution and compiles
+through a config plus nested response files, with relative sources, includes,
+outputs, reports and error excerpts. The test verifies the compiler does not
+change the process working directory across successful or failed requests.

@@ -21,7 +21,7 @@ func setconfig(tls *compilerContext, invokedAs uintptr) {
 	}
 	root := filepath.Dir(executable)
 	include := filepath.Join(root, "include")
-	if _, err := os.Stat(include); os.IsNotExist(err) {
+	if _, err := os.Stat(tls.hostPath(include)); os.IsNotExist(err) {
 		root = filepath.Dir(root)
 		include = filepath.Join(root, "include")
 	}

@@ -62,7 +62,7 @@ func (tls *compilerContext) artifactName(name string) (string, bool) {
 	if name == tls.temporarySource {
 		return "<pawn-input>", true
 	}
-	abs, err := filepath.Abs(name)
+	abs, err := filepath.Abs(tls.hostPath(name))
 	if err != nil {
 		return name, false
 	}
