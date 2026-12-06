@@ -50,8 +50,8 @@ func TestCompiler(t *testing.T) {
 		{name: "cross reference", input: source, options: []string{"-rresult.xml"}, exit: 0, artifact: "result.xml"},
 		{name: "unoptimized", input: source, options: []string{"-d3"}, exit: 0, artifact: "result.amxx"},
 		{name: "compact", input: source, options: []string{"-C+"}, exit: 0, artifact: "result.amxx"},
-		{name: "assembly", input: source, options: []string{"-a"}, exit: 1, artifact: "result.asm"},
-		{name: "listing", input: source, options: []string{"-l"}, exit: 1, artifact: "result.lst"},
+		{name: "assembly", input: source, options: []string{"-a"}, exit: 0, artifact: "result.asm", diagnostic: "Done."},
+		{name: "listing", input: source, options: []string{"-l"}, exit: 0, artifact: "result.lst", diagnostic: "Done."},
 		{name: "error", input: "#include <missing_header>\n", exit: 1, diagnostic: "fatal error 100"},
 		{name: "error log", input: "#include <missing_header>\n", options: []string{"-eresult.err"}, exit: 1, artifact: "result.err"},
 		{name: "warning", input: "public fn() {\n    new unused;\n    return 0;\n}\n", exit: 0, artifact: "result.amxx", diagnostic: "warning 203"},
@@ -71,7 +71,57 @@ func TestCompiler(t *testing.T) {
 			}
 			if reference != "" {
 				want := runCompiler(t, reference, dir, args)
+				if tc.exit != 0 || tc.name == "assembly" || tc.name == "listing" {
+					// The original wrapper looked for an AMX image even when the
+					// engine had failed or produced a text artifact.
+					const wrapperError = "Could not locate output file result.amx (compile failed)."
+					for _, eol := range []string{"\r\n", "\n"} {
+						if message, found := strings.CutSuffix(want.stdout, wrapperError+eol); found {
+							want.stdout = message
+							if tc.exit == 0 {
+								want.stdout += "Done." + eol
+								want.exit = 0
+							}
+							break
+						}
+					}
+				}
 				compare(t, got, want)
+			}
+		})
+	}
+}
+
+func TestCompilerOutputPaths(t *testing.T) {
+	compiler := buildCompiler(t)
+	for _, tc := range []struct {
+		name    string
+		options []string
+		want    string
+	}{
+		{"multi-dot source", nil, "plugin.v2.amxx"},
+		{"equal sign", []string{"-o=output files/plugin.v3.amxx"}, "output files/plugin.v3.amxx"},
+		{"colon", []string{"-o:output files/plugin.v3.amxx"}, "output files/plugin.v3.amxx"},
+		{"assembly", []string{"-a", "-o=output files/plugin.v3.asm"}, "output files/plugin.v3.asm"},
+		{"listing", []string{"-l", "-o:output files/plugin.v3.lst"}, "output files/plugin.v3.lst"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			if err := os.Mkdir(filepath.Join(dir, "output files"), 0o700); err != nil {
+				t.Fatal(err)
+			}
+			writeFile(t, filepath.Join(dir, "plugin.v2.sma"), "public plugin_init() { return 42; }\n")
+			got := runCompiler(t, compiler, dir, append([]string{"plugin.v2.sma"}, tc.options...))
+			if got.exit != 0 || !strings.Contains(got.stdout, "Done.") {
+				t.Fatalf("exit %d, want success\n%s", got.exit, got.stdout)
+			}
+			path := filepath.Join(dir, filepath.FromSlash(tc.want))
+			data, err := os.ReadFile(path)
+			if err != nil || len(data) == 0 {
+				t.Fatalf("missing or empty artifact %s: %v", tc.want, err)
+			}
+			if filepath.Ext(path) == ".amxx" {
+				decodePlugin(t, data)
 			}
 		})
 	}

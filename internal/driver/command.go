@@ -4,8 +4,6 @@ package driver
 import (
 	"fmt"
 	"io"
-	"path/filepath"
-	"strings"
 
 	"github.com/wopox1337/go-amxx-compiler/internal/console"
 	"github.com/wopox1337/go-amxx-compiler/internal/engine"
@@ -32,8 +30,8 @@ const help = `Options:
 	-sui[+/-] show stack usage info
 `
 
-// Legacy runs amxxpc with the original banner, filename lookup and exit status.
-func Legacy(args []string, input io.Reader, stdout io.Writer) int {
+// Run invokes amxxpc and publishes the artifact identified by the Pawn engine.
+func Run(args []string, input io.Reader, stdout io.Writer) int {
 	out := console.TextWriter{Writer: stdout}
 	fmt.Fprint(out, identity.Banner)
 	if len(args) < 2 {
@@ -52,58 +50,21 @@ func Legacy(args []string, input io.Reader, stdout io.Writer) int {
 		fmt.Fprintln(out, err)
 		return 1
 	}
-	lookup := legacyOutputName(args[1:])
-	if lookup == "" {
-		fmt.Fprintln(out, "Could not locate the output file.")
+	if output.Code > 1 {
 		return 1
 	}
-	if strings.Contains(lookup, ".asm") {
-		fmt.Fprintln(out, "Assembler output succeeded.")
-		return 0
-	}
-	if output.Kind != engine.Image || filepath.Clean(lookup) != filepath.Clean(output.Path) {
-		fmt.Fprintf(out, "Could not locate output file %s (compile failed).\n", lookup)
+	if output.Path == "" {
+		fmt.Fprintln(out, "No output file was produced.")
 		return 1
 	}
-
-	if err := publishImage(output.Path); err != nil {
-		fmt.Fprintln(out, err)
-		return 1
+	if output.Kind == engine.Image {
+		if err := publishImage(output.Path); err != nil {
+			fmt.Fprintln(out, err)
+			return 1
+		}
 	}
 	fmt.Fprintln(out, "Done.")
 	return 0
-}
-
-// legacyOutputName mirrors the original wrapper's filename lookup. The
-// underlying Pawn compiler has its own option parser and also emits .asm
-// and .lst files when asked. Those modes still use this lookup for status.
-func legacyOutputName(args []string) string {
-	name := ""
-	for i, arg := range args {
-		if value, ok := strings.CutPrefix(arg, "-o"); ok {
-			if value == "" || value[0] == ' ' {
-				if i+1 == len(args) {
-					return ""
-				}
-				value = args[i+1][min(2, len(args[i+1])):]
-			}
-			return amxName(value)
-		}
-		if arg != "" && arg[0] != '-' {
-			name = arg
-		}
-	}
-	if name == "" {
-		return ""
-	}
-	return amxName(name[strings.LastIndexAny(name, "/\\")+1:])
-}
-
-func amxName(name string) string {
-	if dot := strings.LastIndexByte(name, '.'); dot >= 0 {
-		return name[:dot+1] + "amx"
-	}
-	return name + ".amx"
 }
 
 func waitForKey(input io.Reader) {
