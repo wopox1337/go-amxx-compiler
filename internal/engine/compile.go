@@ -134,7 +134,7 @@ func CompileWithSources(ctx context.Context, argv []string, output io.Writer, re
 	defer libc.Xfree(tls.TLS, argvAddress)
 	pointers := unsafe.Slice((*uintptr)(__ccgo_ptr(argvAddress)), len(argv)+1)
 	for i, arg := range argv {
-		value, err := libc.CString(arg)
+		value, err := libc.CStringFor(tls.TLS, arg)
 		if err != nil {
 			return Output{}, fmt.Errorf("allocate compiler argument: %w", err)
 		}

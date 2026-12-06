@@ -29,6 +29,10 @@ jobs:
       - run: go build ./cmd/...
       - run: go vet ./cmd/... ./internal/amxx ./internal/batch ./internal/compat ./internal/compiletui ./internal/driver
 
+      - name: Race-test isolated compiler requests
+        if: runner.os == 'Linux'
+        run: scripts/test-compiler-race.sh -count=3
+
       - name: Compare original Windows batch compiler
         if: runner.os == 'Windows'
         run: |
