@@ -18,6 +18,7 @@ type builder struct {
 	order, includeBytes, includeLookups int
 	unknownIncludes                     []unknownInclude
 	opaqueFlow, opaqueUnit              bool
+	verifiedGlobals                     map[SymbolID]globalEvidence
 }
 
 type unknownInclude struct {
@@ -234,6 +235,9 @@ func (b *builder) visit(file FileID, raw *syntax.Node, scope ScopeID, guard Guar
 		if cn := b.visit(file, c, scope, guard, child); cn != nil {
 			n.Children = append(n.Children, cn)
 		}
+	}
+	if n.Kind == syntax.VariableNode {
+		b.observeGlobal(n)
 	}
 	return n
 }

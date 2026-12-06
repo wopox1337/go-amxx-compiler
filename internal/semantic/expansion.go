@@ -201,9 +201,9 @@ func (p *expander) expand(input []mappedByte, next MacroID) ([]mappedByte, Expan
 				return nil, MacroReplacement
 			}
 			if x.Kind == syntax.Integer || x.Kind == syntax.Rational {
-				if !walkNumericPrefixes(string(raw[x.Start:x.End]), func(name string) bool {
+				if !walkNumericPrefixes(string(raw[x.Start:x.End]), func(start, end int) bool {
 					r := p.reference
-					r.Name = name
+					r.Name = string(raw[x.Start+start : x.Start+end])
 					_, status := p.lookupMacroMode(r, p.order, true)
 					return status == Unresolved
 				}) {
@@ -480,7 +480,7 @@ func unsafeJoin(left, right byte) bool {
 
 // Pawn's macro scanner also considers alphabetic prefixes in a numeric
 // token (e.g. xF in 0xF). The supported subset does not change those tokens.
-func walkNumericPrefixes(raw string, visit func(string) bool) bool {
+func walkNumericPrefixes(raw string, visit func(start, end int) bool) bool {
 	for at := 0; at < len(raw); {
 		if !alphaByte(raw[at]) && raw[at] != '_' {
 			at++
@@ -490,7 +490,7 @@ func walkNumericPrefixes(raw string, visit func(string) bool) bool {
 		for end < len(raw) && wordByte(raw[end]) {
 			end++
 		}
-		if !visit(raw[at:end]) {
+		if !visit(at, end) {
 			return false
 		}
 		at = end
