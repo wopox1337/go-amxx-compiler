@@ -1,5 +1,8 @@
 #!/bin/sh
-# Execute a Go-compiled plugin in the original 32-bit AMX virtual machine.
+# Execute compiled plugins in the original 32-bit AMX virtual machine.
+# Optionally compare the same public returns against the original compiler
+# by setting AMXX_VM_REFERENCE to its executable. On hosts that cannot run
+# i386 directly, set AMXX_VM_RUNNER to an emulator such as qemu-i386.
 set -eu
 
 if [ "$#" -ne 2 ]; then
@@ -15,9 +18,46 @@ trap 'rm -rf "$scratch"' EXIT HUP INT TERM
 "${CXX:-c++}" -m32 -std=c++11 -DAMX_ANSIONLY -DAMX_NODYNALOAD -DHAVE_STDINT_H \
     -I"$upstream" "$upstream/amx.cpp" "$root/internal/compat/testdata/vm_check.cpp" \
     -lz -o "$scratch/check"
-cp "$root/internal/compat/testdata/vm_probe.sma" "$scratch/"
+reference=
+if [ -n "${AMXX_VM_REFERENCE:-}" ]; then
+    reference=$(cd "$(dirname "$AMXX_VM_REFERENCE")" && pwd)/$(basename "$AMXX_VM_REFERENCE")
+fi
+cp "$root/internal/compat/testdata/vm_probe.sma" "$root/internal/compat/testdata/vm_inventory.sma" "$scratch/"
 cd "$scratch"
-for mode in -d0 -d3 -C+; do
-    "$compiler" vm_probe.sma "$mode" -oresult
-    ./check result.amxx
+
+# amxxpc may need its shared library beside the executable.
+build() (
+    dir=$(dirname "$1")
+    export LD_LIBRARY_PATH="$dir${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    "$@"
+)
+run_vm() {
+    if [ -n "${AMXX_VM_RUNNER:-}" ]; then
+        "$AMXX_VM_RUNNER" ./check "$@"
+    else
+        ./check "$@"
+    fi
+}
+check() {
+    compare=$1
+    shift
+    build "$compiler" "$fixture" "$mode" -oresult
+    run_vm result.amxx "$@" > got.log
+    cat got.log
+    if [ "$compare" = yes ] && [ -n "$reference" ]; then
+        rm result.amxx
+        build "$reference" "$fixture" "$mode" -oresult
+        run_vm result.amxx "$@" > want.log
+        diff -u want.log got.log
+    fi
+    rm result.amxx
+}
+
+for mode in -d0 -d1 -d2 -d3 -C+; do
+    fixture=vm_probe.sma
+    # This fixture includes Go's documented local-constant shadowing fix;
+    # the original compiler intentionally does not produce the same result.
+    check no
+    fixture=vm_inventory.sma
+    check yes inventory_points 0 0 inventory_points 5 21 inventory_points 15 30 inventory_format 3 531
 done
