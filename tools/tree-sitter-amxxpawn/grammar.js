@@ -377,6 +377,8 @@ module.exports = grammar({
         "stock",
         "static",
         seq("public", "static"),
+        seq("public", "stock"),
+        seq("stock", "public"),
         seq("stock", "static"),
         seq("static", "stock"),
         seq("static", "public"),
@@ -828,7 +830,7 @@ module.exports = grammar({
         token.immediate(":"),
       ),
 
-    dimension: ($) => seq("[", "]"),
+    dimension: ($) => prec(1, seq("[", "]")),
 
     fixed_dimension: ($) =>
       seq(
@@ -844,7 +846,7 @@ module.exports = grammar({
       choice("void", "bool", "int", "int64", "float", "char"),
 
     // `void` appears in both styles: new `void Foo()` and old `void:Foo()`.
-    old_builtin_type: ($) => choice("_", "Float", "bool", "String", "void"),
+    old_builtin_type: ($) => choice("_", "Float", "bool", "void"),
 
     any_type: ($) => "any",
 
@@ -1091,7 +1093,7 @@ module.exports = grammar({
           choice($.identifier, $.array_indexed_access, $.field_access),
         ),
         "[",
-        field("index", $._expression),
+        field("index", optional($._expression)),
         "]",
       ),
 
@@ -1114,6 +1116,7 @@ module.exports = grammar({
       seq(
         "(",
         field("expression", choice($._expression, $.comma_expression)),
+        optional(field("packing", $.dimension_packing)),
         ")",
       ),
 
@@ -1255,7 +1258,7 @@ module.exports = grammar({
         10,
         seq(
           "{",
-          commaSep1(choice($.view_as, $.old_type_cast, $._preproc_expression)),
+          commaSep1(choice($.view_as, $.old_type_cast, $.call_expression, $._preproc_expression)),
           optional(seq(",", optional($.rest_operator))),
           "}",
         ),

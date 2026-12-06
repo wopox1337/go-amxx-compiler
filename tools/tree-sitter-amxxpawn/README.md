@@ -16,6 +16,10 @@ name allows both grammars to be installed at once.
 - Legacy tags, public names prefixed with `@`, and continued macro directives.
 - Fixed-size array returns, untyped variadic declarations, and switch ranges
   such as `case 0..6:`.
+- `public stock const` declarations, ordinary identifiers named `String`, and
+  packed cell-size expressions such as `(17 char)`.
+- Empty dimension selectors in expressions such as `sizeof table[]` and
+  macro calls in array initializers without assuming a macro expansion.
 - Syntax trees for incomplete files, including malformed inactive branches.
 
 The parser deliberately does not resolve includes, evaluate conditionals or
@@ -48,10 +52,10 @@ at least one Tree-sitter error or missing node.
 | Grammar | Scripts | Includes | Total |
 | --- | ---: | ---: | ---: |
 | Upstream SourcePawn `2ef2d38` | 44 / 74 | 9 / 66 | 53 / 140 |
-| AMXX Pawn preview | 19 / 74 | 5 / 66 | 24 / 140 |
+| AMXX Pawn preview | 3 / 74 | 2 / 66 | 5 / 140 |
 
 This is a structural recovery metric, not a measure of full dialect
-compatibility. Remaining examples include packed cell-size expressions and
+compatibility. Remaining examples include optional statement boundaries and
 mode-dependent literals. The corpus is not redistributed here. To reproduce
 the report with a local checkout of Tree-sitter 0.25.10 and the SDK:
 
