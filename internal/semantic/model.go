@@ -63,12 +63,13 @@ type Scope struct {
 	Parent   ScopeID
 }
 
-// Guard records an unevaluated arm. Sibling arms of the same conditional are
-// mutually exclusive. Guard zero is unconditional.
+// Guard records one conditional arm. Sibling arms of the same conditional
+// are mutually exclusive. Guard zero is unconditional.
 type Guard struct {
 	Parent      GuardID
 	Conditional Location
 	Arm         Location
+	Activity    Activity
 }
 
 type Namespace string
@@ -155,11 +156,16 @@ type Model struct {
 	Includes   []Include
 	Macros     []Macro
 	Tags       []TagIdentity
+	// Conditions contains opt-in evaluation evidence for #if and #elseif.
+	Conditions []Condition
 }
 
 type Options struct {
 	Syntax         syntax.ParseOptions
 	ResolveInclude IncludeResolver
+	// EvaluateConditions enables conservative, source-ordered conditional
+	// analysis. Unknown or inactive include edges are not loaded in this mode.
+	EvaluateConditions bool
 	// Nonpositive limits select 128 includes / 16 MiB of included sources.
 	MaxIncludes     int
 	MaxIncludeBytes int

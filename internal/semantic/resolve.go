@@ -25,7 +25,7 @@ func (b *builder) resolve() {
 // contained returns whether a fact under 'fact' applies whenever 'site' runs,
 // without evaluating any preprocessor condition.
 func (b *builder) contained(site, fact GuardID) bool {
-	if fact == 0 {
+	if fact == 0 || (b.staticActivity(site) != ActivityInactive && b.staticActivity(fact) == ActivityActive) {
 		return true
 	}
 	for site != 0 {
@@ -51,6 +51,13 @@ func (b *builder) compatible(a, c GuardID) bool {
 		a = x.Parent
 	}
 	return true
+}
+
+func (b *builder) visible(site, fact GuardID) bool {
+	if b.staticActivity(site) != ActivityInactive && b.staticActivity(fact) == ActivityInactive {
+		return false
+	}
+	return b.compatible(site, fact)
 }
 
 func isBuiltinTag(name string) bool { return name == "_" || name == "any" || name == "bool" }
@@ -82,7 +89,7 @@ func (b *builder) lookup(r Reference, order int) ([]SymbolID, Status) {
 		var definite bool
 		for _, id := range level {
 			s := b.Symbols[id-1]
-			if !b.compatible(r.Guard, s.Guard) {
+			if !b.visible(r.Guard, s.Guard) {
 				continue
 			}
 			// Static globals belong to their declaring file; local static
@@ -111,7 +118,7 @@ func (b *builder) lookup(r Reference, order int) ([]SymbolID, Status) {
 			return nil, Builtin
 		}
 		for _, inc := range b.unknownIncludes {
-			if b.compatible(r.Guard, inc.guard) && r.Namespace != LabelName {
+			if b.visible(r.Guard, inc.guard) && r.Namespace != LabelName {
 				return nil, Unknown
 			}
 		}
@@ -156,6 +163,10 @@ func (b *builder) preferDefinitions(ids []SymbolID) []SymbolID {
 }
 
 func (b *builder) lookupMacro(r Reference, order int) ([]MacroID, Status) {
+	return b.lookupMacroMode(r, order, false)
+}
+
+func (b *builder) lookupMacroMode(r Reference, order int, definitionOnly bool) ([]MacroID, Status) {
 	events := b.macroEvents[r.Name]
 	end := sort.Search(len(events), func(i int) bool { return events[i].order >= order })
 	var ids []MacroID
@@ -164,15 +175,15 @@ func (b *builder) lookupMacro(r Reference, order int) ([]MacroID, Status) {
 	var lastDefinitive int
 	for i := end - 1; i >= 0; i-- {
 		e := events[i]
-		if !b.compatible(r.Guard, e.guard) {
+		if !b.visible(r.Guard, e.guard) {
 			continue
 		}
 		if e.id != 0 {
 			m := b.Macros[e.id-1]
 			ids = append(ids, e.id)
-			conditional = conditional || m.Patterned
+			conditional = conditional || (m.Patterned && !definitionOnly)
 		}
-		if b.contained(r.Guard, e.guard) {
+		if !e.uncertain && b.contained(r.Guard, e.guard) {
 			lastDefinitive = e.order
 			break
 		}
@@ -182,7 +193,7 @@ func (b *builder) lookupMacro(r Reference, order int) ([]MacroID, Status) {
 		if inc.order >= order {
 			break
 		}
-		if inc.order > lastDefinitive && b.compatible(r.Guard, inc.guard) {
+		if inc.order > lastDefinitive && b.visible(r.Guard, inc.guard) {
 			return ids, Unknown
 		}
 	}
