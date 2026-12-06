@@ -45,6 +45,7 @@ Provide comma-separated rule IDs and a nonempty reason after `--`. The suppressi
 | `scope.unused-private-stock` | A `static stock` function without any source reference in a self-contained `.sma`. Ordinary unused declarations (compiler warnings 203/204) and reusable stocks in includes are not reported. |
 | `scope.parameter-shadows-function` | A parameter whose spelling hides a unique, known file-scope function. Ordinary variable shadowing is left to compiler warning 219. |
 | `flow.unreachable-after-branch` | The statement after a simple two-arm `if` when one arm returns and the other exits. Direct returns and two branches that both return remain the compiler's warning 225. Functions containing labels or `goto` are excluded. |
+| `amxx.literal-format` | A fixed-argument string literal in stock `format`, `formatex` or `fmt` describes more arguments than the call supplies. Requires the opt-in evidence below. |
 | `amxx.missing-literal-callback` | A provably absent source name used as a callback in a byte-verified stock SDK. Requires the opt-in evidence below. |
 | `amxx.deprecated-native` | A call bound to an explicitly deprecated native in a byte-verified stock SDK. Requires the opt-in evidence below. |
 | `tags.repeated-cast` | Two consecutive casts to the same resolved source tag, such as `Badge:Badge:value`. This is not a compiler tag mismatch. |
@@ -62,7 +63,7 @@ The existing comment rule is independent of these semantic gates.
 
 An embedder can attach `File.StockIncludes` to enable
 `flow.unreachable-after-branch`, `amxx.deprecated-native`, and
-`amxx.missing-literal-callback` in a file
+`amxx.missing-literal-callback`, and `amxx.literal-format` in a file
 with known includes:
 
 ```go
@@ -90,7 +91,7 @@ recognized. Other byte variants are not considered equivalent. All macro prefixe
 unknown SDK branches. A root prefix collision, altered or missing header,
 quoted/custom dependency, unsupported directive, or late include makes this
 rule decline. It also declines affected procedures with implicit terminators
-or recovered syntax. The native deprecation and callback rules additionally need
+or recovered syntax. The native deprecation, callback and literal-format rules additionally need
 `NoExternalSymbols`: set it only if the compiler receives no extra symbols
 or defines from flags, configuration, or the embedder. It analyzes an entry
 `.sma` up to 32 KiB and warns only when a call has one unambiguous SDK native
@@ -101,9 +102,22 @@ without suggesting an automatic rewrite or replacing the compiler's own
 deprecation warning. Unverified include closures, name collisions, conditional
 or macro-generated calls, and incomplete bindings produce no warning.
 
-This option is an embedding API, not a JSON setting. The CLI and Playground
-do not gain SDK resolution automatically from this change. Check the
-engine fixture with a pinned include directory:
+With that same evidence, `amxx.literal-format` checks the direct variadic
+arguments of `format`, `formatex` and `fmt` when the entire format is
+a plain source literal. For example, `fmt("%d %s", 42)` describes two
+values but supplies only one. `%%` is an escaped percent, not an
+argument. The message describes the source contract; a destination
+buffer can truncate output before reaching a missing value. This initial
+rule does not infer operand tags or array shapes, check surplus arguments,
+or interpret translation directives, escaped strings, named/defaulted
+arguments, or the forwarded argument vectors in `vformat` and `vdformat`.
+
+SDK evidence is not a JSON setting and is never discovered automatically.
+On native CLI builds, use `pawnlint -stock-amxx-include /path/to/stock/include`
+with an explicit rule severity in the lint configuration. Browser embedders
+must provide their own verified include resolver; this rule adds no network
+or disk access to the core. Check the engine fixture with a pinned include
+directory:
 
 ```sh
 AMXX_STOCK_INCLUDE_DIR=/path/to/stock/include \
@@ -115,7 +129,7 @@ To check the native-binding path against the exact browser SDK package:
 
 ```sh
 AMXX_METADATA_SDK_GZIP=/path/to/includes.json.gz \
-go test ./internal/pawnlint -run '^TestStockAMXX1105490DeprecatedNative$'
+go test ./internal/pawnlint -run '^TestStockAMXX1105490(DeprecatedNative|LiteralFormat)$'
 ```
 
 With `amxx.missing-literal-callback` enabled, a verified call such as

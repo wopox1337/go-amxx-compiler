@@ -270,3 +270,35 @@ func FuzzSemanticLocations(f *testing.F) {
 		checkModel(t, Analyze(Source{Name: "editor.sma", Bytes: src}, Options{Syntax: syntax.ParseOptions{}}))
 	})
 }
+
+func TestFunctionArrayReturnExtentIsNotDeclarationName(t *testing.T) {
+	source := Source{Name: "array-return.sma", Bytes: []byte(`const MAX_FMT_LENGTH = 16;
+native [MAX_FMT_LENGTH]fmt(const input[], any:...);
+new counts[MAX_FMT_LENGTH];
+public run() { fmt("label"); }
+`)}
+	m := Analyze(source, Options{})
+	checkModel(t, m)
+	found := refs(m, "fmt", ValueName)
+	if len(found) != 1 {
+		t.Fatalf("fmt references: %+v", found)
+	}
+	sym := getSymbol(t, m, found[0])
+	if sym.Kind != Native || raw(m, sym.Location) != "fmt" {
+		t.Fatalf("unexpected declaration %+v", sym)
+	}
+	for _, s := range m.Symbols {
+		if s.Kind == Native && s.Name == "MAX_FMT_LENGTH" {
+			t.Fatalf("size constant incorrectly declared native: %+v", s)
+		}
+	}
+	for _, name := range []string{"input", "counts"} {
+		var hasDeclaration bool
+		for _, s := range m.Symbols {
+			hasDeclaration = hasDeclaration || s.Name == name
+		}
+		if !hasDeclaration {
+			t.Errorf("missing ordinary post-name array declarator %s", name)
+		}
+	}
+}

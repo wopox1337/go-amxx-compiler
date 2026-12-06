@@ -293,7 +293,27 @@ func (b *builder) enumHeaderSymbols(n *Node, words []lexeme) (*lexeme, []Referen
 
 func (b *builder) declaratorName(n *Node, words []lexeme) (*lexeme, []ReferenceID) {
 	var tags []ReferenceID
+	// Pawn array-returning functions may place extents before the
+	// function name, as in native [MAX_FMT_LENGTH]fmt(...). An
+	// identifier in an extent is not the declaration's name.
+	depth := 0
 	for i, w := range words {
+		if n.Kind == syntax.FunctionNode {
+			switch w.text {
+			case "[":
+				depth++
+				continue
+			case "]":
+				if depth == 0 {
+					return nil, tags
+				}
+				depth--
+				continue
+			}
+			if depth > 0 {
+				continue
+			}
+		}
 		if w.text == "=" || w.text == "..." {
 			break
 		}
