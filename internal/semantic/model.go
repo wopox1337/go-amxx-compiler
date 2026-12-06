@@ -14,6 +14,7 @@ type ReferenceID int
 type GuardID int
 type IncludeID int
 type MacroID int
+type ExpansionID int
 type TagID int
 
 // Location is a half-open byte range in one source occurrence.
@@ -142,6 +143,7 @@ type Reference struct {
 	// fallback navigation when preprocessing is uncertain.
 	MacroCandidates []MacroID
 	MacroStatus     Status
+	Expansion       ExpansionID
 }
 
 // Model is an immutable-by-convention index suitable for editor navigation.
@@ -158,6 +160,7 @@ type Model struct {
 	Tags       []TagIdentity
 	// Conditions contains opt-in evaluation evidence for #if and #elseif.
 	Conditions []Condition
+	Expansions []MacroExpansion
 }
 
 type Options struct {
@@ -166,6 +169,8 @@ type Options struct {
 	// EvaluateConditions enables conservative, source-ordered conditional
 	// analysis. Unknown or inactive include edges are not loaded in this mode.
 	EvaluateConditions bool
+	// TraceMacroExpansions records bounded replacement provenance without rewriting source.
+	TraceMacroExpansions bool
 	// Nonpositive limits select 128 includes / 16 MiB of included sources.
 	MaxIncludes     int
 	MaxIncludeBytes int
