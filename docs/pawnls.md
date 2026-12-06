@@ -39,8 +39,17 @@ do not expand macros, load includes, guess a binding, or read a file URI.
 Columns are UTF-16; a column past the line clamps to its end, while a
 position between the two code units of a surrogate pair is invalid.
 
+For a specific repeated-tag warning, Quick Fix can propose removing the
+second cast (for example `Badge:Badge:value` → `Badge:value`). It is offered
+only when the shared `pawnlint` fix planner approves the exact open `.sma`
+snapshot and the client supports code action literals, diagnostic data, and
+versioned document edits. It proposes one edit for the matching diagnostic.
+The language server never applies it or writes a file; the editor decides
+whether to apply it to the indicated document version. Diagnostics from
+older edits or earlier openings of that document do not offer a fix.
+
 Use full text changes, not incremental edits. Individual buffers are capped at
 256 KiB, with up to 32 open documents and 4 MiB of retained source. Oversized
 buffers are not formatted. The next valid full replacement can recover a
-tracked document without reopening it. Code actions and
-cross-file navigation are not yet supported.
+tracked document without reopening it. Cross-file navigation and
+other code actions are not yet supported.
