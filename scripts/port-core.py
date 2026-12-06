@@ -33,23 +33,39 @@ def route_output(text):
 
 
 def route_auxiliary_inputs(text, windows):
-    # Only response files, pawn.cfg, and codepage mapping tables survive
-    # route_output and use C FILE. Keep the stream ownership in Go.
-    for original, replacement, expected in (
-        ("libc.Xfopen", "openCompilerInput", 6),
-        ("libc.Xfclose", "closeCompilerInput", 2),
-        ("libc.Xfseek", "seekCompilerInput", 2),
-        ("libc.Xfgetc", "getCompilerInputByte", 1),
-    ):
-        old = original + "(tls, "
-        if text.count(old) != expected:
-            raise ValueError(f"unexpected auxiliary file reader count for {original}")
-        text = text.replace(old, replacement + "(tls, ")
-    tell = "tellCompilerInput(tls, fp)"
-    if windows:
-        tell = "int32(" + tell + ")"  # ftell has a 32-bit C long on Windows.
-    text = replace_once(text, "libc.Xftell(tls, fp)", tell)
-    return replace_once(text, "libc.Xfread(tls, string1, uint64(1), ", "readCompilerInput(tls, string1, ")
+    # Old native stream helpers have already been removed. Only these three
+    # translated functions may still own or read an auxiliary C FILE.
+    find_calls = {
+        "parserespf": (
+            ("libc.Xfopen(tls, ", "openCompilerInput(tls, ", 1),
+            ("libc.Xfseek(tls, ", "seekCompilerInput(tls, ", 2),
+            ("libc.Xftell(tls, fp)", "int32(tellCompilerInput(tls, fp))" if windows else "tellCompilerInput(tls, fp)", 1),
+            ("libc.Xfread(tls, string1, uint64(1), ", "readCompilerInput(tls, string1, ", 1),
+            ("libc.Xfclose(tls, ", "closeCompilerInput(tls, ", 1),
+        ),
+        "cp_readline": (("libc.Xfgetc(tls, ", "getCompilerInputByte(tls, ", 1),),
+        "cp_set": (
+            ("libc.Xfopen(tls, ", "openCompilerInput(tls, ", 5),
+            ("libc.Xfclose(tls, ", "closeCompilerInput(tls, ", 1),
+        ),
+    }
+    for name, calls in find_calls.items():
+        def replace_calls(match):
+            body = match[0]
+            for old, replacement, expected in calls:
+                count = body.count(old)
+                if count != expected:
+                    raise ValueError(f"{name}: expected {expected} {old!r} calls, found {count}")
+                body = body.replace(old, replacement)
+            return body
+
+        text, count = re.subn(rf"(?ms)^func {name}\(.*?^}}", replace_calls, text)
+        if count != 1:
+            raise ValueError(f"could not locate {name} for auxiliary input routing")
+    residual = re.search(r"libc\.X(?:fopen|fclose|fseek|ftell|fread|fgetc)\(tls, ", text)
+    if residual:
+        raise ValueError(f"unclassified C FILE call after auxiliary input routing: {residual[0]}")
+    return text
 
 
 def adapt(text, windows):
@@ -210,7 +226,6 @@ def adapt(text, windows):
         "mfcreate", "mfclose", "mfdump", "mflength", "mfseek", "mfgets", "mfputs", "mfread", "mfwrite",
         "memfile_creat", "memfile_destroy", "memfile_seek", "memfile_tell", "memfile_read", "memfile_write",
     )
-    text = route_auxiliary_inputs(text, windows)
     if windows:
         # modernc's Windows _assert does not print the predicate or location.
         # Keep the fatal failure, but include that context in the Go panic.
@@ -231,6 +246,9 @@ def adapt(text, windows):
         if count != 1:
             raise ValueError(f"could not replace {name}")
 
+    # Old native stream helpers still contain FILE calls until their bodies
+    # are removed above. Redirect only the remaining auxiliary reads.
+    text = route_auxiliary_inputs(text, windows)
     return replace_once(text, "delete_dbgstringtable(tls)", "resetDebugInfo(tls)")
 
 
