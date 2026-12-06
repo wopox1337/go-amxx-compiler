@@ -18,6 +18,8 @@ type Diagnostic struct {
 	File     string `json:"file,omitempty"`
 	Line     int    `json:"line,omitempty"`
 	EndLine  int    `json:"endLine,omitempty"`
+	// ReadPath resolves a host filename for source excerpts without changing File.
+	ReadPath string `json:"-"`
 }
 
 func reportDiagnostic(tls *compilerContext, number int32, format, filename uintptr, start, end int32, arguments uintptr) bool {
@@ -25,6 +27,7 @@ func reportDiagnostic(tls *compilerContext, number int32, format, filename uintp
 		return false
 	}
 	diagnostic := Diagnostic{Code: int(number), Severity: "error", File: libc.GoString(filename), Line: int(max(0, end))}
+	diagnostic.ReadPath = tls.hostPath(diagnostic.File)
 	switch {
 	case number >= 100 && number < 200:
 		diagnostic.Severity = "fatal error"
@@ -50,7 +53,7 @@ func writeDiagnostic(tls *compilerContext, format, arguments uintptr) int32 {
 
 func appendDiagnosticFile(tls *compilerContext, path, filename uintptr, start, end, number int32, severity, format, arguments uintptr) {
 	reportDiagnostic(tls, number, format, filename, start, end, arguments)
-	file, err := os.OpenFile(libc.GoString(path), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o666)
+	file, err := os.OpenFile(tls.hostPath(libc.GoString(path)), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o666)
 	if err != nil {
 		return
 	}

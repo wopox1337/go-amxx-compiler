@@ -30,7 +30,7 @@ func removeCompilerFile(tls *compilerContext, path uintptr) int32 {
 	if tls.input != nil {
 		return 0
 	}
-	if err := os.Remove(libc.GoString(path)); err != nil {
+	if err := os.Remove(tls.hostPath(libc.GoString(path))); err != nil {
 		return -1
 	}
 	return 0

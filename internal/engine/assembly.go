@@ -32,7 +32,7 @@ func pc_closeasm(tls *compilerContext, handle uintptr, discard int32) {
 			tls.artifact = stream.data
 		} else {
 			// The legacy compiler treats an optional text dump as best effort.
-			_ = os.WriteFile(stream.path, stream.data, 0o666)
+			_ = os.WriteFile(tls.hostPath(stream.path), stream.data, 0o666)
 		}
 	}
 	tls.files.assembly = nil

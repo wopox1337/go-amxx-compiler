@@ -58,12 +58,16 @@ func richDiagnostics(output io.Writer) func(engine.Diagnostic) {
 
 		line := max(d.Line, d.EndLine)
 		if d.File != "" && line > 0 {
-			lines, cached := sources[d.File]
+			name := d.ReadPath
+			if name == "" {
+				name = d.File
+			}
+			lines, cached := sources[name]
 			if !cached {
-				if contents, err := os.ReadFile(d.File); err == nil {
+				if contents, err := os.ReadFile(name); err == nil {
 					lines = strings.Split(string(contents), "\n")
 				}
-				sources[d.File] = lines
+				sources[name] = lines
 			}
 			if line <= len(lines) {
 				fmt.Fprintf(output, "  %d | %s\n", line, strings.TrimSuffix(lines[line-1], "\r"))

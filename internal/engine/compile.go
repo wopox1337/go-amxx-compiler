@@ -51,6 +51,8 @@ type compilerContext struct {
 	input           SourceOpener
 	artifact        []byte
 	ignoreConfig    bool
+	workingDir      string
+	driveDirs       map[string]string
 
 	// Used by the Windows compatibility callbacks.
 	responseToken   uintptr
@@ -160,10 +162,10 @@ func CompileWithSources(ctx context.Context, argv []string, output io.Writer, re
 		result.Kind = Assembly
 	default:
 		result.Kind = Image
-		result.Path = libc.GoString(uintptr(unsafe.Pointer(&tls.state.binfname[0])))
+		result.Path = tls.hostPath(libc.GoString(uintptr(unsafe.Pointer(&tls.state.binfname[0]))))
 		return result, nil
 	}
-	result.Path = libc.GoString(uintptr(unsafe.Pointer(&tls.state.outfname[0])))
+	result.Path = tls.hostPath(libc.GoString(uintptr(unsafe.Pointer(&tls.state.outfname[0]))))
 	return result, nil
 }
 
