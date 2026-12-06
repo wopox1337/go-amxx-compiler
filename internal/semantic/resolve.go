@@ -19,6 +19,11 @@ func (b *builder) resolve() {
 		if r.Namespace == ValueName || r.Namespace == TagName || r.Namespace == PreprocessorName {
 			r.MacroCandidates, r.MacroStatus = b.lookupMacro(*r, b.refOrder[i])
 		}
+		if b.opts.TraceMacroExpansions && r.Namespace == ValueName && len(r.MacroCandidates) > 0 &&
+			len(b.Expansions) < maxExpansionSites && b.staticActivity(r.Guard) != ActivityInactive {
+			b.Expansions = append(b.Expansions, b.traceMacro(ReferenceID(i+1), *r, b.refOrder[i]))
+			r.Expansion = ExpansionID(len(b.Expansions))
+		}
 	}
 }
 

@@ -94,3 +94,34 @@ fixture is also compiled and verified against the actual AMXX exports:
 go test ./internal/compat -run '^TestActiveArmCompilerParity$'
 AMXX_REFERENCE=/path/to/pinned/amxxpc go test ./internal/compat -run '^TestActiveArmCompilerParity$'
 ```
+
+## Trace supported macro expansions
+
+Enable `Options.TraceMacroExpansions` to trace selected value references.
+`Reference.Expansion` links to an entry in `Model.Expansions`. The default
+remains off. With conditional selection enabled, inactive calls are skipped.
+
+A complete trace can reconstruct exact replacement bytes with
+`Model.ExpandedText`. Each contiguous piece points to its original file and
+byte range. Copied argument bytes also point to the `%digit` site in the
+replacement; each invocation frame records the macro definition, its parent,
+the call fragments, and the bound arguments. A nested call can contain bytes
+from an include's replacement and the plugin's arguments.
+
+The supported input is single-line expression text: object macros, aliases,
+canonical `F(%0,%1)` patterns (unique digits, no spaces in the pattern),
+balanced argument groups, and nested replacements supported by the same
+rules. Argument whitespace is retained. Stringization, quotes, comments, line
+joins, alternate patterns, expansions inside an existing token, and cases that
+need unavailable surrounding source remain out of scope. Tracing is bounded to
+128 sites, 32 frames per site, and 2,048 bytes per intermediate fragment.
+An unknown trace may retain confirmed frames but has no final pieces.
+
+This is not a full preprocessed translation unit or a proof that a plugin
+compiles. The shared fixture checks that the reconstructed replacement is
+identical to a line in the compiler's preprocessed listing:
+
+```sh
+go test ./internal/semantic -run '^TestExpansionCompilerListingParity$'
+AMXX_REFERENCE=/path/to/pinned/amxxpc go test ./internal/semantic -run '^TestExpansionCompilerListingParity$'
+```
