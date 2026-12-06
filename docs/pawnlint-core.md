@@ -37,3 +37,21 @@ Provide comma-separated rule IDs and a nonempty reason after `--`. The suppressi
 - `Engine.Analyze` takes named buffers and optional per-file parser settings, parses each file once, and passes read-only CST and lexer data to callbacks. Rules report with `Context.Emit`. An invalid span/message aborts analysis with a rule error instead of returning corrupt coordinates. Directives and conditional spans, malformed/uncertain tokens, and affected top-level units containing parser recovery are not eligible for output. Text following a definite `#endinput` is skipped. `Context.Definite` helps a rule exclude all such evidence, not just its reporting span.
 - Byte spans are zero-based and half-open, physical line and byte column are one-based; CRLF counts as one line break. Unicode/editor columns must be converted separately. Findings sort by path, start byte, end byte, rule ID, severity and message; exact duplicates collapse. Source buffers and CST must not be modified by callbacks.
 - Raw syntax can show that a token is present, not that a symbol resolves or code executes. Even a definite raw span may be changed by macros. Rules that need semantic certainty must wait for explicitly resolved facts. CST recovery, conditional and lexical filtering protect the reporting location, but are not proof for data inferred from some other span.
+
+## Opt-in language rules
+
+| Rule | What it reports |
+| --- | --- |
+| `scope.unused-private-stock` | A `static stock` function without any source reference in a self-contained `.sma`. Ordinary unused declarations (compiler warnings 203/204) and reusable stocks in includes are not reported. |
+| `scope.parameter-shadows-function` | A parameter whose spelling hides a unique, known file-scope function. Ordinary variable shadowing is left to compiler warning 219. |
+| `flow.unreachable-after-branch` | The statement after a simple two-arm `if` when one arm returns and the other exits. Direct returns and two branches that both return remain the compiler's warning 225. Functions containing labels or `goto` are excluded. |
+| `tags.repeated-cast` | Two consecutive casts to the same resolved source tag, such as `Badge:Badge:value`. This is not a compiler tag mismatch. |
+
+All are off by default. Enable them by ID in project configuration or an
+override, and use any supported severity. The
+[example configuration](../internal/pawnlint/testdata/language/config.json)
+enables all four. An unresolved include, any macro directive, and unknown
+directives make these rules opt out rather than guessing what preprocessing
+will produce. Findings also exclude unknown conditional arms and recovered
+spans. They do not prove a plugin builds or replace the compiler's warnings.
+The existing comment rule is independent of these semantic gates.
