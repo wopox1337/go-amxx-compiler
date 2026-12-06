@@ -29,6 +29,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	flags := flag.NewFlagSet("pawnlint", flag.ContinueOnError)
 	flags.SetOutput(stderr)
 	rootPath := flags.String("root", ".", "project root for input paths, config, and reported names")
+	stockPath := flags.String("stock-amxx-include", "", "model stock AMXX 1.10.0.5490 using this sole angle include directory, no implicit prefix or extra defines (native only)")
 	configPath := flags.String("config", "", "load JSON rule configuration (no automatic discovery)")
 	format := flags.String("format", "text", "report format: text, json, sarif")
 	failOn := flags.String("fail-on", "warning", "exit 1 for a finding at or above: info, warning, error, off")
@@ -48,6 +49,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	if *dryRun && *fix {
 		return fail(errors.New("--dry-run and --fix are mutually exclusive"))
+	}
+	if *stockPath != "" && runtime.GOOS == "wasip1" {
+		return fail(errors.New("--stock-amxx-include is unavailable on WASI; use an embedder to supply virtual SDK include bytes"))
 	}
 	if *fix && runtime.GOOS == "wasip1" {
 		return fail(errors.New("--fix is unavailable on WASI Preview 1 because file permissions cannot be preserved"))
@@ -83,6 +87,15 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	engine, err := pawnlint.New(config)
 	if err != nil {
 		return fail(err)
+	}
+	var stock *pawnlint.StockIncludes
+	if *stockPath != "" {
+		var closeSDK func() error
+		stock, closeSDK, err = openStockIncludes(*stockPath)
+		if err != nil {
+			return fail(err)
+		}
+		defer closeSDK()
 	}
 	var replace func(before, after []byte) error
 	if *fix {
@@ -137,6 +150,9 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			}
 			files[i] = revised
 		}
+	}
+	for i := range files {
+		files[i].StockIncludes = stock
 	}
 	findings, err := engine.Analyze(files...)
 	if err != nil {
