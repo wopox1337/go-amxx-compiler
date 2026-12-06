@@ -28,6 +28,7 @@ type Output struct {
 	Code int
 	Kind Artifact
 	Path string
+	Data []byte
 }
 
 type compilerFiles struct {
@@ -47,6 +48,9 @@ type compilerContext struct {
 	warnings        warningPragmas
 	resources       limitState
 	reproducibility Reproducibility
+	input           SourceOpener
+	artifact        []byte
+	ignoreConfig    bool
 
 	// Used by the Windows compatibility callbacks.
 	responseToken   uintptr
@@ -75,6 +79,12 @@ func CompileContext(ctx context.Context, argv []string, output io.Writer, report
 
 // CompileReproducibleContext optionally controls embedded timestamps and paths.
 func CompileReproducibleContext(ctx context.Context, argv []string, output io.Writer, report func(Diagnostic), limits Limits, reproducibility Reproducibility) (Output, error) {
+	return CompileWithSources(ctx, argv, output, report, limits, reproducibility, nil, false)
+}
+
+// CompileWithSources reads input exclusively through open and returns intermediate
+// output in memory when open is non-nil. ignoreConfig disables ambient pawn.cfg.
+func CompileWithSources(ctx context.Context, argv []string, output io.Writer, report func(Diagnostic), limits Limits, reproducibility Reproducibility, open SourceOpener, ignoreConfig bool) (Output, error) {
 	if len(argv) == 0 {
 		return Output{}, errors.New("missing compiler program name")
 	}
@@ -100,6 +110,8 @@ func CompileReproducibleContext(ctx context.Context, argv []string, output io.Wr
 		report:          report,
 		reproducibility: reproducibility,
 		resources:       limitState{ctx: ctx, limits: limits},
+		input:           open,
+		ignoreConfig:    ignoreConfig || open != nil,
 		files:           compilerFiles{sources: make(map[uintptr]*sourceFile)},
 	}
 	defer tls.Close()
@@ -131,12 +143,16 @@ func CompileReproducibleContext(ctx context.Context, argv []string, output io.Wr
 	}
 
 	result := Output{Code: int(pc_compile(tls, int32(len(argv)), argvAddress))}
+	if err := ctx.Err(); err != nil {
+		return result, err
+	}
 	if tls.resources.err != nil {
 		return result, tls.resources.err
 	}
 	if result.Code > 1 {
 		return result, nil
 	}
+	result.Data = tls.artifact
 	switch {
 	case tls.state.sc_listing != 0:
 		result.Kind = Listing

@@ -80,6 +80,22 @@ def adapt(text, windows):
         + text[end:]
     )
 
+    # Virtual builds must not read the ambient config or codepage files.
+    text = replace_once(text, "if libc.Xaccess(tls, bp, int32(4)) == 0 {",
+                        "if !tls.ignoreConfig && libc.Xaccess(tls, bp, int32(4)) == 0 {")
+    text = replace_once(text, "/* try to open the file as-is */",
+                        "if tls.input != nil {\n\t\treturn 0\n\t}\n\t/* try to open the file as-is */")
+
+    text = replace_once(text, "inpfname = duplicatestring(tls, name) /* set name of include file */",
+                        "canonicalVirtualSource(tls, name)\n\tinpfname = duplicatestring(tls, name) /* set name of include file */")
+    start = text.index("inpf_org = pc_opensrc(")
+    next_line = text.index("freading =", start)
+    text = text[:next_line] + "canonicalVirtualSource(tls, inpfname)\n\tfreading =" + text[next_line + len("freading ="):]
+    start = text.index("func plungefile(")
+    end = text.index("func check_empty(", start)
+    text = text[:start] + replace_once(text[start:end], "libc.Xstrrchr(tls, inpfname, ",
+                                       "lookupSourceSeparator(tls, inpfname, ") + text[end:]
+
     # Consumers can receive numbered diagnostics before the legacy formatter.
     diagnostic = text.index("\n", text.index("func pc_error("))
     text = text[:diagnostic] + (

@@ -28,8 +28,12 @@ func pc_openasm(tls *compilerContext, filename uintptr) uintptr {
 func pc_closeasm(tls *compilerContext, handle uintptr, discard int32) {
 	stream := assemblyAt(tls, handle)
 	if discard == 0 && tls.resources.err == nil {
-		// The legacy compiler treats an optional text dump as best effort.
-		_ = os.WriteFile(stream.path, stream.data, 0o666)
+		if tls.input != nil {
+			tls.artifact = stream.data
+		} else {
+			// The legacy compiler treats an optional text dump as best effort.
+			_ = os.WriteFile(stream.path, stream.data, 0o666)
+		}
 	}
 	tls.files.assembly = nil
 }

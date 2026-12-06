@@ -50,6 +50,11 @@ func ParsePathPrefix(value string) (PathPrefix, error) {
 }
 
 func (tls *compilerContext) artifactName(name string) (string, bool) {
+	if tls.input != nil && name != "" {
+		// Embedded paths in virtual mode already refer to the caller's tree,
+		// not to the current working directory.
+		return path.Clean(strings.ReplaceAll(name, "\\", "/")), true
+	}
 	maps := tls.reproducibility.Paths
 	if len(maps) == 0 || name == "" {
 		return name, false
