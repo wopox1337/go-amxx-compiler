@@ -2120,7 +2120,7 @@ func pc_compile(tls *compilerContext, argc int32, argv uintptr) (r int32) {
 	delete_pathtable(tls)
 	delete_sourcefiletable(tls)
 	delete_inputfiletable(tls)
-	delete_dbgstringtable(tls)
+	resetDebugInfo(tls)
 	delete_substtable(tls)
 	delete_docstringtable(tls)
 	if tls.state.sc_documentation != libc.UintptrFromInt32(0) {
@@ -22723,44 +22723,9 @@ func delete_heaplisttable(tls *compilerContext) {
 
 /* ----- debug information --------------------------------------- */
 
-func insert_dbgfile(tls *compilerContext, filename uintptr) (r uintptr) {
-	bp := tls.Alloc(4160)
-	defer tls.Free(4160)
-	var v1 bool
-	var _ /* string at bp+0 */ [4136]int8
-	_ = v1
-	if tls.state.sc_status == int32(statWRITE) && tls.state.sc_debug&int32(sSYMBOLIC) != 0 {
-		if v1 = filename != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+767, __ccgo_ts+27250, int32(501), uintptr(unsafe.Pointer(&__func__171)))
-		}
-		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
-		if v1 = libc.Xstrlen(tls.TLS, filename)+uint64(40) < uint64(4136); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+27839, __ccgo_ts+27250, int32(502), uintptr(unsafe.Pointer(&__func__171)))
-		}
-		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
-		libc.Xsprintf(tls.TLS, bp, __ccgo_ts+27873, libc.VaList(bp+4144, int64(tls.state.code_idx), filename))
-		return insert_string(tls, uintptr(unsafe.Pointer(&tls.state.dbgstrings)), bp)
-	} /* if */
-	return libc.UintptrFromInt32(0)
-}
-
 var __func__171 = [15]int8{'i', 'n', 's', 'e', 'r', 't', '_', 'd', 'b', 'g', 'f', 'i', 'l', 'e'}
 
-func insert_dbgline(tls *compilerContext, linenr int32) (r uintptr) {
-	bp := tls.Alloc(64)
-	defer tls.Free(64)
-	var _ /* string at bp+0 */ [40]int8
-	if tls.state.sc_status == int32(statWRITE) && tls.state.sc_debug&int32(sSYMBOLIC) != 0 {
-		if linenr > 0 {
-			linenr = linenr - 1
-		} /* line numbers are zero-based in the debug information */
-		libc.Xsprintf(tls.TLS, bp, __ccgo_ts+27884, libc.VaList(bp+48, int64(tls.state.code_idx), linenr))
-		return insert_string(tls, uintptr(unsafe.Pointer(&tls.state.dbgstrings)), bp)
-	} /* if */
-	return libc.UintptrFromInt32(0)
-}
-
-func insert_dbgsymbol(tls *compilerContext, sym uintptr) (r uintptr) {
+func insert_dbgsymbol(tls *compilerContext, sym uintptr) {
 	bp := tls.Alloc(464)
 	defer tls.Free(464)
 	var count, v2 int32
@@ -22809,26 +22774,11 @@ func insert_dbgsymbol(tls *compilerContext, sym uintptr) (r uintptr) {
 			} /* for */
 			libc.Xstrcat(tls.TLS, bp, __ccgo_ts+27967)
 		} /* if */
-		return insert_string(tls, uintptr(unsafe.Pointer(&tls.state.dbgstrings)), bp)
+		appendDebugSymbol(tls, bp)
 	} /* if */
-	return libc.UintptrFromInt32(0)
 }
 
 var __func__172 = [17]int8{'i', 'n', 's', 'e', 'r', 't', '_', 'd', 'b', 'g', 's', 'y', 'm', 'b', 'o', 'l'}
-
-func get_dbgstring(tls *compilerContext, index int32) (r uintptr) {
-	return get_string(tls, uintptr(unsafe.Pointer(&tls.state.dbgstrings)), index)
-}
-
-func delete_dbgstringtable(tls *compilerContext) {
-	var v1 bool
-	_ = v1
-	delete_stringtable(tls, uintptr(unsafe.Pointer(&tls.state.dbgstrings)))
-	if v1 = tls.state.dbgstrings.Fnext == libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27969, __ccgo_ts+27250, int32(582), uintptr(unsafe.Pointer(&__func__173)))
-	}
-	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
-}
 
 var __func__173 = [22]int8{'d', 'e', 'l', 'e', 't', 'e', '_', 'd', 'b', 'g', 's', 't', 'r', 'i', 'n', 'g', 't', 'a', 'b', 'l', 'e'}
 

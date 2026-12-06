@@ -95,8 +95,20 @@ def adapt(text, windows):
 
     # Debug structures must use their packed wire layout on every platform.
     text = replace_once(text, "append_dbginfo(tls, fout)", "appendDebugInfo(tls, fout)")
+    # Keep the symbol formatter and store its result directly in the Go table.
+    start = text.index("func insert_dbgsymbol(")
+    end = text.index("\n}\n", start)
+    producer = replace_once(text[start:end], " (r uintptr) {", " {")
+    producer = replace_once(
+        producer,
+        "return insert_string(tls, uintptr(unsafe.Pointer(&dbgstrings)), bp)",
+        "appendDebugSymbol(tls, bp)",
+    )
+    producer = replace_once(producer, "\n\treturn libc.UintptrFromInt32(0)", "")
+    text = text[:start] + producer + text[end:]
     replaced = (
-        "append_dbginfo", "setconfig", "inst_datetime_defines",
+        "append_dbginfo", "insert_dbgfile", "insert_dbgline", "get_dbgstring", "delete_dbgstringtable",
+        "setconfig", "inst_datetime_defines",
         "pc_opensrc", "pc_createsrc", "pc_closesrc", "pc_resetsrc",
         "pc_readsrc", "pc_writesrc", "pc_getpossrc", "pc_eofsrc",
         "pc_openasm", "pc_closeasm", "pc_resetasm", "pc_writeasm", "pc_readasm",
@@ -111,7 +123,7 @@ def adapt(text, windows):
         if count != 1:
             raise ValueError(f"could not replace {name}")
 
-    return text
+    return replace_once(text, "delete_dbgstringtable(tls)", "resetDebugInfo(tls)")
 
 
 if __name__ == "__main__":

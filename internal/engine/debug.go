@@ -11,17 +11,36 @@ import (
 	libc "github.com/wopox1337/go-amxx-compiler/internal/cabi"
 )
 
-func appendDebugInfo(tls *compilerContext, output uintptr) {
-	debug := amxx.DebugInfo{FileVersion: CUR_FILE_VERSION, AMXVersion: MIN_AMX_VERSION}
-	for i := int32(0); ; i++ {
-		record := get_dbgstring(tls, i)
-		if record == 0 {
-			break
-		}
-		if err := collectDebugRecord(&debug, libc.GoString(record)); err != nil {
-			panic(err)
-		}
+func insert_dbgfile(tls *compilerContext, filename uintptr) {
+	if tls.writesDebugInfo() {
+		name := strings.TrimLeft(libc.GoString(filename), " \t")
+		tls.debug.AddFile(uint32(tls.state.code_idx), name)
 	}
+}
+
+func insert_dbgline(tls *compilerContext, line int32) {
+	if !tls.writesDebugInfo() {
+		return
+	}
+	if line > 0 {
+		line--
+	}
+	tls.debug.Lines = append(tls.debug.Lines, amxx.DebugLine{Address: uint32(tls.state.code_idx), Line: uint32(line)})
+}
+
+func (tls *compilerContext) writesDebugInfo() bool {
+	return tls.state.sc_status == statWRITE && tls.state.sc_debug&sSYMBOLIC != 0
+}
+
+func resetDebugInfo(tls *compilerContext) {
+	tls.debug = amxx.DebugInfo{}
+}
+
+func appendDebugInfo(tls *compilerContext, output uintptr) {
+	debug := tls.debug
+	resetDebugInfo(tls)
+	debug.FileVersion = CUR_FILE_VERSION
+	debug.AMXVersion = MIN_AMX_VERSION
 	for entry := debugConstant(tls.state.tagname_tab.Fnext); entry != nil; entry = debugConstant(entry.Fnext) {
 		debug.Tags = append(debug.Tags, amxx.DebugTag{ID: uint16(entry.Fvalue), Name: debugConstantName(entry)})
 	}
@@ -47,7 +66,6 @@ func appendDebugInfo(tls *compilerContext, output uintptr) {
 		tls.state.writeerror = 1
 	}
 	runtime.KeepAlive(data)
-	delete_dbgstringtable(tls)
 }
 
 // CString is process-lifetime storage for a diagnostic argument.
@@ -61,29 +79,17 @@ func debugConstantName(entry *constvalue) string {
 	return libc.GoString(uintptr(unsafe.Pointer(&entry.Fname[0])))
 }
 
-func collectDebugRecord(debug *amxx.DebugInfo, record string) error {
-	kind, payload, _ := strings.Cut(record, ":")
+func appendDebugSymbol(tls *compilerContext, buffer uintptr) {
+	record := libc.GoString(buffer)
+	payload := strings.TrimPrefix(record, "S:")
 	addressText, rest, _ := strings.Cut(payload, " ")
 	address, err := parseDebugHex(addressText)
 	if err != nil {
-		return fmt.Errorf("decode Pawn debug record %q: %w", record, err)
+		panic(fmt.Errorf("decode Pawn debug symbol %q: %w", record, err))
 	}
-
-	switch kind {
-	case "F":
-		debug.AddFile(address, strings.TrimLeft(rest, " \t"))
-	case "L":
-		line, err := parseDebugHex(rest)
-		if err != nil {
-			return err
-		}
-		debug.Lines = append(debug.Lines, amxx.DebugLine{Address: address, Line: line})
-	case "S":
-		return collectDebugSymbol(debug, address, rest)
-	default:
-		return fmt.Errorf("invalid Pawn debug record %q", record)
+	if err := collectDebugSymbol(&tls.debug, address, rest); err != nil {
+		panic(err)
 	}
-	return nil
 }
 
 func collectDebugSymbol(debug *amxx.DebugInfo, address uint32, rest string) error {

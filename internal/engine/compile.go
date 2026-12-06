@@ -9,6 +9,7 @@ import (
 	"sync"
 	"unsafe"
 
+	"github.com/wopox1337/go-amxx-compiler/internal/amxx"
 	libc "github.com/wopox1337/go-amxx-compiler/internal/cabi"
 )
 
@@ -41,6 +42,7 @@ type compilerContext struct {
 	state       coreState
 	files       compilerFiles
 	diagnostics io.Writer
+	debug       amxx.DebugInfo
 
 	// Used by the Windows compatibility callbacks.
 	responseToken   uintptr
