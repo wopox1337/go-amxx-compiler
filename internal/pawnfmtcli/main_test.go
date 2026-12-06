@@ -1,4 +1,4 @@
-package main
+package pawnfmtcli
 
 import (
 	"bytes"
@@ -35,7 +35,7 @@ func TestStdinModes(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var out, log bytes.Buffer
-			if status := run(tc.args, strings.NewReader(before), &out, &log); status != tc.code || out.String() != tc.want {
+			if status := Run("pawnfmt", tc.args, strings.NewReader(before), &out, &log); status != tc.code || out.String() != tc.want {
 				t.Fatalf("exit %d, stdout=%q, stderr=%q; want %d, stdout=%q", status, &out, &log, tc.code, tc.want)
 			}
 			if tc.code != 2 && log.Len() != 0 || tc.code == 2 && log.Len() == 0 {
@@ -76,7 +76,7 @@ func TestRecursiveModesOnlyWriteChangedRegularSources(t *testing.T) {
 		if flag == "--check" {
 			want = 1
 		}
-		if code := run([]string{flag, root, main}, strings.NewReader(""), &out, &log); code != want {
+		if code := Run("pawnfmt", []string{flag, root, main}, strings.NewReader(""), &out, &log); code != want {
 			t.Fatalf("%s exit %d: %s", flag, code, &log)
 		}
 		if !strings.Contains(out.String(), main) || !strings.Contains(out.String(), include) ||
@@ -94,7 +94,7 @@ func TestRecursiveModesOnlyWriteChangedRegularSources(t *testing.T) {
 		}
 	}
 	log.Reset()
-	if code := run([]string{"--write", root}, strings.NewReader(""), io.Discard, &log); code != 0 {
+	if code := Run("pawnfmt", []string{"--write", root}, strings.NewReader(""), io.Discard, &log); code != 0 {
 		t.Fatalf("write exit %d: %s", code, &log)
 	}
 	for name, snapshot := range stats {
@@ -131,12 +131,12 @@ func TestExplicitAndDiscoveredSymlinks(t *testing.T) {
 	}
 	for _, path := range []string{fileLink, dirLink + string(filepath.Separator)} {
 		var log bytes.Buffer
-		if code := run([]string{"--write", path}, strings.NewReader(""), io.Discard, &log); code != 2 {
+		if code := Run("pawnfmt", []string{"--write", path}, strings.NewReader(""), io.Discard, &log); code != 2 {
 			t.Fatalf("explicit symlink treated as source: %d, %s", code, &log)
 		}
 	}
 	var log bytes.Buffer
-	if code := run([]string{"--write", root}, strings.NewReader(""), io.Discard, &log); code != 0 {
+	if code := Run("pawnfmt", []string{"--write", root}, strings.NewReader(""), io.Discard, &log); code != 0 {
 		t.Fatalf("recursive write with links: %d, %s", code, &log)
 	}
 	if got := read(t, target); got != before {
@@ -178,7 +178,7 @@ func TestRealCommandExitCodes(t *testing.T) {
 		filename += ".exe"
 	}
 	bin := filepath.Join(t.TempDir(), filename)
-	build := exec.Command("go", "build", "-o", bin, ".")
+	build := exec.Command("go", "build", "-o", bin, "../../cmd/pawnfmt")
 	if out, err := build.CombinedOutput(); err != nil {
 		t.Fatalf("build command: %v\n%s", err, out)
 	}
