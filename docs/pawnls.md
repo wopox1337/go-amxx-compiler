@@ -29,8 +29,18 @@ snapshot's version. Diagnostics are pushed in message order, not via a
 cancellable pull request. Analysis is limited to 64 KiB per snapshot and
 publishes at most the first 128 findings.
 
+Go to Definition jumps to a uniquely resolved declaration in the current
+buffer. Hover shows the raw name and declaration kind (for example
+`Pawn parameter: client`); it does not infer a type or show SDK documentation.
+These two features handle functions, variables, parameters, constants, and
+enum members in buffers up to 64 KiB. They return no result when source
+recovery, preprocessing, or a conditional makes a binding uncertain. They
+do not expand macros, load includes, guess a binding, or read a file URI.
+Columns are UTF-16; a column past the line clamps to its end, while a
+position between the two code units of a surrogate pair is invalid.
+
 Use full text changes, not incremental edits. Individual buffers are capped at
 256 KiB, with up to 32 open documents and 4 MiB of retained source. Oversized
 buffers are not formatted. The next valid full replacement can recover a
-tracked document without reopening it. Hover, definitions, and code actions
-are not yet supported.
+tracked document without reopening it. Code actions and
+cross-file navigation are not yet supported.

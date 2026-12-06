@@ -79,23 +79,57 @@ func (c *positionCursor) advance(target int) bool {
 		return false
 	}
 	for c.offset < target {
-		r, n := utf8.DecodeRuneInString(c.source[c.offset:])
-		if r == '\r' && c.offset+1 < len(c.source) && c.source[c.offset+1] == '\n' {
-			n++
-		}
+		r, n := c.next()
 		if c.offset+n > target {
 			return false
 		}
-		if r == '\r' || r == '\n' {
-			c.pos.Line++
-			c.pos.Character = 0
-		} else {
-			c.pos.Character++
-			if r > 0xffff {
-				c.pos.Character++
-			}
-		}
-		c.offset += n
+		c.step(r, n)
 	}
 	return true
+}
+
+// next and step are shared with the inverse conversion so UTF-16 position
+// requests and byte-span responses have identical CRLF and surrogate rules.
+func (c *positionCursor) next() (rune, int) {
+	r, n := utf8.DecodeRuneInString(c.source[c.offset:])
+	if r == '\r' && c.offset+1 < len(c.source) && c.source[c.offset+1] == '\n' {
+		n++
+	}
+	return r, n
+}
+
+func (c *positionCursor) step(r rune, n int) {
+	if r == '\r' || r == '\n' {
+		c.pos.Line++
+		c.pos.Character = 0
+	} else {
+		c.pos.Character++
+		if r > 0xffff {
+			c.pos.Character++
+		}
+	}
+	c.offset += n
+}
+
+func byteOffset(source string, pos position) (int, bool) {
+	c := positionCursor{source: source}
+	for c.pos.Line < pos.Line && c.offset < len(source) {
+		r, n := c.next()
+		c.step(r, n)
+	}
+	if c.pos.Line != pos.Line {
+		return 0, false
+	}
+	for c.pos.Character < pos.Character {
+		// LSP clamps a column past end of line to that line's end.
+		if c.offset == len(source) {
+			return c.offset, true
+		}
+		r, n := c.next()
+		if r == '\r' || r == '\n' {
+			return c.offset, true
+		}
+		c.step(r, n)
+	}
+	return c.offset, c.pos.Character == pos.Character
 }

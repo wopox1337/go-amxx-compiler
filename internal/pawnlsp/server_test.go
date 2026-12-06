@@ -76,7 +76,7 @@ func run(t *testing.T, input string) ([]testResponse, error) {
 func TestLifecycleAndNegotiation(t *testing.T) {
 	input := formatRequest("1", 4, true) + request(`"init"`, "initialize", "{}") +
 		request("", "initialized", "{}") + request("2", "initialize", "{}") +
-		request("3", "textDocument/hover", "{}") + request("4", "shutdown", "") +
+		request("3", "textDocument/codeAction", "{}") + request("4", "shutdown", "") +
 		formatRequest("5", 4, true) + request("", "exit", "")
 	replies, err := run(t, input)
 	if err != nil || len(replies) != 6 {
@@ -89,6 +89,8 @@ func TestLifecycleAndNegotiation(t *testing.T) {
 		Capabilities struct {
 			PositionEncoding           string `json:"positionEncoding"`
 			DocumentFormattingProvider bool   `json:"documentFormattingProvider"`
+			DefinitionProvider         bool   `json:"definitionProvider"`
+			HoverProvider              bool   `json:"hoverProvider"`
 			TextDocumentSync           struct {
 				OpenClose bool `json:"openClose"`
 				Change    int  `json:"change"`
@@ -100,7 +102,7 @@ func TestLifecycleAndNegotiation(t *testing.T) {
 	}
 	c := init.Capabilities
 	if string(replies[1].ID) != `"init"` || c.PositionEncoding != "utf-16" || !c.TextDocumentSync.OpenClose ||
-		c.TextDocumentSync.Change != 1 || !c.DocumentFormattingProvider {
+		c.TextDocumentSync.Change != 1 || !c.DocumentFormattingProvider || !c.DefinitionProvider || !c.HoverProvider {
 		t.Fatalf("unexpected capabilities %+v", c)
 	}
 	if replies[2].Error.Code != -32600 || replies[3].Error.Code != -32601 ||
