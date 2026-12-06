@@ -192,3 +192,38 @@ index 2025875..41d1ecf 100644
         };
 
  static char *fatalmsg[] = {
+diff --git a/compiler/libpc300/sc3.c b/compiler/libpc300/sc3.c
+--- a/compiler/libpc300/sc3.c
++++ b/compiler/libpc300/sc3.c
+@@ -1550,11 +1550,11 @@
+           } /* if */
+           charalign();                  /* align character index into array */
+         } /* if */
+-        /* if the array index is a field from an enumeration, get the tag name
+-         * from the field and save the size of the field too.
++        /* Use enum field metadata only for a matching enum dimension. A rootless
++         * untagged enum constant is a numeric offset, not a shaped field.
+          */
+         assert(lval2.sym==NULL || lval2.sym->dim.array.level==0);
+-        if (lval2.sym!=NULL && lval2.sym->dim.array.length>0 && sym->dim.array.level==0) {
++        if (lval2.sym!=NULL && (lval2.sym->parent!=NULL || lval2.sym->tag!=0) && lval2.sym->tag==sym->x.idxtag && lval2.sym->dim.array.length>0 && sym->dim.array.level==0) {
+           lval1->tag=lval2.sym->x.idxtag;
+           lval1->constval=lval2.sym->dim.array.length;
+         } /* if */
+@@ -1599,12 +1599,12 @@
+       assert(sym->dim.array.level==0);
+       /* set type to fetch... INDIRECTLY */
+       lval1->ident= (char)((close==']') ? iARRAYCELL : iARRAYCHAR);
+-      /* if the array index is a field from an enumeration, get the tag name
+-       * from the field and save the size of the field too. Otherwise, the
+-       * tag is the one from the array symbol.
++      /* Use the field tag and size only for a matching enum dimension, not
++       * for a rootless untagged enum constant. Otherwise, retain the tag
++       * from the array symbol.
+        */
+       if (lval2.ident==iCONSTEXPR && lval2.sym!=NULL
+-          && lval2.sym->dim.array.length>0 && sym->dim.array.level==0)
++          && (lval2.sym->parent!=NULL || lval2.sym->tag!=0) && lval2.sym->tag==sym->x.idxtag && lval2.sym->dim.array.length>0 && sym->dim.array.level==0)
+       {
+         lval1->tag=lval2.sym->x.idxtag;
+         lval1->constval=lval2.sym->dim.array.length;

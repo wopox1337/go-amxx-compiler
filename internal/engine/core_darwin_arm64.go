@@ -16589,8 +16589,8 @@ restart:
 					} /* if */
 					charalign(tls) /* align character index into array */
 				} /* if */
-				/* if the array index is a field from an enumeration, get the tag name
-				 * from the field and save the size of the field too.
+				/* Use enum field metadata only for a matching enum dimension. A rootless
+				 * untagged enum constant is a numeric offset, not a shaped field.
 				 */
 				if libc.BoolInt64(!((*(*value)(__ccgo_ptr(bp + 16))).Fsym == libc.UintptrFromInt32(0) || int32((*(*struct {
 					Flength cell
@@ -16598,7 +16598,7 @@ restart:
 				})(unsafe.Pointer((*(*value)(__ccgo_ptr(bp + 16))).Fsym + 120))).Flevel) == 0)) != 0 {
 					libc.X__assert_rtn(tls.TLS, uintptr(unsafe.Pointer(&__func__91)), __ccgo_ts+9965, int32(1556), __ccgo_ts+10462)
 				}
-				if (*(*value)(__ccgo_ptr(bp + 16))).Fsym != libc.UintptrFromInt32(0) && (*(*struct {
+				if (*(*value)(__ccgo_ptr(bp + 16))).Fsym != libc.UintptrFromInt32(0) && ((*symbol)(unsafe.Pointer((*(*value)(__ccgo_ptr(bp + 16))).Fsym)).Fparent != libc.UintptrFromInt32(0) || (*symbol)(unsafe.Pointer((*(*value)(__ccgo_ptr(bp + 16))).Fsym)).Ftag != 0) && (*symbol)(unsafe.Pointer((*(*value)(__ccgo_ptr(bp + 16))).Fsym)).Ftag == *(*int32)(unsafe.Pointer(&(*symbol)(unsafe.Pointer(sym)).Fx)) && (*(*struct {
 					Flength cell
 					Flevel  int16
 				})(unsafe.Pointer((*(*value)(__ccgo_ptr(bp + 16))).Fsym + 120))).Flength > 0 && int32((*(*struct {
@@ -16696,11 +16696,11 @@ restart:
 				v1 = int32(iARRAYCHAR)
 			}
 			(*value)(unsafe.Pointer(lval1)).Fident = int8(v1)
-			/* if the array index is a field from an enumeration, get the tag name
-			 * from the field and save the size of the field too. Otherwise, the
-			 * tag is the one from the array symbol.
+			/* Use the field tag and size only for a matching enum dimension, not
+			 * for a rootless untagged enum constant. Otherwise, retain the tag
+			 * from the array symbol.
 			 */
-			if int32((*(*value)(__ccgo_ptr(bp + 16))).Fident) == int32(iCONSTEXPR) && (*(*value)(__ccgo_ptr(bp + 16))).Fsym != libc.UintptrFromInt32(0) && (*(*struct {
+			if int32((*(*value)(__ccgo_ptr(bp + 16))).Fident) == int32(iCONSTEXPR) && (*(*value)(__ccgo_ptr(bp + 16))).Fsym != libc.UintptrFromInt32(0) && ((*symbol)(unsafe.Pointer((*(*value)(__ccgo_ptr(bp + 16))).Fsym)).Fparent != libc.UintptrFromInt32(0) || (*symbol)(unsafe.Pointer((*(*value)(__ccgo_ptr(bp + 16))).Fsym)).Ftag != 0) && (*symbol)(unsafe.Pointer((*(*value)(__ccgo_ptr(bp + 16))).Fsym)).Ftag == *(*int32)(unsafe.Pointer(&(*symbol)(unsafe.Pointer(sym)).Fx)) && (*(*struct {
 				Flength cell
 				Flevel  int16
 			})(unsafe.Pointer((*(*value)(__ccgo_ptr(bp + 16))).Fsym + 120))).Flength > 0 && int32((*(*struct {
