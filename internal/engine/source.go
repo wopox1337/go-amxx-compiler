@@ -3,7 +3,7 @@ package engine
 import (
 	"os"
 
-	"modernc.org/libc"
+	libc "github.com/wopox1337/go-amxx-compiler/internal/cabi"
 )
 
 type sourceFile struct {

@@ -4,7 +4,7 @@ import (
 	"os"
 	"time"
 
-	"modernc.org/libc"
+	libc "github.com/wopox1337/go-amxx-compiler/internal/cabi"
 )
 
 func inst_datetime_defines(tls *compilerContext) {

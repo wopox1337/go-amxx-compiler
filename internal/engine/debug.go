@@ -8,7 +8,7 @@ import (
 	"unsafe"
 
 	"github.com/wopox1337/go-amxx-compiler/internal/amxx"
-	"modernc.org/libc"
+	libc "github.com/wopox1337/go-amxx-compiler/internal/cabi"
 )
 
 func appendDebugInfo(tls *compilerContext, output uintptr) {

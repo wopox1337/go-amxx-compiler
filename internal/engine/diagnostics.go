@@ -5,8 +5,8 @@ import (
 	"io"
 	"os"
 
+	libc "github.com/wopox1337/go-amxx-compiler/internal/cabi"
 	"github.com/wopox1337/go-amxx-compiler/internal/console"
-	"modernc.org/libc"
 )
 
 // writeDiagnostic formats Pawn's C-style diagnostic templates and writes them

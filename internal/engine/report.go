@@ -5,8 +5,8 @@ import (
 	"os"
 	"unsafe"
 
+	libc "github.com/wopox1337/go-amxx-compiler/internal/cabi"
 	"github.com/wopox1337/go-amxx-compiler/internal/console"
-	"modernc.org/libc"
 )
 
 // reportWriter is the Go writer handed to the translated XML formatter.

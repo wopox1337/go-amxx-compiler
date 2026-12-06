@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"modernc.org/libc"
+	libc "github.com/wopox1337/go-amxx-compiler/internal/cabi"
 )
 
 func setconfig(tls *compilerContext, invokedAs uintptr) {

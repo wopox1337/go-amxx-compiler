@@ -10,7 +10,7 @@ fi
 upstream=$(cd "$1" && pwd)
 shift
 if [ "$#" -eq 0 ]; then
-    set -- linux/amd64 linux/arm64 darwin/amd64 darwin/arm64
+    set -- linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 wasip1/wasm
 fi
 revision=edfa842d75d261bce362d40642a8c9731f75529e
 if [ "$(git -C "$upstream" rev-parse HEAD)" != "$revision" ]; then
@@ -60,6 +60,15 @@ for target do
     case "$target" in
         linux/amd64|linux/arm64) platform_flags=-DLINUX ;;
         darwin/amd64|darwin/arm64) ;;
+        wasip1/wasm)
+            sed -e '1s/linux\/amd64/wasip1\/wasm (64-bit ABI)/' \
+                -e 's@^//go:build linux \&\& amd64$@//go:build wasip1 \&\& wasm@' \
+                -e 's@"modernc.org/libc"@libc "github.com/wopox1337/go-amxx-compiler/internal/ccruntime"@' \
+                "$root/internal/engine/core_linux_amd64.go" > "$filename"
+            gofmt -w "$filename"
+            cp "$filename" "$root/internal/engine/"
+            continue
+            ;;
         windows/amd64)
             : "${AMXX_MINGW_CC:?set AMXX_MINGW_CC to an x86_64 MinGW C preprocessor}"
             mkdir "$scratch/windows"

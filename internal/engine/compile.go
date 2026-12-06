@@ -9,7 +9,7 @@ import (
 	"sync"
 	"unsafe"
 
-	"modernc.org/libc"
+	libc "github.com/wopox1337/go-amxx-compiler/internal/cabi"
 )
 
 // Artifact describes the file produced by the engine before AMXX packaging.
