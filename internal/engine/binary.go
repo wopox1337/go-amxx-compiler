@@ -29,7 +29,7 @@ func pc_closebin(tls *compilerContext, handle uintptr, discard int32) {
 	output := binaryAt(tls, handle)
 	_ = output.writer.Flush()
 	_ = output.file.Close()
-	if discard != 0 {
+	if discard != 0 || tls.resources.err != nil {
 		_ = os.Remove(output.file.Name())
 	}
 	tls.files.binary = nil
@@ -51,6 +51,7 @@ func pc_resetbin(tls *compilerContext, handle uintptr, offset binaryOffset) {
 
 func pc_writebin(tls *compilerContext, handle, data uintptr, size int32) int32 {
 	output := binaryAt(tls, handle)
+	tls.limitOutput(output.position + int64(size))
 	n, err := output.writer.Write(libc.GoBytes(data, int(size)))
 	output.position += int64(n)
 	if err != nil {
@@ -61,6 +62,7 @@ func pc_writebin(tls *compilerContext, handle, data uintptr, size int32) int32 {
 
 func writeBinaryPadding(tls *compilerContext, handle uintptr) {
 	output := binaryAt(tls, handle)
+	tls.limitOutput(output.position + 1)
 	if err := output.writer.WriteByte(0); err != nil {
 		tls.state.writeerror = 1
 		return

@@ -23,6 +23,28 @@ container with 32-bit Pawn cells.
 Versioned archives include both executables and license texts. Package the
 current checkout locally with `scripts/package.sh dev dist`.
 
+## Resource limits
+
+The compiler limits each source read to 64 MiB per file, all source opens
+(including repeated include opens) to 256 MiB in total, source read callbacks
+to 2 million per invocation, and each temporary source, assembly or raw AMX
+output stream to 128 MiB. A budget violation aborts compilation without
+replacing the existing `.amxx`. For normal inputs the generated artifact is
+unchanged.
+
+```sh
+amxxpc plugin.sma -iinclude --max-source-bytes=1048576 --max-input-bytes=8388608 --timeout=10s
+```
+
+All size flags accept bytes. Set `--max-source-reads=<n>` to limit compiler
+source reads across passes, or `--max-output-bytes=<n>` for output
+intermediates. Set an individual numeric limit to `0` to remove it. The
+optional timeout defaults to `0` (off). It is checked on I/O boundaries,
+including source reads and assembly, and while waiting to enter the engine.
+It does not interrupt an arbitrary in-progress computation, a blocked host
+file operation, or AMXX packaging: use a host process/worker deadline when
+you need a strict wall-clock cutoff. These limits are not a filesystem sandbox.
+
 ## Diagnostics
 
 Use `--diagnostics=rich` for source excerpts and suggestions for common Pawn
