@@ -34,7 +34,10 @@ type ConditionRead struct {
 	Location    Location
 	DefinedTest bool
 	Candidates  []MacroID
-	Status      Status
+	// Symbol is the earlier source declaration, if used as evidence.
+	Symbol   SymbolID
+	Evidence ConditionEvidence
+	Status   Status
 }
 
 func (b *builder) staticActivity(guard GuardID) Activity {
@@ -97,7 +100,7 @@ func (b *builder) walkConditional(n *Node, raw *syntax.Node) {
 				case header.Detail == "else":
 					result = ActivityActive
 				default:
-					result = b.evaluateCondition(file, header, guard)
+					result = b.evaluateCondition(file, header, guard, n.Scope)
 				}
 				if header != nil && header.Detail != "else" && (remaining == ActivityInactive || !valid || b.opaqueFlow || b.opaqueUnit) {
 					decision := ConditionUnknown
@@ -165,11 +168,11 @@ func (b *builder) conditionalShape(file FileID, raw *syntax.Node) bool {
 	return arms > 0 && seenEnd
 }
 
-func (b *builder) evaluateCondition(file FileID, d *syntax.Node, guard GuardID) Activity {
+func (b *builder) evaluateCondition(file FileID, d *syntax.Node, guard GuardID, scope ScopeID) Activity {
 	record := Condition{Location: Location{file, d.Span}, Guard: guard, Decision: ConditionUnknown}
 	words := b.direct(file, d)
 	if len(words) >= 3 && len(words) <= maxConditionTokens+2 {
-		e := conditionExpr{builder: b, file: file, words: words[2:], guard: guard, record: &record, order: b.order + 1}
+		e := conditionExpr{builder: b, file: file, words: words[2:], guard: guard, scope: scope, record: &record, order: b.order + 1}
 		v, ok := e.expression(1, 0)
 		if ok && e.at == len(e.words) {
 			if v == 0 {

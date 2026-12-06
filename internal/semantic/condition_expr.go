@@ -15,6 +15,7 @@ type conditionExpr struct {
 	file      FileID
 	words     []lexeme
 	guard     GuardID
+	scope     ScopeID
 	record    *Condition
 	at, order int
 }
@@ -138,18 +139,38 @@ func (e *conditionExpr) atom(depth int) (int32, bool) {
 			}
 		}
 		ids, status := e.read(e.file, name, true)
-		// In Pawn, 'defined' also queries compiler symbols, not just
-		// macros. A missing macro alone does not establish a false value.
-		return 1, status == Resolved && len(ids) == 1
+		if status == Resolved && len(ids) == 1 {
+			return 1, true
+		}
+		if status != Unresolved {
+			return 0, false
+		}
+		return e.readSymbol(name, true)
 	default:
 		if w.item.Kind == syntax.Integer {
-			return cellInteger(w)
+			return e.numeric(e.file, w)
 		}
 		if w.item.Kind != syntax.Identifier {
 			return 0, false
 		}
 		return e.macroValue(e.file, w, 0)
 	}
+}
+
+func (e *conditionExpr) numeric(file FileID, w lexeme) (int32, bool) {
+	if !walkNumericPrefixes(w.text, func(start, end int) bool {
+		name := w.text[start:end]
+		loc := Location{file, syntax.Span{Start: w.item.Start + start, End: w.item.Start + end}}
+		ids, status := e.lookupMacroMode(Reference{Name: name, Location: loc, Guard: e.guard}, e.order, true)
+		if status == Unresolved {
+			return true
+		}
+		e.record.Reads = append(e.record.Reads, ConditionRead{Name: name, Location: loc, Candidates: ids, Status: status})
+		return false
+	}) {
+		return 0, false
+	}
+	return cellInteger(w)
 }
 
 func cellInteger(w lexeme) (int32, bool) {
@@ -209,7 +230,11 @@ func conditionOp(op string, a, b int32) int32 {
 func (e *conditionExpr) read(file FileID, w lexeme, defined bool) ([]MacroID, Status) {
 	loc := Location{file, w.item.Span}
 	ids, status := e.lookupMacroMode(Reference{Name: w.text, Location: loc, Guard: e.guard}, e.order, defined)
-	e.record.Reads = append(e.record.Reads, ConditionRead{Name: w.text, Location: loc, DefinedTest: defined, Candidates: ids, Status: status})
+	read := ConditionRead{Name: w.text, Location: loc, DefinedTest: defined, Candidates: ids, Status: status}
+	if status == Resolved && len(ids) == 1 {
+		read.Evidence = EvidenceMacro
+	}
+	e.record.Reads = append(e.record.Reads, read)
 	return ids, status
 }
 
@@ -233,6 +258,7 @@ func (e *conditionExpr) macroValue(file FileID, w lexeme, depth int) (int32, boo
 		case "false":
 			return 0, true
 		}
+		return e.readSymbol(w, false)
 	}
 	if status != Resolved || len(ids) != 1 {
 		return 0, false
@@ -255,7 +281,7 @@ func (e *conditionExpr) macroValue(file FileID, w lexeme, depth int) (int32, boo
 	t.End += loc.Start
 	next := lexeme{text: string(src), item: t}
 	if t.Kind == syntax.Integer {
-		return cellInteger(next)
+		return e.numeric(loc.File, next)
 	}
 	if t.Kind == syntax.Identifier && next.text != w.text {
 		return e.macroValue(loc.File, next, depth+1)

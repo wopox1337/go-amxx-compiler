@@ -69,7 +69,8 @@ By default the index does not evaluate conditions. Enable
   It follows source-ordered integer macros, single-token aliases, and
   `#undef`. A `defined(NAME)` test can prove true from a visible macro
   (including a pattern); no visible macro does not prove false, because Pawn
-  also checks its compiler symbol table. It does not import CLI predefines.
+  also checks its compiler symbol table. The index never imports CLI
+  predefines automatically. See optional compiler-symbol inputs below.
 - The resolver is called only for known-active literal includes in this mode.
   Include edges in inactive arms are `IncludeInactive`; unresolved possible
   edges are `IncludeDeferred`. A missing or deferred include can make a later
@@ -124,4 +125,32 @@ identical to a line in the compiler's preprocessed listing:
 ```sh
 go test ./internal/semantic -run '^TestExpansionCompilerListingParity$'
 AMXX_REFERENCE=/path/to/pinned/amxxpc go test ./internal/semantic -run '^TestExpansionCompilerListingParity$'
+```
+
+## Optional compiler-symbol evidence for conditions
+
+An analyzing caller can pass `Options.ConditionInputs` together with
+`EvaluateConditions`. At file scope, `Constants` describes numeric compiler
+symbols from the invocation, such as `compiler.Request.Defines` or
+`NAME=value` on the CLI. These are not text macros, and a visible macro
+takes precedence. `Absent` is an explicit guarantee from the caller that a
+compiler symbol is absent at the query site across all compiler passes. It
+does **not** mean “not found in the raw files.” An unresolved include, unknown
+macro, or conflicting earlier declaration prevents using that absence claim.
+
+With `EarlierGlobals: true`, the index also recognizes unambiguous earlier
+`new NAME;` and `const NAME = 7;` at file scope, provided the declaration
+cannot have been changed by a macro. `defined(NAME)` can use either form;
+a bare value read can use the decimal constant. The condition's ordered
+evidence links back to a source declaration or identifies the caller fact.
+Locals, later declarations, other initializers, unresolved scopes, and
+ambiguous source branches remain unknown, rather than approximating the
+compiler's symbol table.
+
+The same fixture verifies selection in the Go compiler and optionally the
+pinned AMXX compiler's preprocessed listing:
+
+```sh
+go test ./internal/semantic -run '^TestConditionSymbolEvidenceAndListingParity$'
+AMXX_REFERENCE=/path/to/pinned/amxxpc go test ./internal/semantic -run '^TestConditionSymbolEvidenceAndListingParity$'
 ```

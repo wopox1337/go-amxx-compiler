@@ -72,7 +72,7 @@ func (b *builder) directive(n *Node, words []lexeme) {
 			}
 		}
 	case "define":
-		if len(words) < 3 || !ident(words[2]) {
+		if len(words) < 3 || !ident(words[2]) && words[2].item.Kind != syntax.Keyword {
 			return
 		}
 		name := words[2]

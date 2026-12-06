@@ -169,6 +169,9 @@ type Options struct {
 	// EvaluateConditions enables conservative, source-ordered conditional
 	// analysis. Unknown or inactive include edges are not loaded in this mode.
 	EvaluateConditions bool
+	// ConditionInputs optionally supplies facts not inferable from macros.
+	// It is used only when EvaluateConditions is enabled.
+	ConditionInputs ConditionInputs
 	// TraceMacroExpansions records bounded replacement provenance without rewriting source.
 	TraceMacroExpansions bool
 	// Nonpositive limits select 128 includes / 16 MiB of included sources.
