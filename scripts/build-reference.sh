@@ -19,15 +19,12 @@ mkdir -p "$2"
 build=$(cd "$2" && pwd)
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT HUP INT TERM
-mkdir "$scratch/zlib"
-printf '#include <zlib.h>\n' > "$scratch/zlib/zlib.h"
 printf '#define AMXX_VERSION "1.10.0"\n' > "$scratch/amxmodx_version.h"
 
 # Build from the pinned revision even when the checkout has local edits.
-git -C "$upstream" archive "$revision" compiler | tar -xf - -C "$scratch"
+git -C "$upstream" archive "$revision" compiler third_party/zlib | tar -xf - -C "$scratch"
 if [ "$target" = windows/amd64 ]; then
     # MinGW provides stdint.h and does not need the legacy MSVC typedefs.
-    git -C "$upstream" archive "$revision" third_party/zlib | tar -xf - -C "$scratch"
     sed 's/^#ifdef WIN32/#if defined(_MSC_VER)/' "$scratch/compiler/amxxpc/Binary.h" > "$scratch/Binary.h"
     mv "$scratch/Binary.h" "$scratch/compiler/amxxpc/Binary.h"
 
@@ -86,6 +83,10 @@ cd "$scratch/compiler/libpc300"
     scstate.c sclist.c sci18n.c pawncc.c libpawnc.c prefix.c memfile.c sp_symhash.c \
     -lm -o "$build/$library"
 
+for file in adler32 compress crc32 deflate trees zutil; do
+    "${CC:-cc}" $abi_flags -std=gnu99 -DHAVE_UNISTD_H -include stdio.h -c \
+        "$scratch/third_party/zlib/$file.c" -o "$scratch/$file.o"
+done
 cd "$scratch/compiler/amxxpc"
-"${CXX:-c++}" $abi_flags -std=c++11 -O0 -g -DAMX_ANSIONLY -DAMX_ALIGN -DHAVE_STDINT_H -I"$scratch" \
-    amxxpc.cpp amx.cpp Binary.cpp -lz $loader_flags -o "$build/amxxpc"
+"${CXX:-c++}" $abi_flags -std=c++11 -O0 -g -DAMX_ANSIONLY -DAMX_ALIGN -DHAVE_STDINT_H -I"$scratch/third_party" -I"$scratch" \
+    amxxpc.cpp amx.cpp Binary.cpp "$scratch"/*.o $loader_flags -o "$build/amxxpc"

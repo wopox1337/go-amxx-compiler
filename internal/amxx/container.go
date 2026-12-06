@@ -2,12 +2,12 @@
 package amxx
 
 import (
-	"bytes"
-	"compress/zlib"
 	"encoding/binary"
 	"errors"
 	"io"
 	"math"
+
+	"github.com/wopox1337/go-amxx-compiler/internal/deflate"
 )
 
 const (
@@ -30,15 +30,11 @@ func WritePlugin(w io.Writer, image []byte) error {
 		return err
 	}
 
-	var compressed bytes.Buffer
-	zw := zlib.NewWriter(&compressed)
-	if _, err := zw.Write(image); err != nil {
+	compressed, err := deflate.Compress(image)
+	if err != nil {
 		return err
 	}
-	if err := zw.Close(); err != nil {
-		return err
-	}
-	if compressed.Len() > math.MaxInt32 {
+	if len(compressed) > math.MaxInt32 {
 		return errors.New("compressed AMX image is too large")
 	}
 
@@ -47,7 +43,7 @@ func WritePlugin(w io.Writer, image []byte) error {
 	binary.LittleEndian.PutUint16(header[4:6], version)
 	header[6] = 1 // number of images
 	header[7] = 4 // cell size in bytes
-	binary.LittleEndian.PutUint32(header[8:12], uint32(compressed.Len()))
+	binary.LittleEndian.PutUint32(header[8:12], uint32(len(compressed)))
 	binary.LittleEndian.PutUint32(header[12:16], uint32(len(image)))
 	binary.LittleEndian.PutUint32(header[16:20], memorySize)
 	binary.LittleEndian.PutUint32(header[20:24], headerSize)
@@ -55,7 +51,7 @@ func WritePlugin(w io.Writer, image []byte) error {
 	if _, err := w.Write(header[:]); err != nil {
 		return err
 	}
-	_, err = compressed.WriteTo(w)
+	_, err = w.Write(compressed)
 	return err
 }
 
