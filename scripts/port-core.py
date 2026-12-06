@@ -165,6 +165,9 @@ def adapt(text, windows):
         "memfile_creat", "memfile_destroy", "memfile_seek", "memfile_tell", "memfile_read", "memfile_write",
     )
     if windows:
+        # modernc's Windows _assert does not print the predicate or location.
+        # Keep the fatal failure, but include that context in the Go panic.
+        text = text.replace("libc.X_assert(tls, ", "failWindowsCompilerAssertion(")
         # Windows -D affects subsequent reads without changing the process CWD.
         if text.count("libc.Xfopen(tls, ") != 6:
             raise ValueError("unexpected Windows response/codepage file reader count")

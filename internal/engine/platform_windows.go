@@ -2,6 +2,7 @@ package engine
 
 import (
 	"encoding/binary"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -147,6 +148,12 @@ func scanCompilerCodepageEntry(ptr, index, value uintptr) int32 {
 		binary.LittleEndian.PutUint32(libc.GoBytes(value, 4), second)
 	}
 	return count
+}
+
+// Preserve a failed translated C assertion as a fatal Go panic, but retain
+// its source context instead of modernc's unsupported _assert stub.
+func failWindowsCompilerAssertion(message, file uintptr, line uint32) {
+	panic(fmt.Sprintf("Pawn compiler assertion failed at %s:%d: %s", libc.GoString(file), line, libc.GoString(message)))
 }
 
 var (
