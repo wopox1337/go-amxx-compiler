@@ -1,0 +1,50 @@
+name: Sync roadmap milestones
+
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Create missing milestones and assign the roadmap issues after a successful dry run
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: roadmap-milestone-sync
+  cancel-in-progress: false
+
+jobs:
+  plan:
+    if: github.repository == 'wopox1337/go-amxx-compiler' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/sync-roadmap-milestones.sh --dry-run
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  apply:
+    if: inputs.apply
+    needs: plan
+    permissions:
+      contents: read
+      issues: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Apply and verify nine milestones and 44 assignments
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          bash scripts/sync-roadmap-milestones.sh --apply
+          bash scripts/sync-roadmap-milestones.sh --dry-run | tee "$RUNNER_TEMP/roadmap-sync-verification.txt"
+          test "$(grep -c '^Reuse milestone #' "$RUNNER_TEMP/roadmap-sync-verification.txt")" -eq 9
+          test "$(grep -c '^  #[0-9][0-9]* already assigned$' "$RUNNER_TEMP/roadmap-sync-verification.txt")" -eq 44
