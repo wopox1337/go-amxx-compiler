@@ -2,6 +2,7 @@ package driver
 
 import (
 	"bytes"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -27,7 +28,14 @@ func TestWindowsInvocationDirectory(t *testing.T) {
 	write("pawn.cfg", "-Dfirst\n")
 	write(`first\settings.rsp`, "-D..\\project @compile.rsp\n")
 	write(`project\compile.rsp`, "-iinclude -cpages\\a.txt -oout\\compiled.amxx -rout\\reference.xml\n")
-	write(`project\pages\a.txt`, "0x41 0x0041\r\n")
+	// A selected codepage replaces Pawn's default byte map. Its ASCII
+	// mappings must remain usable for source patterns such as #define VALUE.
+	var codepage strings.Builder
+	for i := range 128 {
+		fmt.Fprintf(&codepage, "0x%02X 0x%04X\r\n", i, i)
+	}
+	codepage.WriteString("0x80 0x20AC\r\n")
+	write(`project\pages\a.txt`, codepage.String())
 	write(`project\main.sma`, "#include <values>\npublic result() { return VALUE; }\n")
 	write(`project\include\values.inc`, "#define VALUE 42\n")
 	if err := os.Mkdir(filepath.Join("project", "out"), 0o700); err != nil {
