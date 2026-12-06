@@ -2,6 +2,7 @@ package amxx
 
 import (
 	"bytes"
+	"encoding/binary"
 	"encoding/hex"
 	"math"
 	"testing"
@@ -14,13 +15,17 @@ func TestDebugInfoMatchesReferenceTables(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The original rounded up the reported size using the text for these fields.
+	// Keep the binary records and update the size to the bytes actually written.
+	want = want[:len(want)-len(" 00000008 00000020 9 0")]
+	binary.LittleEndian.PutUint32(want, uint32(len(want)))
 	debug := DebugInfo{
 		FileVersion: 8,
 		AMXVersion:  8,
 		Lines:       []DebugLine{{12, 0}, {16, 1}},
 		Symbols: []DebugSymbol{{
 			Address: 8, CodeStart: 8, CodeEnd: 32, Kind: 9,
-			Name: "plugin_init", LegacyPadding: len(" 00000008 00000020 9 0"),
+			Name: "plugin_init",
 		}},
 		Tags:       []DebugTag{{0, "_"}, {1, "bool"}, {2, "any"}},
 		Automatons: []DebugAutomaton{{}},
@@ -36,15 +41,13 @@ func TestDebugInfoMatchesReferenceTables(t *testing.T) {
 	}
 }
 
-func TestDebugInfoRejectsInvalidPadding(t *testing.T) {
-	for _, symbols := range [][]DebugSymbol{
-		{{LegacyPadding: -1}},
-		{{LegacyPadding: math.MaxInt32}},
-		{{LegacyPadding: math.MaxInt32}, {LegacyPadding: 1}},
+func TestDebugInfoRejectsOutOfRangeCounts(t *testing.T) {
+	for _, debug := range []DebugInfo{
+		{Lines: make([]DebugLine, math.MaxInt16+1)},
+		{Symbols: []DebugSymbol{{Dimensions: make([]DebugDimension, math.MaxInt16+1)}}},
 	} {
-		debug := DebugInfo{Symbols: symbols}
 		if data, err := debug.MarshalBinary(); err == nil || data != nil {
-			t.Errorf("symbols with invalid padding produced %d bytes and error %v", len(data), err)
+			t.Errorf("table with invalid counts produced %d bytes and error %v", len(data), err)
 		}
 	}
 }

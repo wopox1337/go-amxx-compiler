@@ -1,8 +1,8 @@
 # AMX Mod X Compiler 1.10.0 (Go)
 
-A Go compatibility copy of AMX Mod X Compiler 1.10.0 and its batch frontend
-`compile`. Copyright (c) 2026 wopox1337. This release preserves the output of
-the original Pawn compiler and gives later compiler changes a fixed reference.
+A Go port of AMX Mod X Compiler 1.10.0 and its batch frontend `compile`.
+Copyright (c) 2026 wopox1337. The `v0.2.0` release pins the compatibility copy
+of the original Pawn compiler. The current source adds compiler improvements.
 The comparison baseline is
 [alliedmodders/amxmodx@edfa842](https://github.com/alliedmodders/amxmodx/tree/edfa842d75d261bce362d40642a8c9731f75529e).
 
@@ -20,8 +20,8 @@ The executable uses the AMX Mod X include files from the installed SDK.
 It accepts the legacy option spelling and produces a version 0x0300 AMXX
 container with 32-bit Pawn cells.
 
-Versioned archives include both executables and license texts. Build them
-locally with `scripts/package.sh v0.2.0 dist`.
+Versioned archives include both executables and license texts. Package the
+current checkout locally with `scripts/package.sh dev dist`.
 
 ## Diagnostics
 
@@ -135,7 +135,7 @@ if you need the original AMX Mod X 1.10.0 compiler's output. This release stays
 available alongside newer versions, including native and WASI builds. Each asset
 has a published SHA-256 checksum.
 
-At this tag, [`TestUpstreamCorpus`](internal/compat/compat_test.go) checks 74
+At this tag, [`TestUpstreamCorpus`](https://github.com/wopox1337/go-amxx-compiler/blob/v0.2.0/internal/compat/compat_test.go#L104-L137) checks 74
 upstream scripts under `-d0`, `-d2`, `-d3`, and `-C+`. All 296 cases matched the
 original compiler's diagnostics and exit code after removing the Go attribution
 from the banner. The suite compares every meaningful byte of the AMX image,
@@ -149,6 +149,10 @@ what it writes and [compresses that many bytes](https://github.com/alliedmodders
 The Go release zero-fills those unused bytes. The compression stream and file
 checksum can differ when the original's unused bytes are nonzero. The AMX
 bytecode and parsed debug records match in either case.
+
+Current builds record the actual size of the serialized debug tables and omit
+the unused tail from the AMXX image. The compatibility release preserves the
+original declared size.
 
 To repeat the comparison, use the upstream checkout from the regeneration
 instructions and run the test from the `v0.2.0` tag.

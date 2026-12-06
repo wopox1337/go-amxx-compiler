@@ -426,21 +426,21 @@ func compare(t *testing.T, got, want result) {
 		if filepath.Ext(name) == ".amxx" {
 			actualMeta, actualImage := decodePlugin(t, actual)
 			expectedMeta, expectedImage := decodePlugin(t, expected)
-			if actualMeta != expectedMeta {
-				t.Errorf("metadata %v, want %v", actualMeta, expectedMeta)
+			if !bytes.Equal(actualMeta[4:], expectedMeta[4:]) {
+				t.Errorf("AMXX memory size %v, want %v", actualMeta[4:], expectedMeta[4:])
 			}
 			if bytes.Equal(actualImage, expectedImage) && !bytes.Equal(actual, expected) {
 				t.Errorf("%s differs byte-for-byte despite identical input to zlib", name)
 			}
-			end := debugEnd(t, expectedImage)
-			for _, b := range actualImage[min(end, len(actualImage)):] {
-				if b != 0 {
-					t.Error("nonzero bytes in AMX debug padding")
-					break
-				}
+			if debugEnd(t, actualImage) != len(actualImage) {
+				t.Error("unexpected bytes after the last AMX debug record")
 			}
-			actual = actualImage[:min(end, len(actualImage))]
-			expected = expectedImage[:end]
+			actual, expected = actualImage, expectedImage
+			if end := debugEnd(t, expectedImage); end < len(expectedImage) {
+				expected = bytes.Clone(expectedImage[:end])
+				start := int(binary.LittleEndian.Uint32(expected))
+				binary.LittleEndian.PutUint32(expected[start:], uint32(end-start))
+			}
 		}
 		if !bytes.Equal(actual, expected) {
 			n := min(len(actual), len(expected))

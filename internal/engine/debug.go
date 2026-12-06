@@ -113,7 +113,6 @@ func collectDebugSymbol(debug *amxx.DebugInfo, address uint32, rest string) erro
 	symbol := amxx.DebugSymbol{
 		Address: address, Tag: uint16(tag), Name: name,
 		CodeStart: values[0], CodeEnd: values[1], Kind: byte(values[2]), Class: byte(values[3]),
-		LegacyPadding: len(tail) + 1,
 	}
 	if dims := fields[4:]; len(dims) != 0 {
 		if len(dims) < 2 || dims[0] != "[" || dims[len(dims)-1] != "]" {

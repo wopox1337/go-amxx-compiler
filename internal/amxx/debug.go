@@ -33,11 +33,6 @@ type DebugSymbol struct {
 	Kind, Class                 byte
 	Name                        string
 	Dimensions                  []DebugDimension
-
-	// LegacyPadding is the length of the textual fields after the symbol name.
-	// Pawn counted these fields in the chunk size even though it wrote them as
-	// fixed-width binary fields. The AMXX wrapper used that declared size.
-	LegacyPadding int
 }
 
 type DebugDimension struct {
@@ -81,6 +76,9 @@ func (d *DebugInfo) MarshalBinary() ([]byte, error) {
 
 	counts := [...]int{len(d.files), len(d.Lines), len(d.Symbols), len(d.Tags), len(d.Automatons), len(d.States)}
 	for i, count := range counts {
+		if count > math.MaxInt16 {
+			return nil, errors.New("AMX debug table has too many records")
+		}
 		endian.PutUint16(out[10+2*i:], uint16(count))
 	}
 
@@ -99,14 +97,9 @@ func (d *DebugInfo) MarshalBinary() ([]byte, error) {
 		put32(line.Address)
 		put32(line.Line)
 	}
-	var padding uint64
 	for _, symbol := range d.Symbols {
-		if symbol.LegacyPadding < 0 {
-			return nil, errors.New("invalid AMX debug padding")
-		}
-		padding += uint64(symbol.LegacyPadding)
-		if padding > math.MaxInt32 {
-			return nil, errors.New("AMX debug section is too large")
+		if len(symbol.Dimensions) > math.MaxInt16 {
+			return nil, errors.New("AMX debug symbol has too many dimensions")
 		}
 		put32(symbol.Address)
 		put16(symbol.Tag)
@@ -134,10 +127,9 @@ func (d *DebugInfo) MarshalBinary() ([]byte, error) {
 		put16(state.Automaton)
 		putString(state.Name)
 	}
-	if uint64(len(out))+padding > math.MaxInt32 {
+	if len(out) > math.MaxInt32 {
 		return nil, errors.New("AMX debug section is too large")
 	}
-	out = append(out, make([]byte, int(padding))...)
 	endian.PutUint32(out, uint32(len(out)))
 	return out, nil
 }
