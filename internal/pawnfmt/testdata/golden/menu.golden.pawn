@@ -1,0 +1,31 @@
+#include <amxmodx>
+#pragma ctrlchar
+#pragma semicolon 1
+
+public plugin_init(){
+  register_plugin("Practice Menu", "1.0", "AMXX example");
+  register_clcmd("say /practice", "cmd_practice");
+}
+
+public cmd_practice(id){
+  new menu = menu_create("Practice", "menu_practice");
+  menu_additem(menu, "Give feedback", "feedback");
+  menu_additem(menu, "Show help", "help");
+  menu_display(id, menu);
+  return PLUGIN_HANDLED;
+}
+
+public menu_practice(id, menu, item)
+{
+  if (item == MENU_EXIT)
+  {
+    menu_destroy(menu);
+    return PLUGIN_HANDLED;
+  }
+
+  client_print(id, print_chat,
+        "You selected option %d (line %d)", item + 1,
+  __LINE__);
+  menu_destroy(menu);
+  return PLUGIN_HANDLED;
+}

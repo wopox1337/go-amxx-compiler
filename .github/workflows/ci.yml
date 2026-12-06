@@ -76,7 +76,7 @@ jobs:
           export AMXX_UPSTREAM_190="$RUNNER_TEMP/amxx-1.9.0.5303"
           export AMXX_REFERENCE="$RUNNER_TEMP/amxx-reference/amxxpc"
           export AMXX_BATCH_REFERENCE="$RUNNER_TEMP/amxx-upstream/plugins/compile.sh"
-          go test -count=1 ./internal/compat
+          go test -count=1 ./internal/compat ./internal/pawnfmt
       - name: Compare WASI compiler output
         run: |
           export AMXX_WASI_BINARY="$RUNNER_TEMP/amxxpc.wasm"
