@@ -65,6 +65,9 @@ func run(t *testing.T, input string) ([]testResponse, error) {
 		if err := json.Unmarshal(raw, &reply); err != nil || reply.JSONRPC != "2.0" {
 			t.Fatalf("invalid response: %s (%v)", raw, err)
 		}
+		if reply.ID == nil {
+			continue
+		}
 		replies = append(replies, reply)
 	}
 	return replies, err
