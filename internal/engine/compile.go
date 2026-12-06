@@ -39,13 +39,14 @@ type compilerFiles struct {
 
 type compilerContext struct {
 	*libc.TLS
-	state       coreState
-	files       compilerFiles
-	diagnostics io.Writer
-	report      func(Diagnostic)
-	debug       amxx.DebugInfo
-	warnings    warningPragmas
-	resources   limitState
+	state           coreState
+	files           compilerFiles
+	diagnostics     io.Writer
+	report          func(Diagnostic)
+	debug           amxx.DebugInfo
+	warnings        warningPragmas
+	resources       limitState
+	reproducibility Reproducibility
 
 	// Used by the Windows compatibility callbacks.
 	responseToken   uintptr
@@ -69,6 +70,11 @@ func CompileWithDiagnostics(argv []string, output io.Writer, report func(Diagnos
 // CompileContext compiles with optional cancellation and resource limits.
 // Cancellation is cooperative while the translated compiler is running.
 func CompileContext(ctx context.Context, argv []string, output io.Writer, report func(Diagnostic), limits Limits) (Output, error) {
+	return CompileReproducibleContext(ctx, argv, output, report, limits, Reproducibility{})
+}
+
+// CompileReproducibleContext optionally controls embedded timestamps and paths.
+func CompileReproducibleContext(ctx context.Context, argv []string, output io.Writer, report func(Diagnostic), limits Limits, reproducibility Reproducibility) (Output, error) {
 	if len(argv) == 0 {
 		return Output{}, errors.New("missing compiler program name")
 	}
@@ -88,12 +94,13 @@ func CompileContext(ctx context.Context, argv []string, output io.Writer, report
 		return Output{}, err
 	}
 	tls := &compilerContext{
-		TLS:         libc.NewTLS(),
-		state:       initialCoreState(),
-		diagnostics: output,
-		report:      report,
-		resources:   limitState{ctx: ctx, limits: limits},
-		files:       compilerFiles{sources: make(map[uintptr]*sourceFile)},
+		TLS:             libc.NewTLS(),
+		state:           initialCoreState(),
+		diagnostics:     output,
+		report:          report,
+		reproducibility: reproducibility,
+		resources:       limitState{ctx: ctx, limits: limits},
+		files:           compilerFiles{sources: make(map[uintptr]*sourceFile)},
 	}
 	defer tls.Close()
 	defer func() {

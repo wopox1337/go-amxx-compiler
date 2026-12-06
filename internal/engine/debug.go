@@ -14,6 +14,7 @@ import (
 func insert_dbgfile(tls *compilerContext, filename uintptr) {
 	if tls.writesDebugInfo() {
 		name := strings.TrimLeft(libc.GoString(filename), " \t")
+		name, _ = tls.artifactName(name)
 		tls.debug.AddFile(uint32(tls.state.code_idx), name)
 	}
 }

@@ -45,6 +45,32 @@ It does not interrupt an arbitrary in-progress computation, a blocked host
 file operation, or AMXX packaging: use a host process/worker deadline when
 you need a strict wall-clock cutoff. These limits are not a filesystem sandbox.
 
+## Reproducible builds
+
+Use a fixed UTC build timestamp and map checkout paths to the same logical names
+on each machine:
+
+```sh
+SOURCE_DATE_EPOCH=1704164645 amxxpc src/plugin.sma -iinclude -d2 \
+  -obuild/plugin --file-prefix-map="$PWD=project"
+```
+
+- `--source-date-epoch=<seconds>` overrides `SOURCE_DATE_EPOCH`. Both accept
+  non-negative Unix seconds (up to year 9999). The existing `__DATE__` and
+  `__TIME__` formats are retained; values use UTC. Without either setting, the
+  macros keep the historical local wall clock.
+- Repeat `--file-prefix-map=FROM=TO` for directories such as an external SDK or
+  output root. `FROM` may be absolute or relative to the invocation directory;
+  `TO` uses forward slashes and may be empty to strip the prefix. The longest
+  matching directory prefix wins (last wins for equal prefixes).
+- Path mappings affect embedded filenames in debug data, `__FILE__` and
+  `__BINARY__`, preprocessor listings and XML reports. The compiler does not
+  rewrite filesystem lookups, diagnostic paths, or unmatched names. Debug
+  information stays enabled at `-d2` / `-d3`; debuggers see the logical paths.
+- Keep the compiler version, sources, resolved includes, and code-generation
+  settings fixed. Map all varying embedded paths; explicit paths written into
+  source strings are not rewritten. Logs and diagnostics are not build artifacts.
+
 ## Diagnostics
 
 Use `--diagnostics=rich` for source excerpts and suggestions for common Pawn
