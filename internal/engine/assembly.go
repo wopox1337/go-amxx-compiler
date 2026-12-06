@@ -27,7 +27,7 @@ func pc_openasm(tls *compilerContext, filename uintptr) uintptr {
 
 func pc_closeasm(tls *compilerContext, handle uintptr, discard int32) {
 	stream := assemblyAt(tls, handle)
-	if discard == 0 {
+	if discard == 0 && tls.resources.err == nil {
 		// The legacy compiler treats an optional text dump as best effort.
 		_ = os.WriteFile(stream.path, stream.data, 0o666)
 	}
@@ -41,6 +41,7 @@ func pc_resetasm(tls *compilerContext, handle uintptr) {
 func pc_writeasm(tls *compilerContext, handle, text uintptr) int32 {
 	stream := assemblyAt(tls, handle)
 	line := libc.GoString(text)
+	tls.limitOutput(int64(stream.offset) + int64(len(line)))
 	replaced := copy(stream.data[stream.offset:], line)
 	stream.data = append(stream.data, line[replaced:]...)
 	stream.offset += len(line)
@@ -48,6 +49,7 @@ func pc_writeasm(tls *compilerContext, handle, text uintptr) int32 {
 }
 
 func pc_readasm(tls *compilerContext, handle, into uintptr, size int32) uintptr {
+	tls.checkpoint()
 	if size <= 1 {
 		return 0
 	}
