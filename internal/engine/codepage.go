@@ -1,6 +1,11 @@
 package engine
 
-import "strings"
+import (
+	"encoding/binary"
+	"strings"
+
+	libc "github.com/wopox1337/go-amxx-compiler/internal/cabi"
+)
 
 // parseCodepageEntry implements the two scanf %i conversions in a Pawn
 // codepage mapping row. The count preserves single-field DBCS lead entries.
@@ -56,4 +61,17 @@ func readCodepageInt(text string) (uint32, string, bool) {
 		value = -value
 	}
 	return value, text, matched
+}
+
+// The Darwin and Windows C runtime ports lack scanf %i support. Leave an
+// unassigned second cell untouched so the caller's DBCS lead marker survives.
+func scanCompilerCodepageEntry(ptr, index, value uintptr) int32 {
+	first, second, count := parseCodepageEntry(libc.GoString(ptr))
+	if count >= 1 {
+		binary.LittleEndian.PutUint32(libc.GoBytes(index, 4), first)
+	}
+	if count == 2 {
+		binary.LittleEndian.PutUint32(libc.GoBytes(value, 4), second)
+	}
+	return count
 }
