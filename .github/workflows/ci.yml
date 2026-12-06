@@ -25,9 +25,18 @@ jobs:
         with:
           go-version-file: go.mod
       - run: test -z "$(gofmt -l cmd internal)"
-      - run: go test ./...
-      - run: go build ./cmd/amxxpc
-      - run: go vet ./cmd/... ./internal/amxx ./internal/compat
+      - run: go test -count=1 ./...
+      - run: go build ./cmd/...
+      - run: go vet ./cmd/... ./internal/amxx ./internal/batch ./internal/compat ./internal/compiletui ./internal/driver
+
+      - name: Compare original Windows batch compiler
+        if: runner.os == 'Windows'
+        run: |
+          git init "$RUNNER_TEMP/amxx-batch-reference"
+          git -C "$RUNNER_TEMP/amxx-batch-reference" fetch --depth 1 https://github.com/alliedmodders/amxmodx.git edfa842d75d261bce362d40642a8c9731f75529e
+          git -C "$RUNNER_TEMP/amxx-batch-reference" checkout FETCH_HEAD -- compiler/compile/compile.exe
+          export AMXX_BATCH_REFERENCE="$RUNNER_TEMP/amxx-batch-reference/compiler/compile/compile.exe"
+          go test -run '^TestBatchAgainstReference$' -count=1 ./internal/compat
 
   compatibility:
     runs-on: ubuntu-24.04
@@ -41,7 +50,7 @@ jobs:
       - name: Install 32-bit compiler and zlib
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends gcc-multilib g++-multilib lib32z1-dev
+          sudo apt-get install -y --no-install-recommends gcc-multilib g++-multilib lib32z1-dev less
       - name: Build reference compiler
         run: |
           git init "$RUNNER_TEMP/amxx-upstream"
@@ -54,6 +63,7 @@ jobs:
           export AMXX_GO_COMPILER="$RUNNER_TEMP/amxxpc"
           export AMXX_UPSTREAM="$RUNNER_TEMP/amxx-upstream"
           export AMXX_REFERENCE="$RUNNER_TEMP/amxx-reference/amxxpc"
+          export AMXX_BATCH_REFERENCE="$RUNNER_TEMP/amxx-upstream/plugins/compile.sh"
           go test -count=1 ./internal/compat
       - name: Execute the plugin in the original AMX VM
         run: scripts/check-vm.sh "$RUNNER_TEMP/amxx-upstream" "$RUNNER_TEMP/amxxpc"

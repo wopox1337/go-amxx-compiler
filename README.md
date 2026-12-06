@@ -1,6 +1,6 @@
 # AMX Mod X Pawn compiler in Go
 
-A Go port of `amxxpc`, the Pawn compiler for AMX Mod X. The comparison baseline
+Go implementations of the AMX Mod X Pawn compiler `amxxpc` and its batch frontend `compile`. The comparison baseline
 is AMX Mod X 1.10.0 at
 [alliedmodders/amxmodx@edfa842](https://github.com/alliedmodders/amxmodx/tree/edfa842d75d261bce362d40642a8c9731f75529e).
 
@@ -10,7 +10,7 @@ Go 1.26 or later is required. The current build targets Linux and macOS on
 amd64 and arm64, and Windows on amd64.
 
 ```sh
-CGO_ENABLED=0 go build -o bin/amxxpc ./cmd/amxxpc
+CGO_ENABLED=0 go build -o bin/ ./cmd/amxxpc ./cmd/compile
 bin/amxxpc plugin.sma -i/path/to/amxmodx/scripting/include -oplugin.amxx
 ```
 
@@ -18,18 +18,59 @@ The executable uses the AMX Mod X include files from the installed SDK.
 It accepts the legacy option spelling and produces a version 0x0300 AMXX
 container with 32-bit Pawn cells.
 
-Versioned archives include the executable and license texts. Build them locally
-with `scripts/package.sh v0.1.0 dist`.
+Versioned archives include both executables and license texts. Build them
+locally with `scripts/package.sh v0.2.0 dist`.
+
+## Batch compilation
+
+Place the executables in the AMX Mod X `scripting` folder, together with the
+SDK's `include` directory. Run from that folder.
+
+```sh
+./compile
+./compile admin.sma admincmd.sma
+./compile --tui
+```
+
+- **Windows** follows `compile.exe`. It locates `amxxpc.exe` beside itself,
+  writes to `compiled`, uses the original DOS timestamps in `compile.dat` to
+  skip unchanged sources, and waits for Enter before exiting.
+- **Linux and macOS** follow `compile.sh`. With no arguments they compile the
+  current directory's `*.sma` through `./amxxpc` and show the combined log.
+  They open `less` on a terminal when available. They also accept an explicit
+  list of source files.
+
+### Interactive mode
+
+`compile --tui [file.sma ...]` starts a Bubble Tea interface. Use the arrow
+keys and Space to select files, **A** to select all, and **O** for options.
+Edit the source and output directories, include paths, prefix file, output
+format, debug level, compact encoding, and warning policy. Separate include
+directories with a semicolon. Enter extra compiler arguments one per line
+and use **Ctrl+S** to apply the options.
+
+**F5** builds the selection and opens the scrollable log. **Esc** cancels a
+running build or returns to the source list after completion. The bundled
+compiler runs in a child process. Successful jobs publish their staged output,
+and failed or canceled jobs preserve the existing output.
 
 ## Code layout
 
-- `cmd/amxxpc` implements the command line, legacy output lookup and file creation.
+- `cmd/amxxpc` and `cmd/compile` connect the terminal entry points to the
+  shared driver and batch packages.
+- `internal/driver` preserves the old command's output and status behavior and
+  supplies an artifact-aware entry point for the interactive worker.
+- `internal/batch` handles file discovery, legacy batch behavior, job planning
+  and subprocesses. `internal/compiletui` owns selection, settings and log
+  screens. Adding an option updates the job plan and form without changing the
+  engine.
 - `internal/engine` contains the Go translation of the Pawn preprocessor,
-  parser, code generator, optimizer and assembler. Handwritten Go code
-  manages input, compiler output streams, diagnostics and debug metadata.
+  parser, code generator, optimizer and assembler. Each invocation owns its
+  mutable state, report writers, file streams and diagnostic destination.
+  The handwritten callbacks implement these boundaries.
 - `internal/amxx` encodes debug tables and the compressed AMXX container.
-- `internal/compat` compares the CLI, diagnostics, output files, AMX bytecode
-  and debug tables with the original compiler.
+- `internal/compat` compares both command-line programs with the originals
+  and checks that every interactive output mode creates the intended artifact.
 
 The core translation is generated with a pinned version of `ccgo`.
 Regeneration uses the upstream sources, Go, Python 3 and a host C preprocessor.
@@ -64,7 +105,12 @@ so compressed bytes can differ while the decompressed AMX image is equivalent.
 Debug padding is initialized to zero. The legacy command's output lookup and
 status for `-a` and `-l` are preserved when no previous output file exists.
 
-Each invocation has its own compiler state and file buffers. Engine calls are serialized while they share the libc
-compatibility runtime.
+Engine entry points retain serialization around compatibility runtime and
+process-wide operations such as the Windows working-directory option. The TUI
+uses independent processes for cancellation and to keep those effects local.
+
+To compare batch behavior, set `AMXX_BATCH_REFERENCE` to the upstream
+`plugins/compile.sh` on Unix or `compiler/compile/compile.exe` on Windows and
+run `go test -run TestBatchAgainstReference -count=1 ./internal/compat`.
 
 See [LICENSE](LICENSE) and [NOTICE](NOTICE) for licensing and upstream attribution.

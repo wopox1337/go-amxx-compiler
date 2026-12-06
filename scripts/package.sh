@@ -22,16 +22,18 @@ for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; d
     goos=${target%/*}
     goarch=${target#*/}
     name=amxxpc-$version-$goos-$goarch
-    binary=amxxpc
+    extension=
     if [ "$goos" = windows ]; then
-        binary=amxxpc.exe
+        extension=.exe
     fi
-    CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" \
-        go build -trimpath -o "$scratch/$binary" ./cmd/amxxpc
+    for command in amxxpc compile; do
+        CGO_ENABLED=0 GOOS="$goos" GOARCH="$goarch" \
+            go build -trimpath -o "$scratch/$command$extension" "./cmd/$command"
+    done
     if [ "$goos" = windows ]; then
-        (cd "$scratch" && zip -q "$output/$name.zip" "$binary" LICENSE NOTICE README.md)
+        (cd "$scratch" && zip -q "$output/$name.zip" amxxpc.exe compile.exe LICENSE NOTICE README.md)
     else
-        tar -C "$scratch" -czf "$output/$name.tar.gz" "$binary" LICENSE NOTICE README.md
+        tar -C "$scratch" -czf "$output/$name.tar.gz" amxxpc compile LICENSE NOTICE README.md
     fi
 done
 
