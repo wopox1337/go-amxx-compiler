@@ -2,7 +2,7 @@ package pawnlint
 
 import "github.com/wopox1337/go-amxx-compiler/internal/stockamxx"
 
-// stock1105490 is the transitive <amxmodx> include closure from the
+// stock1105490 is the transitive <amxmodx>, <fakemeta>, and <hamsandwich> include closure from the
 // upstream AMXX edfa842d75d261bce362d40642a8c9731f75529e src snapshot.
 // The official 1.10.0.5490 bundle generates different version.inc bytes;
 // its exact digest is also listed. Names alone are never treated as proof.
@@ -17,9 +17,14 @@ var stock1105490 = map[string][]string{
 	"cstrike_const.inc":   {"b6e23f4a90af4de39ff146c919c64b086f00858432f2b2757887f2fb04296024"},
 	"cvars.inc":           {"14e7698bb08f4457b898d6fe117c1722a3dcdb17a53d926156ab92ed2d724e29"},
 	"datapack.inc":        {"f09770ba55f18c0c0977b9a87664c061f710d06f77a503007eca5c04a3f3b934"},
+	"fakemeta.inc":        {"61bed06364e0ef06f1bcf210d229b827f27c416fb250c0d52a148736c20e1a5c"},
+	"fakemeta_const.inc":  {"00196dbf08e736cbd2a54660f7f809256476c10dee165ff4d9b378b0dca7cd57"},
 	"file.inc":            {"89585795aa9f99181ef84fadca3937a6bfd10aeae1043c14e5de03a86f7cba14"},
 	"float.inc":           {"569865729f8c0f8df48e58623c3860379214c1c2c539e330567bbded5f634675"},
 	"gameconfig.inc":      {"fc7af8c1fee647fbe0c8e9ff4832ccccac463ab3ea0c74ff1ca01af972b2d7f1"},
+	"ham_const.inc":       {"1155117ebcb48522614879407ae11dea6b66f5973dfc379127bcb052e2092971"},
+	"hamsandwich.inc":     {"5724d2bcec8e9e5924eb293cdae394cf3d819680e2a26b3b03139183315289c6"},
+	"hlsdk_const.inc":     {"d1687aadec6fc065f660cbd48ada48e5059332c47fb74cc18b5a1294640aaba3"},
 	"lang.inc":            {"809be93b0179d8703d68275dcba2da72fa64a414ac38de2c3e98f0b44479eb77"},
 	"message_const.inc":   {"0dc7d34c89f84bc8056f749729774c6707695d0bfbc32c1a4cd8c8f4d983afbc"},
 	"message_stocks.inc":  {"eb5979cd4419e3403b77ab73cf3d712efa379dba038d9e5744a5491b10fff11f"},

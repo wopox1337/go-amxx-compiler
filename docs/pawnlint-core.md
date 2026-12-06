@@ -45,6 +45,7 @@ Provide comma-separated rule IDs and a nonempty reason after `--`. The suppressi
 | `scope.unused-private-stock` | A `static stock` function without any source reference in a self-contained `.sma`. Ordinary unused declarations (compiler warnings 203/204) and reusable stocks in includes are not reported. |
 | `scope.parameter-shadows-function` | A parameter whose spelling hides a unique, known file-scope function. Ordinary variable shadowing is left to compiler warning 219. |
 | `flow.unreachable-after-branch` | The statement after a simple two-arm `if` when one arm returns and the other exits. Direct returns and two branches that both return remain the compiler's warning 225. Functions containing labels or `goto` are excluded. |
+| `amxx.missing-literal-callback` | A provably absent source name used as a callback in a byte-verified stock SDK. Requires the opt-in evidence below. |
 | `amxx.deprecated-native` | A call bound to an explicitly deprecated native in a byte-verified stock SDK. Requires the opt-in evidence below. |
 | `tags.repeated-cast` | Two consecutive casts to the same resolved source tag, such as `Badge:Badge:value`. This is not a compiler tag mismatch. |
 
@@ -60,7 +61,8 @@ The existing comment rule is independent of these semantic gates.
 ## Optional stock SDK include evidence
 
 An embedder can attach `File.StockIncludes` to enable
-`flow.unreachable-after-branch` and `amxx.deprecated-native` in a file
+`flow.unreachable-after-branch`, `amxx.deprecated-native`, and
+`amxx.missing-literal-callback` in a file
 with known includes:
 
 ```go
@@ -81,13 +83,14 @@ its own.
 
 The proof checks SHA-256 for the entire 26-header `<amxmodx>` closure from
 [pinned AMXX source](https://github.com/alliedmodders/amxmodx/tree/edfa842d75d261bce362d40642a8c9731f75529e/plugins/include);
+the pinned `<fakemeta>` and `<hamsandwich>` dependencies are also allowed;
 the official 1.10.0.5490 generated version header and the exact stock
 Playground variant (which omits four ASCII spaces at EOF) are also
 recognized. Other byte variants are not considered equivalent. All macro prefixes in these headers count as possible substitutions, even in
 unknown SDK branches. A root prefix collision, altered or missing header,
 quoted/custom dependency, unsupported directive, or late include makes this
 rule decline. It also declines affected procedures with implicit terminators
-or recovered syntax. The deprecation rule additionally needs
+or recovered syntax. The native deprecation and callback rules additionally need
 `NoExternalSymbols`: set it only if the compiler receives no extra symbols
 or defines from flags, configuration, or the embedder. It analyzes an entry
 `.sma` up to 32 KiB and warns only when a call has one unambiguous SDK native
@@ -96,8 +99,7 @@ For example, the pinned `<amxmodx>` marks `md5()` deprecated in favor of
 `hash_string()`. The finding points at the callee and includes the annotation,
 without suggesting an automatic rewrite or replacing the compiler's own
 deprecation warning. Unverified include closures, name collisions, conditional
-or macro-generated calls, and incomplete bindings produce no warning. No
-other language rule is enabled by this proof.
+or macro-generated calls, and incomplete bindings produce no warning.
 
 This option is an embedding API, not a JSON setting. The CLI and Playground
 do not gain SDK resolution automatically from this change. Check the
@@ -115,3 +117,24 @@ To check the native-binding path against the exact browser SDK package:
 AMXX_METADATA_SDK_GZIP=/path/to/includes.json.gz \
 go test ./internal/pawnlint -run '^TestStockAMXX1105490DeprecatedNative$'
 ```
+
+With `amxx.missing-literal-callback` enabled, a verified call such as
+`set_task(1.0, "RoundTimre")` points at the string if no source declaration
+could supply that name. Four stock natives are checked:
+
+| Native | Callback argument (counting from 1) |
+| --- | ---: |
+| `register_clcmd` | 2 |
+| `set_task` | 2 |
+| `RegisterHam` | 3 |
+| `register_forward` | 2 |
+
+The slots match the pinned [core implementation](https://github.com/alliedmodders/amxmodx/blob/edfa842d75d261bce362d40642a8c9731f75529e/amxmodx/amxmodx.cpp#L1687),
+[Ham](https://github.com/alliedmodders/amxmodx/blob/edfa842d75d261bce362d40642a8c9731f75529e/modules/hamsandwich/hook_native.cpp#L592), and
+[Fakemeta](https://github.com/alliedmodders/amxmodx/blob/edfa842d75d261bce362d40642a8c9731f75529e/modules/fakemeta/forward.cpp#L863).
+The check only handles plain positional string literals with an ASCII Pawn
+identifier. It does not interpret computed/escaped strings, named arguments
+or selector-dependent signatures, and does not guarantee that a declaration
+actually exports the name or has the right parameters. All plausible same-name
+declarations veto a warning; unknown SDKs (including ReAPI and custom include
+overrides) also cause it to abstain. No automatic rewrite is offered.
