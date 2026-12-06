@@ -54,6 +54,10 @@ type Result struct {
 // Format edits known CST indentation and, optionally, safe inline brace gaps.
 // It never inserts, removes, moves, or normalizes a physical newline.
 func Format(name string, source []byte, opts Options) (Result, error) {
+	return format(name, source, opts, false)
+}
+
+func format(name string, source []byte, opts Options, proveAMXX bool) (Result, error) {
 	if opts.Indent == "" {
 		opts.Indent = Spaces
 	}
@@ -71,7 +75,15 @@ func Format(name string, source []byte, opts Options) (Result, error) {
 	case opts.Braces != PreserveBraces && opts.Braces != SpaceBraces:
 		return Result{}, fmt.Errorf("unknown brace style %q", opts.Braces)
 	}
-	tree := syntax.Parse(name, source, opts.Parse)
+	original := syntax.Parse(name, source, opts.Parse)
+	tree := original
+	resolved := false
+	if proveAMXX {
+		if mirror := verifiedMirror(original.Lexed); mirror != nil {
+			tree = syntax.Parse(name, mirror, opts.Parse)
+			resolved = true
+		}
+	}
 	unit := "\t"
 	if opts.Indent == Spaces {
 		unit = strings.Repeat(" ", opts.Width)
@@ -89,13 +101,19 @@ func Format(name string, source []byte, opts Options) (Result, error) {
 		}
 		p.lines[i] = syntax.Span{Start: start, End: end}
 	}
-	for _, d := range p.lex.Directives {
+	for _, d := range original.Lexed.Directives {
 		p.blockLines(d.Span)
 		if d.Name == "define" || d.Name == "include" || d.Name == "tryinclude" {
 			p.macros = true
 		}
 	}
 	for _, t := range p.lex.Items {
+		// charsmax is the only function-like macro in the pinned include
+		// closure. Never touch its physical lines in resolved mode. Source
+		// pattern macros disqualify the opt-in before reaching this point.
+		if resolved && t.Kind == syntax.Identifier && string(p.lex.Bytes(t.Span)) == "charsmax" {
+			p.blockLines(t.Span)
+		}
 		if t.Kind == syntax.Unknown || t.Flags&(syntax.Uncertain|syntax.Malformed) != 0 {
 			p.blockLines(t.Span)
 		}
@@ -131,8 +149,15 @@ func Format(name string, source []byte, opts Options) (Result, error) {
 		at = e.End
 	}
 	formatted = append(formatted, source[at:]...)
-	if !equivalent(tree, syntax.Parse(name, formatted, opts.Parse)) {
+	after := syntax.Parse(name, formatted, opts.Parse)
+	if !equivalent(original, after) {
 		return Result{Source: source, Withheld: true}, nil
+	}
+	if resolved {
+		mirror := verifiedMirror(after.Lexed)
+		if mirror == nil || !equivalent(tree, syntax.Parse(name, mirror, opts.Parse)) {
+			return Result{Source: source, Withheld: true}, nil
+		}
 	}
 	return Result{Source: formatted, Edits: p.edits}, nil
 }
