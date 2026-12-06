@@ -1,4 +1,4 @@
-package main
+package pawnfmtcli
 
 import (
 	"bytes"
@@ -24,7 +24,7 @@ func TestStylePresetFlags(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var out, log bytes.Buffer
-			if status := run(tc.args, strings.NewReader(input), &out, &log); status != tc.code || out.String() != tc.want {
+			if status := Run("pawnfmt", tc.args, strings.NewReader(input), &out, &log); status != tc.code || out.String() != tc.want {
 				t.Fatalf("exit %d, stdout=%q, stderr=%q; want %d, stdout=%q", status, &out, &log, tc.code, tc.want)
 			}
 			if tc.code != 2 && log.Len() != 0 || tc.code == 2 && log.Len() == 0 {
