@@ -1,13 +1,18 @@
 package engine
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"math"
 	"os"
+	"path"
+	"strings"
 
 	libc "github.com/wopox1337/go-amxx-compiler/internal/cabi"
 )
+
+type SourceOpener func(context.Context, string) (io.ReadCloser, int64, error)
 
 type sourceFile struct {
 	writer *os.File
@@ -24,11 +29,6 @@ func (fs *compilerFiles) addSource(source *sourceFile) uintptr {
 func pc_opensrc(tls *compilerContext, filename uintptr) uintptr {
 	tls.checkpoint()
 	name := libc.GoString(filename)
-	info, err := os.Stat(name)
-	if err != nil || !info.Mode().IsRegular() {
-		return 0
-	}
-
 	// Limit the actual read as well as the size reported by Stat. A file can
 	// change between those operations.
 	budget := int64(math.MaxInt64 - 1)
@@ -39,15 +39,32 @@ func pc_opensrc(tls *compilerContext, filename uintptr) uintptr {
 		budget = min(budget, max-tls.resources.inputBytes)
 	}
 	reject := func() { tls.abortCompile(fmt.Errorf("compiler source byte limit exceeded while reading %q", name)) }
-	if info.Size() > budget {
-		reject()
+	var file io.ReadCloser
+	var size int64
+	var err error
+	if tls.input != nil {
+		file, size, err = tls.input(tls.resources.ctx, name)
+	} else {
+		var info os.FileInfo
+		info, err = os.Stat(name)
+		if err != nil || !info.Mode().IsRegular() {
+			return 0
+		}
+		size = info.Size()
+		if size > budget {
+			reject()
+		}
+		file, err = os.Open(name)
 	}
-	file, err := os.Open(name)
 	if err != nil {
+		tls.checkpoint()
 		return 0
 	}
 	defer file.Close()
-	data, err := io.ReadAll(io.LimitReader(file, budget+1))
+	if size > budget {
+		reject()
+	}
+	data, err := io.ReadAll(io.LimitReader(cancellableReader{tls.resources.ctx, file}, budget+1))
 	tls.checkpoint()
 	if err != nil || len(data) == 0 {
 		return 0
@@ -148,4 +165,41 @@ func pc_writesrc(tls *compilerContext, handle, text uintptr) int32 {
 	tls.limitOutput(int64(len(stream.data)) + int64(len(line)))
 	stream.data = append(stream.data, line...)
 	return 0
+}
+
+type cancellableReader struct {
+	ctx context.Context
+	io.Reader
+}
+
+func (r cancellableReader) Read(data []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return r.Reader.Read(data)
+}
+
+// canonicalVirtualSource stores resolved virtual names rather than the
+// platform-specific spelling assembled by the frontend include search.
+func canonicalVirtualSource(tls *compilerContext, value uintptr) {
+	if tls.input == nil {
+		return
+	}
+	raw := libc.GoString(value)
+	name := path.Clean(strings.ReplaceAll(raw, "\\", "/"))
+	copy(libc.GoBytes(value, len(raw)+1), name+"\x00")
+}
+
+// lookupSourceSeparator retains the original native separator in host mode
+// and finds either spelling in the engine's virtual include path.
+func lookupSourceSeparator(tls *compilerContext, value uintptr, native int32) uintptr {
+	name := libc.GoString(value)
+	i := strings.LastIndexByte(name, byte(native))
+	if tls.input != nil && native != '/' {
+		i = max(i, strings.LastIndexByte(name, '/'))
+	}
+	if i == -1 {
+		return 0
+	}
+	return value + uintptr(i)
 }

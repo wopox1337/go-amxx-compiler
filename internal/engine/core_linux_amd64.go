@@ -1879,6 +1879,7 @@ func pc_compile(tls *compilerContext, argc int32, argv uintptr) (r int32) {
 		if tls.state.inpf_org == libc.UintptrFromInt32(0) {
 			error1(tls, int32(100), libc.VaList(bp+8496, tls.state.inpfname))
 		}
+		canonicalVirtualSource(tls, tls.state.inpfname)
 		tls.state.freading = int32(TRUE)
 		tls.state.outf = pc_openasm(tls, uintptr(unsafe.Pointer(&tls.state.outfname))) /* first write to assembler file (may be temporary) */
 		if tls.state.outf == libc.UintptrFromInt32(0) {
@@ -2684,7 +2685,7 @@ func setopt(tls *compilerContext, argc int32, argv uintptr, oname uintptr, ename
 		} else {
 			libc.Xstrcpy(tls.TLS, bp, __ccgo_ts+885)
 		} /* if */
-		if libc.Xaccess(tls.TLS, bp, int32(4)) == 0 {
+		if !tls.ignoreConfig && libc.Xaccess(tls.TLS, bp, int32(4)) == 0 {
 			parserespf(tls, bp, oname, ename, pname, rname, codepage)
 		}
 	} /* if */
@@ -9183,6 +9184,7 @@ func plungequalifiedfile(tls *compilerContext, name uintptr) (r int32) {
 	pushstk(tls, s_5)
 	*(*int32)(unsafe.Pointer(&s_6)) = tls.state.fline
 	pushstk(tls, s_6)
+	canonicalVirtualSource(tls, name)
 	tls.state.inpfname = duplicatestring(tls, name) /* set name of include file */
 	if tls.state.inpfname == libc.UintptrFromInt32(0) {
 		error1(tls, int32(103), 0)
@@ -9218,7 +9220,7 @@ func plungefile(tls *compilerContext, name uintptr, try_currentpath int32, try_i
 	if try_currentpath != 0 {
 		result = plungequalifiedfile(tls, name)
 		if !(result != 0) {
-			v1 = libc.Xstrrchr(tls.TLS, tls.state.inpfname, int32('/'))
+			v1 = lookupSourceSeparator(tls, tls.state.inpfname, int32('/'))
 			ptr = v1
 			if v1 != uintptr(0) {
 				len1 = int32(int64(ptr)-int64(tls.state.inpfname)) + int32(1)
@@ -22983,6 +22985,9 @@ func cp_set(tls *compilerContext, name uintptr) (r int32) {
 		}
 		return int32(TRUE)
 	} /* if */
+	if tls.input != nil {
+		return 0
+	}
 	/* try to open the file as-is */
 	if libc.Xstrchr(tls.TLS, name, int32('/')) != libc.UintptrFromInt32(0) {
 		fp = libc.Xfopen(tls.TLS, name, __ccgo_ts+28109)

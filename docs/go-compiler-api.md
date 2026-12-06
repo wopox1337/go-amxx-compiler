@@ -40,8 +40,8 @@ By default, the result is an AMXX plugin. Select `compiler.Assembly` or
 `compiler.Listing` with `Request.Output` for `-a` or `-l` output. `Debug`, `Compact`,
 `WarningsAsErrors` and `Defines` specify the equivalent CLI options without
 passing a raw argument list. Unlike the CLI, this API does not consult the
-executable's `pawn.cfg` or write files beside the source. It stages intermediate
-files in a private temporary directory and returns the artifact bytes; the
+executable's `pawn.cfg` or write files beside the source. In host mode it stages
+intermediate files in a private temporary directory. In either mode, the
 suggested filename in `Artifact.Name` is not a path.
 
 Check `errors.Is(err, compiler.ErrCompilationFailed)` for a normal compiler
@@ -50,11 +50,43 @@ rejection and read `result.Diagnostics`; the result has no artifact on error.
 the engine's location: line numbers start at 1; an absent location is 0. Output
 without a numbered diagnostic is available separately in `result.Output`.
 
-Compilation currently uses the host filesystem and serializes its engine calls.
-Only pass trusted source and include paths; a temporary output directory does
-not isolate filesystem reads. `Compile` checks the context before and after the
-synchronous build, but does not stop the engine mid-invocation. Use a separate
-process for a hard deadline or stronger isolation. For WASI, provide the source
-and includes in a preopened tree and make the Go process's temporary directory
-writable within its preopens. In-memory source input, explicit filesystem
-injection, and cooperative cancellation are separate work.
+## Compile an in-memory workspace
+
+Set `Request.FS` to an `io/fs.FS` to use only caller-supplied input and return
+the artifact without creating any temporary files. This mode works in WASI
+without filesystem preopens. For an in-memory project, use `fstest.MapFS`; it
+also accepts immutable embedded files or another `fs.FS` implementation.
+
+```go
+workspace := fstest.MapFS{
+    "src/plugin.sma": {Data: []byte("#include <shared>\npublic plugin_init() { return VALUE; }\n")},
+    "includes/shared.inc": {Data: []byte("#define VALUE 5\n")},
+}
+result, err := compiler.Compile(ctx, compiler.Request{
+    SourcePath: "src/plugin.sma",
+    FS: workspace,
+    IncludeDirs: []string{"includes"},
+    // SDK: embeddedAMXXIncludes, // Optional fs.FS rooted at the SDK include directory.
+})
+```
+
+Project paths are case-sensitive when the supplied filesystem is case-sensitive,
+use forward slashes, and must be relative to `FS`. Quoted includes can resolve
+relative to the including file. Angle includes search `IncludeDirs` in order,
+then the optional SDK root. Workspace includes can override SDK files. Files
+in the SDK appear under the reserved `.pawn-sdk/` path in diagnostics and
+debug metadata. Neither includes nor config lookup fall back to the host in
+virtual mode. Custom codepage files are not supported in this mode.
+
+A caller-supplied filesystem controls what can be read: an `os.DirFS` may
+follow symlinks, so use an in-memory snapshot or another confined filesystem
+for isolated inputs. The compiler does not execute plugins. Virtual paths do
+not depend on the working directory. Set `Request.Timestamp` if you also
+want to fix the UTC values of `__DATE__` and `__TIME__`. Host mode still accepts trusted host
+files and keeps the normal compiler SDK search path.
+
+Both modes serialize engine calls. Cancellation is checked when waiting,
+between source reads, and at output checkpoints; a canceled compile cannot
+return an artifact. Cancellation does not interrupt a blocking filesystem
+method and is not a hard CPU timeout. Use a separate process if hard limits
+or stronger isolation are required.

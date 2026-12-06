@@ -26,7 +26,10 @@ func defineString(tls *compilerContext, name, value string) {
 	insert_subst(tls, cName, cValue, int32(len(name)))
 }
 
-func removeCompilerFile(_ *compilerContext, path uintptr) int32 {
+func removeCompilerFile(tls *compilerContext, path uintptr) int32 {
+	if tls.input != nil {
+		return 0
+	}
 	if err := os.Remove(libc.GoString(path)); err != nil {
 		return -1
 	}

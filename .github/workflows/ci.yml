@@ -96,6 +96,10 @@ jobs:
           go test -run '^TestReproducibleWASIArtifact$' -count=1 ./internal/driver
           go test -run '^(TestCompiler|TestCompilerOutputPaths|TestDiagnosticFormats|TestPawnRegression|TestWarningPragmas|TestRuntimeProbeArtifacts|TestUpstreamCorpus|TestHistoricalSDKCorpus)$' -count=1 -parallel 2 ./internal/compat
           AMXX_VM_REFERENCE="$AMXX_REFERENCE" scripts/check-vm.sh "$AMXX_UPSTREAM" "$AMXX_GO_COMPILER"
+      - name: Compile a virtual workspace with no WASI filesystem preopens
+        run: |
+          GOOS=wasip1 GOARCH=wasm go test -c -o "$RUNNER_TEMP/compiler.test.wasm" ./compiler
+          node --no-warnings scripts/test-wasi-vfs.mjs "$RUNNER_TEMP/compiler.test.wasm"
       - name: Execute the plugin in the original AMX VM
         run: |
           AMXX_VM_REFERENCE="$RUNNER_TEMP/amxx-reference/amxxpc" \

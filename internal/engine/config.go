@@ -9,6 +9,9 @@ import (
 )
 
 func setconfig(tls *compilerContext, invokedAs uintptr) {
+	if tls.input != nil {
+		return
+	}
 	executable, err := os.Executable()
 	if err != nil {
 		executable = libc.GoString(invokedAs)
