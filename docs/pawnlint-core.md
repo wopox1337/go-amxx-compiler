@@ -55,3 +55,43 @@ directives make these rules opt out rather than guessing what preprocessing
 will produce. Findings also exclude unknown conditional arms and recovered
 spans. They do not prove a plugin builds or replace the compiler's warnings.
 The existing comment rule is independent of these semantic gates.
+
+## Optional stock SDK include evidence
+
+An embedder can attach `File.StockIncludes` to enable the narrow
+`flow.unreachable-after-branch` check in a file with known includes:
+
+```go
+file.StockIncludes = &pawnlint.StockIncludes{
+    SDK:              pawnlint.StockAMXX1105490,
+    NoImplicitPrefix: true,
+    ReadResolved:     selectedAngleInclude,
+}
+```
+
+`ReadResolved` must return the actual bytes that the selected compiler
+would load for the requested angle include, in its configured search order.
+Do not substitute the stock SDK file for a workspace override. Set
+`NoImplicitPrefix` only if no `-p`, implicit `default.inc`, or external
+text macro preamble will be read. The linter never reads the filesystem on
+its own.
+
+The proof checks SHA-256 for the entire 26-header `<amxmodx>` closure from
+[pinned AMXX source](https://github.com/alliedmodders/amxmodx/tree/edfa842d75d261bce362d40642a8c9731f75529e/plugins/include);
+the official 1.10.0.5490 generated version header is also recognized. All
+macro prefixes in these headers count as possible substitutions, even in
+unknown SDK branches. A root prefix collision, altered or missing header,
+quoted/custom dependency, unsupported directive, or late include makes this
+rule decline. It also declines affected procedures with implicit terminators
+or recovered syntax. It does not evaluate arbitrary SDK semantics. No other
+language rule is enabled by this proof.
+
+This option is an embedding API, not a JSON setting. The CLI and Playground
+do not gain SDK resolution automatically from this change. Check the
+engine fixture with a pinned include directory:
+
+```sh
+AMXX_STOCK_INCLUDE_DIR=/path/to/stock/include \
+AMXX_REFERENCE=/path/to/amxxpc \
+go test ./internal/pawnlint -run '^TestStockAMXX1105490Flow$'
+```

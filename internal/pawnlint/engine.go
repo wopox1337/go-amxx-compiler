@@ -41,9 +41,10 @@ type Finding struct {
 }
 
 type File struct {
-	Path    string // cleaned, slash-delimited project-relative path
-	Source  []byte
-	Options syntax.ParseOptions
+	Path          string // cleaned, slash-delimited project-relative path
+	Source        []byte
+	Options       syntax.ParseOptions
+	StockIncludes *StockIncludes
 }
 
 // Engine is reusable after construction; supplied callbacks must be safe to
@@ -168,11 +169,22 @@ func (e *Engine) Analyze(files ...File) ([]Finding, error) {
 		c := newContext(&tree)
 		c.prepareLanguage(f.Options, severity)
 		c.readSuppressions(e.ruleIDs, &out)
+		var stockFlow *Context
+		if c.language == nil && severity[UnreachableAfterBranch] != Off && verifiedStockFlow(&tree, f.Options, f.StockIncludes) {
+			proved := newContextWithResolvedModes(&tree, true)
+			proved.language = &languageFacts{stockFlow: true}
+			var ignored []Finding
+			proved.readSuppressions(e.ruleIDs, &ignored)
+			stockFlow = &proved
+		}
 		for _, r := range e.rules {
 			if severity[r.ID] == Off {
 				continue
 			}
 			ctx := c
+			if r.ID == UnreachableAfterBranch && stockFlow != nil {
+				ctx = *stockFlow
+			}
 			ctx.rule, ctx.severity = r.ID, severity[r.ID]
 			r.Check(&ctx)
 			if ctx.err != nil {
@@ -205,6 +217,10 @@ type Context struct {
 }
 
 func newContext(tree *syntax.Tree) Context {
+	return newContextWithResolvedModes(tree, false)
+}
+
+func newContextWithResolvedModes(tree *syntax.Tree, resolvedModes bool) Context {
 	var excluded []syntax.Span
 	for _, child := range tree.Root.Children {
 		if recovered(child) {
@@ -227,7 +243,7 @@ func newContext(tree *syntax.Tree) Context {
 		walk(child)
 	}
 	for _, item := range tree.Lexed.Items {
-		if item.Flags&(syntax.Uncertain|syntax.Malformed) != 0 || item.Kind == syntax.Unknown {
+		if item.Flags&syntax.Malformed != 0 || !resolvedModes && item.Flags&syntax.Uncertain != 0 || item.Kind == syntax.Unknown {
 			excluded = append(excluded, item.Span)
 		}
 	}

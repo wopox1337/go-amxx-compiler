@@ -27,7 +27,10 @@ func languageRules() []Rule {
 
 // Shared per-input facts are built only when one of the opt-in rules needs
 // them. Checks cannot mutate the source or run a compiler.
-type languageFacts struct{ symbols *pawn.Analysis }
+type languageFacts struct {
+	symbols   *pawn.Analysis
+	stockFlow bool
+}
 
 func (c *Context) prepareLanguage(opts syntax.ParseOptions, severity map[RuleID]Severity) {
 	semantic := severity[UnusedPrivateStock] != Off || severity[ParameterShadowsFunction] != Off ||
@@ -193,7 +196,7 @@ func checkUnreachableAfterBranch(c *Context) {
 		}
 		indirect := false
 		walkCST(fn, func(n *syntax.Node) {
-			if n.Kind == syntax.LabelNode {
+			if n.Kind == syntax.LabelNode || (c.language.stockFlow && n.Kind == syntax.ImplicitEndNode) {
 				indirect = true
 			}
 			if n.Kind == syntax.JumpNode {
