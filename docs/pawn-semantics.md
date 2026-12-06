@@ -2,7 +2,8 @@
 
 The Go package `internal/semantic` builds an abstract tree and a source-navigation
 index from the [lossless CST](pawn-cst.md). This is the first source-model slice,
-not the AMXX compiler's preprocessed symbol table.
+not the AMXX compiler's preprocessed symbol table. External tools should use
+[the public Go API](pawn-go-api.md).
 
 ```go
 index := semantic.Analyze(semantic.Source{Name: "plugin.sma", Bytes: input},
