@@ -87,7 +87,20 @@ func proveStockFlow(root *syntax.Tree, read func(string) ([]byte, bool), hashes 
 				// Visit every arm, even if a guard would suppress this
 				// directive. Never remove a macro from the proof set.
 			case "pragma":
-				if len(words) < 3 || words[2] != "rational" && words[2] != "deprecated" {
+				if len(words) < 3 {
+					return false
+				}
+				switch words[2] {
+				case "rational", "deprecated":
+				case "loadlib", "reqlib":
+					// Pinned Fakemeta/Ham headers set runtime library
+					// requirements, not lexical modes or declarations.
+					if len(words) != 4 ||
+						(name != "fakemeta.inc" || words[3] != "fakemeta") &&
+							(name != "hamsandwich.inc" || words[3] != "hamsandwich") {
+						return false
+					}
+				default:
 					return false
 				}
 			default:
