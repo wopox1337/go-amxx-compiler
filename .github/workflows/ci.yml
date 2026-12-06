@@ -98,7 +98,9 @@ jobs:
           EOF
           chmod +x "$AMXX_GO_COMPILER"
           go test -run '^TestReproducibleWASIArtifact$' -count=1 ./internal/driver
-          go test -run '^(TestCompiler|TestCompilerOutputPaths|TestDiagnosticFormats|TestPawnRegression|TestWarningPragmas|TestRuntimeProbeArtifacts|TestUpstreamCorpus|TestHistoricalSDKCorpus)$' -count=1 -parallel 2 ./internal/compat
+          # Isolate each Node/WASI compiler subprocess from other corpus cases.
+          # Keep the same fixture matrix and per-process deadline.
+          go test -run '^(TestCompiler|TestCompilerOutputPaths|TestDiagnosticFormats|TestPawnRegression|TestWarningPragmas|TestRuntimeProbeArtifacts|TestUpstreamCorpus|TestHistoricalSDKCorpus)$' -count=1 -parallel 1 ./internal/compat
           AMXX_VM_REFERENCE="$AMXX_REFERENCE" scripts/check-vm.sh "$AMXX_UPSTREAM" "$AMXX_GO_COMPILER"
       - name: Compile a virtual workspace with no WASI filesystem preopens
         run: |
