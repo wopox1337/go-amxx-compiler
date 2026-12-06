@@ -9,6 +9,8 @@ import (
 	"io"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/wopox1337/go-amxx-compiler/internal/pawnlint"
 )
 
 const (
@@ -46,17 +48,23 @@ type document struct {
 }
 
 type server struct {
-	initialized bool
-	shutdown    bool
-	docs        map[string]document
-	bytes       int
+	initialized        bool
+	diagnosticVersions bool
+	lint               *pawnlint.Engine
+	shutdown           bool
+	docs               map[string]document
+	bytes              int
 }
 
 // Serve handles framed JSON-RPC requests serially, never reads a document from
 // disk, and returns after exit or disconnect. A disconnect without shutdown
 // is reported as an error so the command can exit nonzero.
 func Serve(in io.Reader, out io.Writer) error {
-	s := server{docs: map[string]document{}}
+	lint, err := newDiagnosticEngine()
+	if err != nil {
+		return err
+	}
+	s := server{docs: map[string]document{}, lint: lint}
 	r, w := bufio.NewReaderSize(in, maxHeaderBytes), bufio.NewWriter(out)
 	for {
 		raw, err := readMessage(r)
@@ -119,7 +127,7 @@ func validID(id json.RawMessage) bool {
 	return true
 }
 
-func (s *server) handle(raw []byte) (*response, bool) {
+func (s *server) handle(raw []byte) (any, bool) {
 	var m message
 	if !utf8.Valid(raw) || !json.Valid(raw) {
 		return fail(nil, -32700, "Parse error"), false
@@ -132,7 +140,7 @@ func (s *server) handle(raw []byte) (*response, bool) {
 			return nil, true
 		}
 		if s.initialized && !s.shutdown {
-			s.notify(m)
+			return s.notify(m), false
 		}
 		return nil, false
 	}
@@ -143,10 +151,20 @@ func (s *server) handle(raw []byte) (*response, bool) {
 		if s.initialized {
 			return fail(m.ID, -32600, "Server is already initialized"), false
 		}
-		if !object(m.Params, &struct{}{}) {
+		var p struct {
+			Capabilities struct {
+				TextDocument struct {
+					PublishDiagnostics struct {
+						VersionSupport bool `json:"versionSupport"`
+					} `json:"publishDiagnostics"`
+				} `json:"textDocument"`
+			} `json:"capabilities"`
+		}
+		if !object(m.Params, &p) {
 			return fail(m.ID, -32602, "Invalid initialize parameters"), false
 		}
 		s.initialized = true
+		s.diagnosticVersions = p.Capabilities.TextDocument.PublishDiagnostics.VersionSupport
 		return ok(m.ID, map[string]any{
 			"capabilities": map[string]any{
 				"positionEncoding": "utf-16",
@@ -172,7 +190,7 @@ func (s *server) handle(raw []byte) (*response, bool) {
 
 func validURI(uri string) bool { return len(uri) > 0 && len(uri) <= maxURIBytes }
 
-func (s *server) notify(m message) {
+func (s *server) notify(m message) any {
 	switch m.Method {
 	case "textDocument/didOpen":
 		var p struct {
@@ -185,7 +203,10 @@ func (s *server) notify(m message) {
 		if object(m.Params, &p) {
 			d := p.TextDocument
 			if _, exists := s.docs[d.URI]; !exists && d.Version != nil && d.Text != nil {
-				if !s.put(d.URI, *d.Version, *d.Text) && validURI(d.URI) && len(s.docs) < maxDocuments {
+				if s.put(d.URI, *d.Version, *d.Text) {
+					return s.publishDiagnostics(d.URI, d.Version, *d.Text)
+				}
+				if validURI(d.URI) && len(s.docs) < maxDocuments {
 					s.docs[d.URI] = document{version: *d.Version}
 				}
 			}
@@ -203,24 +224,25 @@ func (s *server) notify(m message) {
 			} `json:"contentChanges"`
 		}
 		if !object(m.Params, &p) {
-			return
+			return nil
 		}
 		d := p.TextDocument
 		old, exists := s.docs[d.URI]
 		if !exists || d.Version == nil || *d.Version <= old.version {
-			return
+			return nil
 		}
 		if len(p.ContentChanges) == 1 {
 			change := p.ContentChanges[0]
 			if change.Text != nil && change.Range == nil && change.RangeLength == nil &&
 				s.put(d.URI, *d.Version, *change.Text) {
-				return
+				return s.publishDiagnostics(d.URI, d.Version, *change.Text)
 			}
 		}
 		// Don't answer formatting with ranges from a stale document.
 		// Retain the newest version; a smaller full snapshot can recover.
 		s.docs[d.URI] = document{version: *d.Version}
 		s.bytes -= len(old.text)
+		return s.publishDiagnostics(d.URI, d.Version, "")
 	case "textDocument/didClose":
 		var p struct {
 			TextDocument struct {
@@ -229,10 +251,14 @@ func (s *server) notify(m message) {
 		}
 		if object(m.Params, &p) {
 			uri := p.TextDocument.URI
-			s.bytes -= len(s.docs[uri].text)
-			delete(s.docs, uri)
+			if old, exists := s.docs[uri]; exists {
+				s.bytes -= len(old.text)
+				delete(s.docs, uri)
+				return s.publishDiagnostics(uri, nil, "")
+			}
 		}
 	}
+	return nil
 }
 
 // Store only bounded source text. notify invalidates a prior snapshot when

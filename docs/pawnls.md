@@ -1,4 +1,4 @@
-# Pawn language server (formatting preview)
+# Pawn language server (preview)
 
 Build the standalone command with `go build ./cmd/pawnls`, then configure a
 language client to launch `pawnls` over stdio for AMX Mod X / Pawn buffers.
@@ -12,8 +12,25 @@ Formatting returns verified whitespace edits only, in the coordinates of the
 document snapshot received from the editor. It keeps existing line endings and
 does not resolve include files, expand macros, or rewrite unsafe regions.
 
+The server also pushes `textDocument/publishDiagnostics` after opening or
+replacing a buffer. It runs the shared `pawnlint` engine with four warnings:
+unused private stock functions in `.sma` files, parameters that hide known
+functions, unreachable statements after a branch, and repeated tag casts.
+It uses only the editor's snapshot: it does not read a project configuration,
+resolve SDKs or includes, or substitute these findings for compiler errors.
+In particular, when an include or macro obscures the meaning of the source,
+these rules skip uncertain code instead of guessing.
+
+Diagnostic ranges use the same UTF-16 coordinates as formatting, including
+with Unicode text and CRLF line endings. New full snapshots replace earlier
+results; unsupported changes and closing a document clear that document's
+results. Stale versions are ignored and version-aware clients receive the
+snapshot's version. Diagnostics are pushed in message order, not via a
+cancellable pull request. Analysis is limited to 64 KiB per snapshot and
+publishes at most the first 128 findings.
+
 Use full text changes, not incremental edits. Individual buffers are capped at
 256 KiB, with up to 32 open documents and 4 MiB of retained source. Oversized
 buffers are not formatted. The next valid full replacement can recover a
-tracked document without reopening it. Diagnostics, hover, definitions, and
-code actions are outside this first implementation.
+tracked document without reopening it. Hover, definitions, and code actions
+are not yet supported.
