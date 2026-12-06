@@ -148,7 +148,7 @@ func Build(snapshot Snapshot, opts Options) (Catalog, error) {
 			}
 		}
 		for _, f := range a.Files {
-			collect(a, f, f.AST, firstBarrier(f), decls)
+			collect(a, f, f.AST, firstBarrier(a, f), decls)
 		}
 	}
 	for _, d := range decls {
@@ -187,13 +187,36 @@ func validPath(p string) bool {
 	return len(p) <= 240 && fs.ValidPath(p) && !strings.ContainsAny(p, "\\:\x00\r\n")
 }
 
-func firstBarrier(f pawn.File) int {
-	for _, d := range f.Directives {
-		if d.Name == "endinput" || d.Name == "endscript" || d.Name == "error" {
-			return d.Start
+// A proven inactive #endinput does not make later source conditional. Common
+// include guards are one such case when the caller provides symbol evidence.
+func firstBarrier(a *pawn.Analysis, f pawn.File) int {
+	barrier := len(f.Source.Text)
+	var visit func(*pawn.Node)
+	visit = func(n *pawn.Node) {
+		if n == nil || n.Location.Start >= barrier {
+			return
+		}
+		if n.Guard > 0 && a.Guards[n.Guard-1].Activity == pawn.ActivityInactive {
+			return
+		}
+		switch n.Kind {
+		case pawn.NodeDirective:
+			offset := n.Location.Start
+			index := sort.Search(len(f.Directives), func(i int) bool { return f.Directives[i].Start >= offset })
+			if index < len(f.Directives) && f.Directives[index].Start == offset {
+				switch f.Directives[index].Name {
+				case "endinput", "endscript", "error":
+					barrier = offset
+				}
+			}
+		case pawn.NodeFile, pawn.NodeConditional, pawn.NodeBranch:
+			for _, child := range n.Children {
+				visit(child)
+			}
 		}
 	}
-	return len(f.Source.Text)
+	visit(f.AST)
+	return barrier
 }
 
 func collect(a *pawn.Analysis, f pawn.File, n *pawn.Node, barrier int, out map[key]Declaration) {
