@@ -44,9 +44,11 @@ include, since a macro can depend on the exact text at an inline brace gap.
   from an external prefix, and branch selection are outside the raw CST.
 
 `Result.Edits` gives the original half-open byte ranges and replacement
-strings for editors, check mode, or diagnostics. Disk writes, configuration
-file discovery, style presets, spaces between other punctuation, and full
-formatting after include resolution are separate work.
+strings for editors, check mode, or diagnostics. `pawnfmt.Preset` supplies
+the options for the [documented style profiles](pawnfmt-cli.md#styles)
+without changing the parse options. Configuration file discovery, spaces
+between other punctuation, and full formatting after include resolution
+are separate work.
 
 ```sh
 go test ./internal/pawnfmt
