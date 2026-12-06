@@ -21,6 +21,19 @@ type global struct {
 	spec        *ast.ValueSpec
 }
 
+// Pawn names its mutable lookahead variables with a leading underscore.
+// Do not confuse these five C globals with ccgo's shared helper tables.
+var lexerScratchGlobals = [...]string{"_pushed", "_lextok", "_lexval", "_lexstr", "_lexnewline"}
+
+func lexerScratchGlobal(name string) bool {
+	for _, scratch := range lexerScratchGlobals {
+		if name == scratch {
+			return true
+		}
+	}
+	return false
+}
+
 func main() {
 	if len(os.Args) != 2 {
 		fmt.Fprintln(os.Stderr, "usage: corestate TRANSLATED_GO_FILE")
@@ -50,6 +63,7 @@ func convert(path string) error {
 	// tables. Keep globals referenced outside compiler functions at package scope.
 	shared, candidates := inspectGlobals(file)
 	moved := make(map[*ast.Object]bool, len(candidates))
+	movedLexerScratch := make(map[string]bool, len(lexerScratchGlobals))
 	var fields, defaults strings.Builder
 	var changes []change
 	for _, candidate := range candidates {
@@ -67,7 +81,16 @@ func convert(path string) error {
 			fmt.Fprintf(&defaults, "\t\t%s: %s,\n", name.Name, text(spec.Values[0]))
 		}
 		moved[name.Obj] = true
+		if lexerScratchGlobal(name.Name) {
+			movedLexerScratch[name.Name] = true
+		}
 		changes = append(changes, change{offset(candidate.declaration.Pos()), offset(candidate.declaration.End()), ""})
+	}
+
+	for _, scratch := range lexerScratchGlobals {
+		if !movedLexerScratch[scratch] {
+			return fmt.Errorf("lexer scratch global %s must have one invocation-owned declaration and no shared users", scratch)
+		}
 	}
 
 	for _, decl := range file.Decls {
@@ -142,7 +165,7 @@ func inspectGlobals(file *ast.File) (map[*ast.Object]bool, []global) {
 				if len(decl.Specs) != 1 || len(value.Names) != 1 {
 					continue
 				}
-				if !strings.HasPrefix(value.Names[0].Name, "_") {
+				if name := value.Names[0].Name; !strings.HasPrefix(name, "_") || lexerScratchGlobal(name) {
 					candidates = append(candidates, global{decl, value})
 				}
 			}
