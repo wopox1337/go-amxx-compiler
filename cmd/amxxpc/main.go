@@ -7,5 +7,5 @@ import (
 )
 
 func main() {
-	os.Exit(driver.Run(os.Args, os.Stdin, os.Stdout))
+	os.Exit(driver.Run(os.Args, os.Stdin, os.Stdout, os.Stderr))
 }

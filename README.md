@@ -23,6 +23,18 @@ container with 32-bit Pawn cells.
 Versioned archives include both executables and license texts. Build them
 locally with `scripts/package.sh v0.2.0 dist`.
 
+## Diagnostics
+
+Use `--diagnostics=rich` for source excerpts and suggestions for common Pawn
+errors and warnings. Use `--diagnostics=json` for editors and other tools. JSON
+mode writes one diagnostic object per line to stdout and sends the banner and
+build status to stderr. `--diagnostics=legacy` keeps the standard Pawn format.
+
+```sh
+amxxpc plugin.sma --diagnostics=rich
+amxxpc plugin.sma --diagnostics=json > diagnostics.jsonl
+```
+
 ## WebAssembly
 
 The WASI build provides `amxxpc.wasm`. The native archives also include
@@ -75,8 +87,8 @@ and failed or canceled jobs preserve the existing output.
 
 - `cmd/amxxpc` and `cmd/compile` connect the terminal entry points to the
   shared driver and batch packages.
-- `internal/driver` preserves the old command's output and status behavior and
-  supplies an artifact-aware entry point for the interactive worker.
+- `internal/driver` formats diagnostics and publishes the selected AMX artifact
+  for the CLI and interactive worker.
 - `internal/batch` handles file discovery, legacy batch behavior, job planning
   and subprocesses. `internal/compiletui` owns selection, settings and log
   screens. Adding an option updates the job plan and form without changing the

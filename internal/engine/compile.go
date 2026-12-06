@@ -42,6 +42,7 @@ type compilerContext struct {
 	state       coreState
 	files       compilerFiles
 	diagnostics io.Writer
+	report      func(Diagnostic)
 	debug       amxx.DebugInfo
 
 	// Used by the Windows compatibility callbacks.
@@ -54,18 +55,25 @@ var compileMu sync.Mutex
 
 // Compile runs the Pawn compiler with argv including its program name.
 func Compile(argv []string, diagnostics io.Writer) (Output, error) {
+	return CompileWithDiagnostics(argv, diagnostics, nil)
+}
+
+// CompileWithDiagnostics sends numbered diagnostics to report. Other compiler
+// output and unnumbered messages still go to output.
+func CompileWithDiagnostics(argv []string, output io.Writer, report func(Diagnostic)) (Output, error) {
 	if len(argv) == 0 {
 		return Output{}, errors.New("missing compiler program name")
 	}
-	if diagnostics == nil {
-		diagnostics = io.Discard
+	if output == nil {
+		output = io.Discard
 	}
 	compileMu.Lock()
 	defer compileMu.Unlock()
 	tls := &compilerContext{
 		TLS:         libc.NewTLS(),
 		state:       initialCoreState(),
-		diagnostics: diagnostics,
+		diagnostics: output,
+		report:      report,
 		files:       compilerFiles{sources: make(map[uintptr]*sourceFile)},
 	}
 	defer tls.Close()
@@ -96,22 +104,22 @@ func Compile(argv []string, diagnostics io.Writer) (Output, error) {
 		defer libc.Xfree(tls.TLS, value)
 	}
 
-	output := Output{Code: int(pc_compile(tls, int32(len(argv)), argvAddress))}
-	if output.Code > 1 {
-		return output, nil
+	result := Output{Code: int(pc_compile(tls, int32(len(argv)), argvAddress))}
+	if result.Code > 1 {
+		return result, nil
 	}
 	switch {
 	case tls.state.sc_listing != 0:
-		output.Kind = Listing
+		result.Kind = Listing
 	case tls.state.sc_asmfile != 0:
-		output.Kind = Assembly
+		result.Kind = Assembly
 	default:
-		output.Kind = Image
-		output.Path = libc.GoString(uintptr(unsafe.Pointer(&tls.state.binfname[0])))
-		return output, nil
+		result.Kind = Image
+		result.Path = libc.GoString(uintptr(unsafe.Pointer(&tls.state.binfname[0])))
+		return result, nil
 	}
-	output.Path = libc.GoString(uintptr(unsafe.Pointer(&tls.state.outfname[0])))
-	return output, nil
+	result.Path = libc.GoString(uintptr(unsafe.Pointer(&tls.state.outfname[0])))
+	return result, nil
 }
 
 type compilerJump struct {

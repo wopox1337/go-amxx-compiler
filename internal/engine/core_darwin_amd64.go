@@ -24579,6 +24579,9 @@ func pc_printf(tls *compilerContext, message uintptr, va uintptr) (r int32) {
 //	 *    On a non-zero return value, the parser aborts.
 //	 */
 func pc_error(tls *compilerContext, number int32, message uintptr, filename uintptr, firstline int32, lastline int32, argptr va_list) (r int32) {
+	if reportDiagnostic(tls, number, message, filename, firstline, lastline, argptr) {
+		return 0
+	}
 	bp := tls.Alloc(48)
 	defer tls.Free(48)
 	var idx int32

@@ -5,6 +5,7 @@ import (
 	"compress/zlib"
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -122,6 +123,65 @@ func TestCompilerOutputPaths(t *testing.T) {
 			}
 			if filepath.Ext(path) == ".amxx" {
 				decodePlugin(t, data)
+			}
+		})
+	}
+}
+
+func TestDiagnosticFormats(t *testing.T) {
+	compiler := buildCompiler(t)
+	for _, tc := range []struct {
+		name, text, format, severity string
+		options                      []string
+		code, exit                   int
+	}{
+		{"rich error", "public plugin_init() {\n    return missing_name;\n}\n", "rich", "error", nil, 17, 1},
+		{"JSON error", "public plugin_init() {\n    return missing_name;\n}\n", "json", "error", nil, 17, 1},
+		{"JSON warning", "public plugin_init() {\n    new unused;\n    return 0;\n}\n", "json", "warning", nil, 203, 0},
+		{"JSON promoted warning", "public plugin_init() {\n    new unused;\n    return 0;\n}\n", "json", "error", []string{"-E"}, 203, 1},
+		{"JSON error log", "#include <missing_header>\n", "json", "fatal error", []string{"-eerrors.log"}, 100, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeFile(t, filepath.Join(dir, "source.sma"), tc.text)
+			args := append([]string{"source.sma", "-oresult", "--diagnostics=" + tc.format}, tc.options...)
+			cmd := exec.CommandContext(t.Context(), compiler, args...)
+			cmd.Dir = dir
+			var stdout, stderr bytes.Buffer
+			cmd.Stdout, cmd.Stderr = &stdout, &stderr
+			err := cmd.Run()
+			if tc.exit == 0 && err != nil || tc.exit != 0 &&
+				(cmd.ProcessState == nil || cmd.ProcessState.ExitCode() != tc.exit) {
+				t.Fatalf("exit error %v, want status %d\nstdout: %s\nstderr: %s", err, tc.exit, &stdout, &stderr)
+			}
+			if tc.format == "rich" {
+				for _, part := range []string{"source.sma:2: error 017", "2 |     return missing_name;", "help: Check the spelling and scope"} {
+					if !strings.Contains(stdout.String(), part) {
+						t.Errorf("missing %q in %s", part, &stdout)
+					}
+				}
+				return
+			}
+			var diagnostic struct {
+				Code                          int
+				Line                          int
+				Severity, Message, File, Help string
+			}
+			if err := json.Unmarshal(stdout.Bytes(), &diagnostic); err != nil {
+				t.Fatalf("stdout is not a JSON diagnostic: %v\n%s", err, &stdout)
+			}
+			if diagnostic.Code != tc.code || diagnostic.Severity != tc.severity || diagnostic.Line <= 0 ||
+				filepath.Base(diagnostic.File) != "source.sma" || diagnostic.Message == "" || diagnostic.Help == "" {
+				t.Fatalf("unexpected diagnostic %+v", diagnostic)
+			}
+			if !strings.Contains(stderr.String(), identity.Name) {
+				t.Errorf("missing compiler banner on stderr: %s", &stderr)
+			}
+			if tc.code == 100 {
+				data, err := os.ReadFile(filepath.Join(dir, "errors.log"))
+				if err != nil || !bytes.Contains(data, []byte("fatal error 100")) {
+					t.Errorf("missing legacy error log: %s, %v", data, err)
+				}
 			}
 		})
 	}

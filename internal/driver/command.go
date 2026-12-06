@@ -11,6 +11,8 @@ import (
 )
 
 const help = `Options:
+	--diagnostics=legacy|rich|json
+	          choose legacy text, source excerpts, or JSON diagnostics
 	-A<num>   alignment in bytes of the data segment and the stack
 	-a        output assembler code
 	-C[+/-]   compact encoding for output file (default=-)
@@ -31,8 +33,22 @@ const help = `Options:
 `
 
 // Run invokes amxxpc and publishes the artifact identified by the Pawn engine.
-func Run(args []string, input io.Reader, stdout io.Writer) int {
-	out := console.TextWriter{Writer: stdout}
+func Run(args []string, input io.Reader, stdout, stderr io.Writer) int {
+	args, format, err := diagnosticArguments(args)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
+	}
+	messages := stdout
+	var report func(engine.Diagnostic)
+	switch format {
+	case "rich":
+		report = richDiagnostics(console.TextWriter{Writer: stdout})
+	case "json":
+		messages = stderr
+		report = jsonDiagnostics(stdout)
+	}
+	out := console.TextWriter{Writer: messages}
 	fmt.Fprint(out, identity.Banner)
 	if len(args) < 2 {
 		fmt.Fprint(out, "Usage: <file.sma> [options]\nUse -? or --help to see full options\n\n")
@@ -45,7 +61,7 @@ func Run(args []string, input io.Reader, stdout io.Writer) int {
 		return 0
 	}
 
-	output, err := engine.Compile(args, stdout)
+	output, err := engine.CompileWithDiagnostics(args, messages, report)
 	if err != nil {
 		fmt.Fprintln(out, err)
 		return 1

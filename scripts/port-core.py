@@ -80,6 +80,14 @@ def adapt(text, windows):
         + text[end:]
     )
 
+    # Consumers can receive numbered diagnostics before the legacy formatter.
+    diagnostic = text.index("\n", text.index("func pc_error("))
+    text = text[:diagnostic] + (
+        "\n\tif reportDiagnostic(tls, number, message, filename, firstline, lastline, argptr) {"
+        "\n\t\treturn 0"
+        "\n\t}"
+    ) + text[diagnostic:]
+
     text = replace_once(
         text,
         "func error1(tls *libc.TLS, number int32, va uintptr) (r int32) {\n"

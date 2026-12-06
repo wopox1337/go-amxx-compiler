@@ -4,10 +4,43 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 
 	libc "github.com/wopox1337/go-amxx-compiler/internal/cabi"
 	"github.com/wopox1337/go-amxx-compiler/internal/console"
 )
+
+// Diagnostic is a numbered Pawn error or warning with an optional line range.
+type Diagnostic struct {
+	Code     int    `json:"code"`
+	Severity string `json:"severity"`
+	Message  string `json:"message"`
+	File     string `json:"file,omitempty"`
+	Line     int    `json:"line,omitempty"`
+	EndLine  int    `json:"endLine,omitempty"`
+}
+
+func reportDiagnostic(tls *compilerContext, number int32, format, filename uintptr, start, end int32, arguments uintptr) bool {
+	if tls.report == nil || number == 0 {
+		return false
+	}
+	diagnostic := Diagnostic{Code: int(number), Severity: "error", File: libc.GoString(filename), Line: int(max(0, end))}
+	switch {
+	case number >= 100 && number < 200:
+		diagnostic.Severity = "fatal error"
+	case number >= 200 && tls.state.sc_warnings_are_errors == 0:
+		diagnostic.Severity = "warning"
+	}
+	if start > 0 && start < end {
+		diagnostic.Line = int(start)
+		diagnostic.EndLine = int(end)
+	}
+	var message strings.Builder
+	writeFormatted(tls, &message, format, arguments)
+	diagnostic.Message = strings.TrimRight(message.String(), "\r\n")
+	tls.report(diagnostic)
+	return true
+}
 
 // writeDiagnostic formats Pawn's C-style diagnostic templates and writes them
 // through the same stream as the Go driver. libc stdout can have its own buffer.
@@ -16,6 +49,7 @@ func writeDiagnostic(tls *compilerContext, format, arguments uintptr) int32 {
 }
 
 func appendDiagnosticFile(tls *compilerContext, path, filename uintptr, start, end, number int32, severity, format, arguments uintptr) {
+	reportDiagnostic(tls, number, format, filename, start, end, arguments)
 	file, err := os.OpenFile(libc.GoString(path), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o666)
 	if err != nil {
 		return
