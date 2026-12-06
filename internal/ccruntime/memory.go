@@ -128,6 +128,10 @@ func Xrealloc(t *TLS, address uintptr, size uint64) uintptr {
 	return p
 }
 
+// Go 1.26.0 on amd64 can panic during SSA lowering when this copy is
+// inlined at a call site with a constant size and uintptr arguments.
+//
+//go:noinline
 func Xmemcpy(_ *TLS, dst, src uintptr, size uint64) uintptr {
 	copy(GoBytes(dst, int(size)), GoBytes(src, int(size)))
 	return dst
