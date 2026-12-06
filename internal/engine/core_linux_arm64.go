@@ -11532,19 +11532,13 @@ func packedstring(tls *compilerContext, lptr uintptr, flags int32) (r uintptr) {
  *                     _pushed
  */
 
-var _pushed int32
-var _lextok int32
-var _lexval cell
-var _lexstr [4096]uint8
-var _lexnewline int32
-
 func lexinit(tls *compilerContext) {
-	tls.state.stkidx = 0    /* index for pushstk() and popstk() */
-	tls.state.iflevel = 0   /* preprocessor: nesting of "#if" is currently 0 */
-	tls.state.skiplevel = 0 /* preprocessor: not currently skipping */
-	tls.state.icomment = 0  /* currently not in a multiline comment */
-	_pushed = FALSE         /* no token pushed back into lex */
-	_lexnewline = FALSE
+	tls.state.stkidx = 0      /* index for pushstk() and popstk() */
+	tls.state.iflevel = 0     /* preprocessor: nesting of "#if" is currently 0 */
+	tls.state.skiplevel = 0   /* preprocessor: not currently skipping */
+	tls.state.icomment = 0    /* currently not in a multiline comment */
+	tls.state._pushed = FALSE /* no token pushed back into lex */
+	tls.state._lexnewline = FALSE
 }
 
 func lex__ccgo_gp(tls *compilerContext, lexvalue unsafe.Pointer, lexsym unsafe.Pointer) (r int32) {
@@ -11555,18 +11549,18 @@ func lex__ccgo_gp(tls *compilerContext, lexvalue unsafe.Pointer, lexsym unsafe.P
 	var v9 bool
 	var v5 cell
 	_, _, _, _, _, _, _, _, _, _, _, _, _, _ = cat, docstr, i, newline, segmentflags, starttoken, stringflags, tokptr, toolong, v1, v11, v12, v5, v9
-	if _pushed != 0 {
-		_pushed = FALSE /* reset "_pushed" flag */
-		*(*cell)(lexvalue) = _lexval
-		*(*uintptr)(lexsym) = uintptr(unsafe.Pointer(&_lexstr))
-		return _lextok
+	if tls.state._pushed != 0 {
+		tls.state._pushed = FALSE /* reset "_pushed" flag */
+		*(*cell)(lexvalue) = tls.state._lexval
+		*(*uintptr)(lexsym) = uintptr(unsafe.Pointer(&tls.state._lexstr))
+		return tls.state._lextok
 	} /* if */
-	_lextok = 0 /* preset all values */
-	_lexval = 0
-	_lexstr[0] = uint8('\000')
-	*(*cell)(lexvalue) = _lexval
-	*(*uintptr)(lexsym) = uintptr(unsafe.Pointer(&_lexstr))
-	_lexnewline = FALSE
+	tls.state._lextok = 0 /* preset all values */
+	tls.state._lexval = 0
+	tls.state._lexstr[0] = uint8('\000')
+	*(*cell)(lexvalue) = tls.state._lexval
+	*(*uintptr)(lexsym) = uintptr(unsafe.Pointer(&tls.state._lexstr))
+	tls.state._lexnewline = FALSE
 	if !(tls.state.freading != 0) {
 		return 0
 	}
@@ -11579,10 +11573,10 @@ func lex__ccgo_gp(tls *compilerContext, lexvalue unsafe.Pointer, lexsym unsafe.P
 			}
 			if tls.state.lptr == uintptr(unsafe.Pointer(&tls.state.term_expr)) { /* special sequence to terminate a pending expression */
 				v1 = libc.Int32FromInt32(tENDEXPR)
-				_lextok = v1
+				tls.state._lextok = v1
 				return v1
 			}
-			_lexnewline = int32(TRUE) /* set this after preprocess(), because
+			tls.state._lexnewline = int32(TRUE) /* set this after preprocess(), because
 			 * preprocess() calls lex() recursively */
 			newline = int32(TRUE)
 		} else {
@@ -11611,51 +11605,51 @@ func lex__ccgo_gp(tls *compilerContext, lexvalue unsafe.Pointer, lexsym unsafe.P
 	tokptr = uintptr(unsafe.Pointer(&tls.state.sc_tokens))
 	for i <= int32(tMIDDLE) { /* match multi-character operators */
 		if libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) == libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(*(*uintptr)(__ccgo_ptr(tokptr))))) && match(tls, *(*uintptr)(__ccgo_ptr(tokptr)), FALSE) != 0 {
-			_lextok = i
+			tls.state._lextok = i
 			if tls.state.pc_docexpr != 0 { /* optionally concatenate to documentation string */
 				insert_autolist(tls, *(*uintptr)(__ccgo_ptr(tokptr)))
 			}
-			return _lextok
+			return tls.state._lextok
 		} /* if */
 		i = i + int32(1)
 		tokptr = tokptr + uintptr(1)*8
 	} /* while */
 	for i <= int32(tLAST) { /* match reserved words and compiler directives */
 		if libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) == libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(*(*uintptr)(__ccgo_ptr(tokptr))))) && match(tls, *(*uintptr)(__ccgo_ptr(tokptr)), int32(TRUE)) != 0 {
-			_lextok = i
+			tls.state._lextok = i
 			errorset(tls, sRESET, 0)       /* reset error flag (clear the "panic mode")*/
 			if tls.state.pc_docexpr != 0 { /* optionally concatenate to documentation string */
 				insert_autolist(tls, *(*uintptr)(__ccgo_ptr(tokptr)))
 			}
-			return _lextok
+			return tls.state._lextok
 		} /* if */
 		i = i + int32(1)
 		tokptr = tokptr + uintptr(1)*8
 	} /* while */
 	starttoken = tls.state.lptr /* save start pointer (for concatenating to documentation string) */
-	v1 = number(tls, uintptr(unsafe.Pointer(&_lexval)), tls.state.lptr)
+	v1 = number(tls, uintptr(unsafe.Pointer(&tls.state._lexval)), tls.state.lptr)
 	i = v1
 	if v1 != 0 { /* number */
-		_lextok = int32(tNUMBER)
-		*(*cell)(lexvalue) = _lexval
+		tls.state._lextok = int32(tNUMBER)
+		*(*cell)(lexvalue) = tls.state._lexval
 		tls.state.lptr = tls.state.lptr + uintptr(i)
 	} else {
-		v1 = ftoi(tls, uintptr(unsafe.Pointer(&_lexval)), tls.state.lptr)
+		v1 = ftoi(tls, uintptr(unsafe.Pointer(&tls.state._lexval)), tls.state.lptr)
 		i = v1
 		if v1 != 0 {
-			_lextok = int32(tRATIONAL)
-			*(*cell)(lexvalue) = _lexval
+			tls.state._lextok = int32(tRATIONAL)
+			*(*cell)(lexvalue) = tls.state._lexval
 			tls.state.lptr = tls.state.lptr + uintptr(i)
 		} else {
 			if alpha(tls, *(*uint8)(__ccgo_ptr(tls.state.lptr))) != 0 { /* symbol or label */
 				/*  Note: only sNAMEMAX characters are significant. The compiler
 				 *        generates a warning if a symbol exceeds this length.
 				 */
-				_lextok = int32(tSYMBOL)
+				tls.state._lextok = int32(tSYMBOL)
 				i = 0
 				toolong = 0
 				for alphanum(tls, *(*uint8)(__ccgo_ptr(tls.state.lptr))) != 0 {
-					_lexstr[i] = *(*uint8)(__ccgo_ptr(tls.state.lptr))
+					tls.state._lexstr[i] = *(*uint8)(__ccgo_ptr(tls.state.lptr))
 					tls.state.lptr = tls.state.lptr + uintptr(1)
 					if i < int32(sNAMEMAX) {
 						i = i + int32(1)
@@ -11663,23 +11657,23 @@ func lex__ccgo_gp(tls *compilerContext, lexvalue unsafe.Pointer, lexsym unsafe.P
 						toolong = int32(1)
 					}
 				} /* while */
-				_lexstr[i] = uint8('\000')
+				tls.state._lexstr[i] = uint8('\000')
 				if toolong != 0 {
-					error1(tls, int32(200), libc.VaList(bp+8, uintptr(unsafe.Pointer(&_lexstr)), int32(sNAMEMAX)))
+					error1(tls, int32(200), libc.VaList(bp+8, uintptr(unsafe.Pointer(&tls.state._lexstr)), int32(sNAMEMAX)))
 				} /* symbol too long, truncated to sNAMEMAX chars */
-				if libc.Int32FromUint8(_lexstr[0]) == int32('@') && libc.Int32FromUint8(_lexstr[int32(1)]) == int32('\000') {
-					_lextok = int32('@') /* '@' all alone is not a symbol, it is an operator */
+				if libc.Int32FromUint8(tls.state._lexstr[0]) == int32('@') && libc.Int32FromUint8(tls.state._lexstr[int32(1)]) == int32('\000') {
+					tls.state._lextok = int32('@') /* '@' all alone is not a symbol, it is an operator */
 				} else {
-					if libc.Int32FromUint8(_lexstr[0]) == int32('_') && libc.Int32FromUint8(_lexstr[int32(1)]) == int32('\000') {
-						_lextok = int32('_') /* '_' by itself is not a symbol, it is a placeholder */
+					if libc.Int32FromUint8(tls.state._lexstr[0]) == int32('_') && libc.Int32FromUint8(tls.state._lexstr[int32(1)]) == int32('\000') {
+						tls.state._lextok = int32('_') /* '_' by itself is not a symbol, it is a placeholder */
 					}
 				} /* if */
-				if libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) == int32(':') && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr + libc.UintptrFromInt32(1)))) != int32(':') && _lextok != int32('@') {
+				if libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) == int32(':') && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr + libc.UintptrFromInt32(1)))) != int32(':') && tls.state._lextok != int32('@') {
 					if tls.state.sc_allowtags != 0 {
-						_lextok = int32(tLABEL)                      /* it wasn't a normal symbol, it was a label/tagname */
+						tls.state._lextok = int32(tLABEL)            /* it wasn't a normal symbol, it was a label/tagname */
 						tls.state.lptr = tls.state.lptr + uintptr(1) /* skip colon */
 					} else {
-						if find_constval(tls, uintptr(unsafe.Pointer(&tls.state.tagname_tab)), uintptr(unsafe.Pointer(&_lexstr)), 0) != libc.UintptrFromInt32(0) {
+						if find_constval(tls, uintptr(unsafe.Pointer(&tls.state.tagname_tab)), uintptr(unsafe.Pointer(&tls.state._lexstr)), 0) != libc.UintptrFromInt32(0) {
 							/* this looks like a tag override (because a tag with this name
 							 * exists), but tags are not allowed right now, so it is probably an
 							 * error
@@ -11691,14 +11685,14 @@ func lex__ccgo_gp(tls *compilerContext, lexvalue unsafe.Pointer, lexsym unsafe.P
 			} else {
 				if libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) == int32('"') || libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) == libc.Int32FromUint8(tls.state.sc_ctrlchar) && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr + libc.UintptrFromInt32(1)))) == int32('"') || libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) == int32('!') && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr + libc.UintptrFromInt32(1)))) == int32('"') || libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) == int32('!') && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr + libc.UintptrFromInt32(1)))) == libc.Int32FromUint8(tls.state.sc_ctrlchar) && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr + libc.UintptrFromInt32(2)))) == int32('"') || libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) == libc.Int32FromUint8(tls.state.sc_ctrlchar) && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr + libc.UintptrFromInt32(1)))) == int32('!') && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr + libc.UintptrFromInt32(2)))) == int32('"') { /* packed raw string */
 					if tls.state.sLiteralQueueDisabled != 0 {
-						_lextok = int32(tPENDING_STRING)
-						return _lextok
+						tls.state._lextok = int32(tPENDING_STRING)
+						return tls.state._lextok
 					}
-					_lextok = int32(tSTRING)
+					tls.state._lextok = int32(tSTRING)
 					v5 = tls.state.litidx
-					_lexval = v5
+					tls.state._lexval = v5
 					*(*cell)(lexvalue) = v5
-					_lexstr[0] = uint8('\000')
+					tls.state._lexstr[0] = uint8('\000')
 					stringflags = -int32(1) /* to mark the first segment */
 					for {
 						if libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) == int32('!') {
@@ -11738,12 +11732,12 @@ func lex__ccgo_gp(tls *compilerContext, lexvalue unsafe.Pointer, lexsym unsafe.P
 								error1(tls, int32(238), 0)
 							}
 						} /* mixing packed/unpacked/raw strings in concatenation */
-						cat = libc.Xstrchr(tls.TLS, uintptr(unsafe.Pointer(&_lexstr)), int32('\000'))
+						cat = libc.Xstrchr(tls.TLS, uintptr(unsafe.Pointer(&tls.state._lexstr)), int32('\000'))
 						if v9 = cat != libc.UintptrFromInt32(0); !v9 {
 							libc.X__assert_fail(tls.TLS, __ccgo_ts+9151, __ccgo_ts+7881, int32(2098), uintptr(unsafe.Pointer(&__func__72)))
 						}
 						_ = v9 || libc.Bool(libc.Int32FromInt32(0) != 0)
-						for libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) != int32('"') && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) != int32('\000') && int64(cat)-__predefined_ptrdiff_t(uintptr(unsafe.Pointer(&_lexstr))) < int64(sLINEMAX) {
+						for libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) != int32('"') && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) != int32('\000') && int64(cat)-__predefined_ptrdiff_t(uintptr(unsafe.Pointer(&tls.state._lexstr))) < int64(sLINEMAX) {
 							if libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) != int32('\a') { /* ignore '\a' (which was inserted at a line concatenation) */
 								v11 = cat
 								cat = cat + 1
@@ -11807,16 +11801,16 @@ func lex__ccgo_gp(tls *compilerContext, lexvalue unsafe.Pointer, lexsym unsafe.P
 						stringflags = stringflags ^ int32(ISPACKED)
 					} /* invert packed/unpacked parameters */
 					if stringflags&int32(ISPACKED) != 0 {
-						packedstring(tls, uintptr(unsafe.Pointer(&_lexstr)), stringflags)
+						packedstring(tls, uintptr(unsafe.Pointer(&tls.state._lexstr)), stringflags)
 					} else {
-						unpackedstring(tls, uintptr(unsafe.Pointer(&_lexstr)), stringflags)
+						unpackedstring(tls, uintptr(unsafe.Pointer(&tls.state._lexstr)), stringflags)
 					}
 				} else {
 					if libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) == int32('\'') { /* character literal */
 						tls.state.lptr = tls.state.lptr + uintptr(1) /* skip quote */
-						_lextok = int32(tNUMBER)
+						tls.state._lextok = int32(tNUMBER)
 						v5 = litchar(tls, unsafe.Pointer(&tls.state.lptr), int32(UTF8MODE))
-						_lexval = v5
+						tls.state._lexval = v5
 						*(*cell)(lexvalue) = v5
 						if libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) == int32('\'') {
 							tls.state.lptr = tls.state.lptr + uintptr(1)
@@ -11825,12 +11819,12 @@ func lex__ccgo_gp(tls *compilerContext, lexvalue unsafe.Pointer, lexsym unsafe.P
 						} /* invalid character constant (must be one character) */
 					} else {
 						if libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) == int32(';') { /* semicolumn resets "error" flag */
-							_lextok = int32(';')
+							tls.state._lextok = int32(';')
 							tls.state.lptr = tls.state.lptr + uintptr(1)
 							errorset(tls, sRESET, 0) /* reset error flag (clear the "panic mode")*/
 						} else {
-							_lextok = libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) /* if every match fails, return the character */
-							tls.state.lptr = tls.state.lptr + uintptr(1)                         /* increase the "lptr" pointer */
+							tls.state._lextok = libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) /* if every match fails, return the character */
+							tls.state.lptr = tls.state.lptr + uintptr(1)                                   /* increase the "lptr" pointer */
 						}
 					}
 				}
@@ -11846,7 +11840,7 @@ func lex__ccgo_gp(tls *compilerContext, lexvalue unsafe.Pointer, lexsym unsafe.P
 			libc.Xfree(tls.TLS, docstr)
 		} /* if */
 	} /* if */
-	return _lextok
+	return tls.state._lextok
 }
 
 var __func__72 = [4]uint8{'l', 'e', 'x'}
@@ -11872,15 +11866,15 @@ func lex(tls *compilerContext, lexvalue uintptr, lexsym uintptr) int32 {
 func lexpush(tls *compilerContext) {
 	var v1 bool
 	_ = v1
-	if _lextok == int32(tPENDING_STRING) {
+	if tls.state._lextok == int32(tPENDING_STRING) {
 		// Don't push back fake tokens.
 		return
 	}
-	if v1 = _pushed == FALSE; !v1 {
+	if v1 = tls.state._pushed == FALSE; !v1 {
 		libc.X__assert_fail(tls.TLS, __ccgo_ts+9214, __ccgo_ts+7881, int32(2197), uintptr(unsafe.Pointer(&__func__73)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
-	_pushed = int32(TRUE)
+	tls.state._pushed = int32(TRUE)
 }
 
 var __func__73 = [8]uint8{'l', 'e', 'x', 'p', 'u', 's', 'h'}
@@ -11896,7 +11890,7 @@ var __func__73 = [8]uint8{'l', 'e', 'x', 'p', 'u', 's', 'h'}
 func lexclr(tls *compilerContext, clreol int32) {
 	var v1 bool
 	_ = v1
-	_pushed = FALSE
+	tls.state._pushed = FALSE
 	if clreol != 0 {
 		tls.state.lptr = libc.Xstrchr(tls.TLS, uintptr(unsafe.Pointer(&tls.state.pline)), int32('\000'))
 		if v1 = tls.state.lptr != libc.UintptrFromInt32(0); !v1 {
@@ -11929,7 +11923,7 @@ func matchtoken(tls *compilerContext, token int32) (r int32) {
 	if tok == token || token == int32(tTERM) && (tok == int32(';') || tok == int32(tENDEXPR)) {
 		return int32(1)
 	} else {
-		if !(tls.state.sc_needsemicolon != 0) && token == int32(tTERM) && (_lexnewline != 0 || !(tls.state.freading != 0)) {
+		if !(tls.state.sc_needsemicolon != 0) && token == int32(tTERM) && (tls.state._lexnewline != 0 || !(tls.state.freading != 0)) {
 			/* Push "tok" back, because it is the token following the implicit statement
 			 * termination (newline) token.
 			 */
@@ -11958,13 +11952,13 @@ func tokeninfo(tls *compilerContext, val uintptr, str uintptr) (r int32) {
 	/* if the token was pushed back, tokeninfo() returns the token and
 	 * parameters of the *next* token, not of the *current* token.
 	 */
-	if v1 = !(_pushed != 0); !v1 {
+	if v1 = !(tls.state._pushed != 0); !v1 {
 		libc.X__assert_fail(tls.TLS, __ccgo_ts+9240, __ccgo_ts+7881, int32(2260), uintptr(unsafe.Pointer(&__func__75)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
-	*(*cell)(__ccgo_ptr(val)) = _lexval
-	*(*uintptr)(__ccgo_ptr(str)) = uintptr(unsafe.Pointer(&_lexstr))
-	return _lextok
+	*(*cell)(__ccgo_ptr(val)) = tls.state._lexval
+	*(*uintptr)(__ccgo_ptr(str)) = uintptr(unsafe.Pointer(&tls.state._lexstr))
+	return tls.state._lextok
 }
 
 var __func__75 = [10]uint8{'t', 'o', 'k', 'e', 'n', 'i', 'n', 'f', 'o'}
@@ -11994,7 +11988,7 @@ func needtoken(tls *compilerContext, token int32) (r int32) {
 		return t
 	} else {
 		/* token already pushed back */
-		if v2 = _pushed != 0; !v2 {
+		if v2 = tls.state._pushed != 0; !v2 {
 			libc.X__assert_fail(tls.TLS, __ccgo_ts+9249, __ccgo_ts+7881, int32(2284), uintptr(unsafe.Pointer(&__func__76)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
@@ -12006,10 +12000,10 @@ func needtoken(tls *compilerContext, token int32) (r int32) {
 		if !(tls.state.freading != 0) {
 			libc.Xstrcpy(tls.TLS, bp+20, __ccgo_ts+8148)
 		} else {
-			if _lextok < int32(256) {
-				libc.Xsprintf(tls.TLS, bp+20, __ccgo_ts+8855, libc.VaList(bp+48, libc.Int32FromUint8(libc.Uint8FromInt32(_lextok))))
+			if tls.state._lextok < int32(256) {
+				libc.Xsprintf(tls.TLS, bp+20, __ccgo_ts+8855, libc.VaList(bp+48, libc.Int32FromUint8(libc.Uint8FromInt32(tls.state._lextok))))
 			} else {
-				libc.Xstrcpy(tls.TLS, bp+20, tls.state.sc_tokens[_lextok-int32(tFIRST)])
+				libc.Xstrcpy(tls.TLS, bp+20, tls.state.sc_tokens[tls.state._lextok-int32(tFIRST)])
 			}
 		}
 		error1(tls, int32(1), libc.VaList(bp+48, bp, bp+20)) /* expected ..., but found ... */
@@ -23757,6 +23751,11 @@ type coreState struct {
 	extensions             [3]uintptr
 	prev_singleline        int32
 	inpfmark               uintptr
+	_pushed                int32
+	_lextok                int32
+	_lexval                cell
+	_lexstr                [4096]uint8
+	_lexnewline            int32
 	itohstr                [30]uint8
 	lastsymbol             [64]uint8
 	bitwise_opercount      int32
