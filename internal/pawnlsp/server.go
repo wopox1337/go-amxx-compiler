@@ -1,0 +1,252 @@
+// Package pawnlsp implements a minimal Pawn language server over stdio.
+package pawnlsp
+
+import (
+	"bufio"
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
+	"strings"
+	"unicode/utf8"
+)
+
+const (
+	maxDocumentBytes  = 256 << 10
+	maxWorkspaceBytes = 4 << 20
+	maxDocuments      = 32
+	maxURIBytes       = 4096
+)
+
+var ErrExitBeforeShutdown = errors.New("LSP connection ended before shutdown")
+
+type message struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id"`
+	Method  string          `json:"method"`
+	Params  json.RawMessage `json:"params"`
+}
+
+type rpcError struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
+type response struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      json.RawMessage `json:"id"`
+	// A pointer distinguishes an explicit JSON null result from no result.
+	Result *any      `json:"result,omitempty"`
+	Error  *rpcError `json:"error,omitempty"`
+}
+
+type document struct {
+	version int32
+	text    string
+}
+
+type server struct {
+	initialized bool
+	shutdown    bool
+	docs        map[string]document
+	bytes       int
+}
+
+// Serve handles framed JSON-RPC requests serially, never reads a document from
+// disk, and returns after exit or disconnect. A disconnect without shutdown
+// is reported as an error so the command can exit nonzero.
+func Serve(in io.Reader, out io.Writer) error {
+	s := server{docs: map[string]document{}}
+	r, w := bufio.NewReaderSize(in, maxHeaderBytes), bufio.NewWriter(out)
+	for {
+		raw, err := readMessage(r)
+		if err == io.EOF {
+			return s.exit()
+		}
+		if err != nil {
+			return err
+		}
+		reply, exit := s.handle(raw)
+		if exit {
+			return s.exit()
+		}
+		if reply != nil {
+			if err := writeMessage(w, reply); err != nil {
+				return err
+			}
+		}
+	}
+}
+
+func (s *server) exit() error {
+	if !s.shutdown {
+		return ErrExitBeforeShutdown
+	}
+	return nil
+}
+
+func fail(id json.RawMessage, code int, text string) *response {
+	if id == nil {
+		id = json.RawMessage("null")
+	}
+	return &response{JSONRPC: "2.0", ID: id, Error: &rpcError{Code: code, Message: text}}
+}
+
+func ok(id json.RawMessage, payload any) *response {
+	return &response{JSONRPC: "2.0", ID: id, Result: &payload}
+}
+
+func object(raw json.RawMessage, dst any) bool {
+	raw = bytes.TrimSpace(raw)
+	return len(raw) != 0 && raw[0] == '{' && json.Unmarshal(raw, dst) == nil
+}
+
+func validID(id json.RawMessage) bool {
+	if id == nil || bytes.Equal(id, []byte("null")) || id[0] == '"' {
+		return true
+	}
+	// LSP RequestMessage permits string or integer IDs. Validate the token
+	// without converting it through a temporary floating point value.
+	id = bytes.TrimPrefix(id, []byte("-"))
+	if len(id) == 0 {
+		return false
+	}
+	for _, c := range id {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+func (s *server) handle(raw []byte) (*response, bool) {
+	var m message
+	if !utf8.Valid(raw) || !json.Valid(raw) {
+		return fail(nil, -32700, "Parse error"), false
+	}
+	if !object(raw, &m) || m.JSONRPC != "2.0" || m.Method == "" || !validID(m.ID) {
+		return fail(nil, -32600, "Invalid Request"), false
+	}
+	if m.ID == nil {
+		if m.Method == "exit" {
+			return nil, true
+		}
+		if s.initialized && !s.shutdown {
+			s.notify(m)
+		}
+		return nil, false
+	}
+	switch {
+	case s.shutdown:
+		return fail(m.ID, -32600, "Server has shut down"), false
+	case m.Method == "initialize":
+		if s.initialized {
+			return fail(m.ID, -32600, "Server is already initialized"), false
+		}
+		if !object(m.Params, &struct{}{}) {
+			return fail(m.ID, -32602, "Invalid initialize parameters"), false
+		}
+		s.initialized = true
+		return ok(m.ID, map[string]any{
+			"capabilities": map[string]any{
+				"positionEncoding": "utf-16",
+				"textDocumentSync": map[string]any{
+					"openClose": true,
+					"change":    1, // Full, not incremental
+				},
+				"documentFormattingProvider": true,
+			},
+			"serverInfo": map[string]string{"name": "pawnls"},
+		}), false
+	case !s.initialized:
+		return fail(m.ID, -32002, "Server not initialized"), false
+	case m.Method == "shutdown":
+		s.shutdown = true
+		return ok(m.ID, nil), false
+	case m.Method == "textDocument/formatting":
+		return s.format(m), false
+	default:
+		return fail(m.ID, -32601, "Method not found"), false
+	}
+}
+
+func validURI(uri string) bool { return len(uri) > 0 && len(uri) <= maxURIBytes }
+
+func (s *server) notify(m message) {
+	switch m.Method {
+	case "textDocument/didOpen":
+		var p struct {
+			TextDocument struct {
+				URI     string  `json:"uri"`
+				Version *int32  `json:"version"`
+				Text    *string `json:"text"`
+			} `json:"textDocument"`
+		}
+		if object(m.Params, &p) {
+			d := p.TextDocument
+			if _, exists := s.docs[d.URI]; !exists && d.Version != nil && d.Text != nil {
+				if !s.put(d.URI, *d.Version, *d.Text) && validURI(d.URI) && len(s.docs) < maxDocuments {
+					s.docs[d.URI] = document{version: *d.Version}
+				}
+			}
+		}
+	case "textDocument/didChange":
+		var p struct {
+			TextDocument struct {
+				URI     string `json:"uri"`
+				Version *int32 `json:"version"`
+			} `json:"textDocument"`
+			ContentChanges []struct {
+				Range       json.RawMessage `json:"range"`
+				RangeLength json.RawMessage `json:"rangeLength"`
+				Text        *string         `json:"text"`
+			} `json:"contentChanges"`
+		}
+		if !object(m.Params, &p) {
+			return
+		}
+		d := p.TextDocument
+		old, exists := s.docs[d.URI]
+		if !exists || d.Version == nil || *d.Version <= old.version {
+			return
+		}
+		if len(p.ContentChanges) == 1 {
+			change := p.ContentChanges[0]
+			if change.Text != nil && change.Range == nil && change.RangeLength == nil &&
+				s.put(d.URI, *d.Version, *change.Text) {
+				return
+			}
+		}
+		// Don't answer formatting with ranges from a stale document.
+		// Retain the newest version; a smaller full snapshot can recover.
+		s.docs[d.URI] = document{version: *d.Version}
+		s.bytes -= len(old.text)
+	case "textDocument/didClose":
+		var p struct {
+			TextDocument struct {
+				URI string `json:"uri"`
+			} `json:"textDocument"`
+		}
+		if object(m.Params, &p) {
+			uri := p.TextDocument.URI
+			s.bytes -= len(s.docs[uri].text)
+			delete(s.docs, uri)
+		}
+	}
+}
+
+// Store only bounded source text. notify invalidates a prior snapshot when
+// a newer full text doesn't fit or can't be used.
+func (s *server) put(uri string, version int32, text string) bool {
+	if !validURI(uri) || len(text) > maxDocumentBytes || strings.ContainsRune(text, 0) {
+		return false
+	}
+	old, exists := s.docs[uri]
+	total := s.bytes - len(old.text) + len(text)
+	if total > maxWorkspaceBytes || !exists && len(s.docs) >= maxDocuments {
+		return false
+	}
+	s.bytes = total
+	s.docs[uri] = document{version, text}
+	return true
+}
