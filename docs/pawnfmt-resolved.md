@@ -4,7 +4,8 @@ The ordinary `pawnfmt.Format` API preserves lines whose interpretation may
 depend on an unresolved include. The opt-in `pawnfmt.FormatResolved` API can
 continue indenting after a leading literal `#include <amxmodx>` or
 `#include <amxmodx.inc>` when the selected virtual SDK is the official
-AMX Mod X 1.10.0.5490 base release (source revision `edfa842d`). Other SDKs,
+AMX Mod X 1.10.0.5490 base release (source revision `edfa842d`) or the
+same verified closure used by HLDS.run Playground. Other SDKs,
 local includes, advanced source macros, and uncertain modes do not get
 implicitly trusted.
 
@@ -31,7 +32,12 @@ do not send SDK content or fetch arbitrary URLs to manufacture a proof.
 ## What the proof covers
 
 All 26 SDK dependencies reachable from the verified include, even those
-inside SDK conditionals, must match the byte-exact release digests. The
+inside SDK conditionals, must match the approved byte-exact digests. The
+[stock Playground archive](https://github.com/hlds-run/docs/blob/787f6ee16f53380386e8caf9bf41747cefdc95a5/public/playground-runtime/amxx-1.10.0.5490/includes.json.gz)
+matches the official closure except for `amxmodx_version.inc`: the
+Playground header omits four ASCII spaces at EOF after the final LF.
+Both exact digests are recognized for that file only. The proof does not
+normalize whitespace or accept other generated version headers. The
 siblings of the pinned SDK closure were not assumed to be safe. Potential
 workspace shadows, additional SDK candidates of the same name, and a
 possible `default.inc` prefix invalidate the proof conservatively. This

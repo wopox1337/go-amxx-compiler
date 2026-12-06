@@ -1,5 +1,7 @@
 package pawnlint
 
+import "github.com/wopox1337/go-amxx-compiler/internal/stockamxx"
+
 // stock1105490 is the transitive <amxmodx> include closure from the
 // upstream AMXX edfa842d75d261bce362d40642a8c9731f75529e src snapshot.
 // The official 1.10.0.5490 bundle generates different version.inc bytes;
@@ -7,7 +9,7 @@ package pawnlint
 var stock1105490 = map[string][]string{
 	"amxconst.inc":        {"c5e8f5bf4155a7a2b1c7060bc6cb28bba547d5e1d48c23b70268e9fdde039ee8"},
 	"amxmodx.inc":         {"62e8fd16d3ae8ca14ea7e273aecfe5646d39b47789c3a2a17fb1a10d6e00ec12"},
-	"amxmodx_version.inc": {"6ad8a9e8c002ad8ec3dbff9585d16a91dbee3e73b4959d90bf13e58c5004c2d9", "0248742780367c2537d0505657c25d882db709795058247b6c3e313ddd35a3aa"},
+	"amxmodx_version.inc": {"6ad8a9e8c002ad8ec3dbff9585d16a91dbee3e73b4959d90bf13e58c5004c2d9", "0248742780367c2537d0505657c25d882db709795058247b6c3e313ddd35a3aa", stockamxx.PlaygroundVersionSHA256},
 	"cellarray.inc":       {"a05c600d5f89272c95a9fdaaba8cf5e182790f167a9243d2a79365550fe06a5d"},
 	"cellstack.inc":       {"341f98bf5ad28509ed4c8d853613c647443c8cb6a92d55170025b4289e40c280"},
 	"celltrie.inc":        {"7668ceced46f4b9a906c1037724f03bd3d0bbfe6bf2a94bfc55d71a130d712f4"},

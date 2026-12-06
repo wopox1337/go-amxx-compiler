@@ -169,3 +169,28 @@ func digestOf(s string) string {
 	d := sha256.Sum256([]byte(s))
 	return hex.EncodeToString(d[:])
 }
+
+func TestResolvedIncludePlaygroundVersionHeader(t *testing.T) {
+	version, err := os.ReadFile("../stockamxx/testdata/playground-amxmodx_version.inc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap := knownSnapshot()
+	source := []byte("#include <amxmodx>\npublic test() {\nreturn 1\n}\n")
+	for _, tc := range []struct {
+		name   string
+		digest string
+		want   string
+	}{
+		{"browser stock digest", digestOf(string(version)), "#include <amxmodx>\npublic test() {\n    return 1\n}\n"},
+		{"an unreviewed alternate digest", digestOf(string(version) + " "), string(source)},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			snap.SDKDigests["amxmodx_version.inc"] = tc.digest
+			got, err := FormatResolved("test.sma", source, Options{}, snap)
+			if err != nil || got.Withheld || string(got.Source) != tc.want {
+				t.Fatalf("format %q, err=%v; want %q", got.Source, err, tc.want)
+			}
+		})
+	}
+}

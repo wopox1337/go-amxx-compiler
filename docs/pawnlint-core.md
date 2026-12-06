@@ -78,8 +78,9 @@ its own.
 
 The proof checks SHA-256 for the entire 26-header `<amxmodx>` closure from
 [pinned AMXX source](https://github.com/alliedmodders/amxmodx/tree/edfa842d75d261bce362d40642a8c9731f75529e/plugins/include);
-the official 1.10.0.5490 generated version header is also recognized. All
-macro prefixes in these headers count as possible substitutions, even in
+the official 1.10.0.5490 generated version header and the exact stock
+Playground variant (which omits four ASCII spaces at EOF) are also
+recognized. Other byte variants are not considered equivalent. All macro prefixes in these headers count as possible substitutions, even in
 unknown SDK branches. A root prefix collision, altered or missing header,
 quoted/custom dependency, unsupported directive, or late include makes this
 rule decline. It also declines affected procedures with implicit terminators

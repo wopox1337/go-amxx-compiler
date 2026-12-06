@@ -124,3 +124,29 @@ func TestStockAMXX1105490Flow(t *testing.T) {
 		}
 	}
 }
+
+func TestStockProofPlaygroundVersionHeader(t *testing.T) {
+	actual, err := os.ReadFile("../stockamxx/testdata/playground-amxmodx_version.inc")
+	if err != nil {
+		t.Fatal(err)
+	}
+	entry := syntax.Parse("plugin.sma", []byte("#include <amxmodx_version>\npublic test() { return 1; }\n"), syntax.ParseOptions{})
+	for _, tc := range []struct {
+		name string
+		raw  []byte
+		want bool
+	}{
+		{"browser bytes", actual, true},
+		{"unreviewed near match", append([]byte(string(actual)), ' '), false},
+		{"new mode directive", append([]byte(string(actual)), []byte("#pragma ctrlchar 92\n")...), false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			read := func(name string) ([]byte, bool) { return tc.raw, name == "amxmodx_version.inc" }
+			if got := verifiedStockFlow(&entry, syntax.ParseOptions{}, &StockIncludes{
+				SDK: StockAMXX1105490, NoImplicitPrefix: true, ReadResolved: read,
+			}); got != tc.want {
+				t.Fatalf("verified stock proof = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
