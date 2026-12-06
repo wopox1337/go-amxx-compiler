@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 
 	"github.com/wopox1337/go-amxx-compiler/internal/pawnlint"
 )
@@ -31,6 +32,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	configPath := flags.String("config", "", "load JSON rule configuration (no automatic discovery)")
 	format := flags.String("format", "text", "report format: text, json, sarif")
 	failOn := flags.String("fail-on", "warning", "exit 1 for a finding at or above: info, warning, error, off")
+	fix := flags.Bool("fix", false, "apply proven fixes to one explicit .sma file")
+	dryRun := flags.Bool("dry-run", false, "preview proven fixes without writing")
 	stdinPath := flags.String("stdin-path", "", "project-relative virtual path for the '-' input (default stdin.sma)")
 	flags.Usage = func() {
 		fmt.Fprintln(flags.Output(), "Usage: pawnlint [options] [file|directory|- ...]")
@@ -42,6 +45,12 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 			return exitOK
 		}
 		return exitFailure
+	}
+	if *dryRun && *fix {
+		return fail(errors.New("--dry-run and --fix are mutually exclusive"))
+	}
+	if *fix && runtime.GOOS == "wasip1" {
+		return fail(errors.New("--fix is unavailable on WASI Preview 1 because file permissions cannot be preserved"))
 	}
 	if *format != "text" && *format != "json" && *format != "sarif" {
 		return fail(fmt.Errorf("unknown report format %q", *format))
@@ -75,9 +84,59 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if err != nil {
 		return fail(err)
 	}
+	var replace func(before, after []byte) error
+	if *fix {
+		dir, name, info, err := root.fixTarget(flags.Args())
+		if err != nil {
+			return fail(err)
+		}
+		defer dir.Close()
+		replace = func(before, after []byte) error {
+			return replaceLintSource(dir, name, info, before, after)
+		}
+	}
 	files, err := root.inputs(flags.Args(), *stdinPath, stdin)
 	if err != nil {
 		return fail(err)
+	}
+	if *fix || *dryRun {
+		for i, file := range files {
+			edits, err := engine.PlanSafeEdits(file)
+			if err != nil {
+				return fail(err)
+			}
+			if len(edits) == 0 {
+				continue
+			}
+			if *dryRun {
+				for _, edit := range edits {
+					if _, err := fmt.Fprintf(stderr, "pawnlint: %s: remove repeated tag at bytes [%d,%d)\n",
+						printable(file.Path), edit.Start, edit.End); err != nil {
+						return fail(err)
+					}
+				}
+				continue
+			}
+			updated, err := pawnlint.ApplySafeEdits(file.Source, edits)
+			if err != nil {
+				return fail(err)
+			}
+			// A second pass must produce no more edits. This also ensures
+			// any analysis error arises before the file is replaced.
+			revised := file
+			revised.Source = updated
+			remaining, err := engine.PlanSafeEdits(revised)
+			if err != nil {
+				return fail(err)
+			}
+			if len(remaining) != 0 {
+				return fail(errors.New("safe edits did not converge; source left unchanged"))
+			}
+			if err := replace(file.Source, updated); err != nil {
+				return fail(err)
+			}
+			files[i] = revised
+		}
 	}
 	findings, err := engine.Analyze(files...)
 	if err != nil {
