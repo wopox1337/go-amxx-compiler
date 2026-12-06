@@ -1,17 +1,47 @@
 diff --git a/compiler/libpc300/sc1.c b/compiler/libpc300/sc1.c
-index f8d4061..8d8802f 100755
+index f8d4061..355fbab 100755
 --- a/compiler/libpc300/sc1.c
 +++ b/compiler/libpc300/sc1.c
-@@ -115,7 +115,7 @@ static int doexpr(int comma,int chkeffect,int allowarray,int mark_endexpr,
+@@ -115,7 +115,13 @@ static int doexpr(int comma,int chkeffect,int allowarray,int mark_endexpr,
                    int *tag,symbol **symptr,int chkfuncresult);
  static void doassert(void);
  static void doexit(void);
 -static void test(int label,int parens,int invert);
 +static void test(int label,int parens,int invert,int warnalways);
++
++/* The Go port owns the warning snapshot for each compilation. */
++static void warning_options(int restore)
++{
++  (void)restore;
++}
  static int doif(void);
  static void dowhile(void);
  static void dodo(void);
-@@ -4643,12 +4643,9 @@ SC_FUNC symbol *add_constant(char *name,cell val,int vclass,int tag)
+@@ -621,6 +627,7 @@ int pc_compile(int argc, char *argv[])
+     pc_writeasm(outf,string);
+     setfiledirect(inpfname);
+   } /* if */
++  warning_options(FALSE);      /* save the command-line warning defaults */
+   /* do the first pass through the file (or possibly two or more "first passes") */
+   sc_parsenum=0;
+   inpfmark=pc_getpossrc(inpf_org);
+@@ -647,6 +654,7 @@ int pc_compile(int argc, char *argv[])
+     pc_resetsrc(inpf,inpfmark); /* reset file position */
+     fline=skipinput;            /* reset line number */
+     sc_reparse=FALSE;           /* assume no extra passes */
++    warning_options(TRUE);    /* replay source pragmas from their initial settings */
+     sc_status=statFIRST;        /* resetglobals() resets it to IDLE */
+     if (strlen(incfname)>0) {
+       if (strcmp(incfname,sDEF_PREFIX)==0) {
+@@ -713,6 +721,7 @@ int pc_compile(int argc, char *argv[])
+   pc_resetsrc(inpf,inpfmark);   /* reset file position */
+   fline=skipinput;              /* reset line number */
+   lexinit();                    /* clear internal flags of lex() */
++  warning_options(TRUE);
+   sc_status=statWRITE;          /* allow to write --this variable was reset by resetglobals() */
+   writeleader(&glbtab);
+   insert_dbgfile(inpfname);     /* attach to debug information */
+@@ -4643,12 +4652,9 @@ SC_FUNC symbol *add_constant(char *name,cell val,int vclass,int tag)
  {
    symbol *sym;
 
@@ -27,7 +57,7 @@ index f8d4061..8d8802f 100755
    if (sym) {
      /* silently ignore redefinitions of constants with the same value */
      if (sym->ident==iCONSTEXPR) {
-@@ -4936,7 +4933,7 @@ SC_FUNC int constexpr(cell *val,int *tag,symbol **symptr)
+@@ -4936,7 +4942,7 @@ SC_FUNC int constexpr(cell *val,int *tag,symbol **symptr)
   *
   *  Global references: sc_intest (altered, but restored upon termination)
   */
@@ -36,7 +66,7 @@ index f8d4061..8d8802f 100755
  {
    int index,tok;
    cell cidx;
-@@ -4976,7 +4973,8 @@ static void test(int label,int parens,int invert)
+@@ -4976,7 +4982,8 @@ static void test(int label,int parens,int invert)
      sc_intest=(short)POPSTK_I();/* restore stack */
      stgdel(index,cidx);
      if (constval) {             /* code always executed */
@@ -46,7 +76,7 @@ index f8d4061..8d8802f 100755
      } else {
        error(205);               /* redundant code: never executed */
        jumplabel(label);
-@@ -5011,7 +5009,7 @@ static int doif(void)
+@@ -5011,7 +5018,7 @@ static int doif(void)
 
    ifindent=stmtindent;          /* save the indent of the "if" instruction */
    flab1=getlabel();             /* get label number for false branch */
@@ -55,7 +85,7 @@ index f8d4061..8d8802f 100755
    statement(NULL,FALSE);        /* if true, do a statement */
    if (matchtoken(tELSE)==0){    /* if...else ? */
      setlabel(flab1);            /* no, simple if..., print false label */
-@@ -5048,7 +5046,7 @@ static void dowhile(void)
+@@ -5048,7 +5055,7 @@ static void dowhile(void)
     * tiniest loop, set it below the top of the loop
     */
    setline(TRUE);
@@ -64,7 +94,7 @@ index f8d4061..8d8802f 100755
    statement(NULL,FALSE);        /* if so, do a statement */
    jumplabel(wq[wqLOOP]);        /* and loop to "while" start */
    setlabel(wq[wqEXIT]);         /* exit label */
-@@ -5070,7 +5068,7 @@ static void dodo(void)
+@@ -5070,7 +5077,7 @@ static void dodo(void)
    needtoken(tWHILE);
    setlabel(wq[wqLOOP]);   /* "continue" always jumps to WQLOOP. */
    setline(TRUE);
@@ -73,7 +103,7 @@ index f8d4061..8d8802f 100755
    jumplabel(top);
    setlabel(wq[wqEXIT]);
    delwhile();
-@@ -5127,7 +5125,7 @@ static void dofor(void)
+@@ -5127,7 +5134,7 @@ static void dofor(void)
    stgmark((char)(sEXPRSTART+0));    /* mark start of 2nd expression in stage */
    setlabel(skiplab);                /* jump to this point after 1st expression */
    if (matchtoken(';')==0) {
@@ -82,7 +112,7 @@ index f8d4061..8d8802f 100755
      needtoken(';');
    } /* if */
    stgmark((char)(sEXPRSTART+1));    /* mark start of 3th expression in stage */
-@@ -5318,7 +5316,7 @@ static void doassert(void)
+@@ -5318,7 +5325,7 @@ static void doassert(void)
 
    if ((sc_debug & sCHKBOUNDS)!=0) {
      flab1=getlabel();           /* get label number for "OK" branch */
@@ -91,7 +121,7 @@ index f8d4061..8d8802f 100755
      insert_dbgline(fline);      /* make sure we can find the correct line number */
      ffabort(xASSERTION);
      setlabel(flab1);
-@@ -5639,7 +5637,7 @@ static void dostate(void)
+@@ -5639,7 +5646,7 @@ static void dostate(void)
    if (matchtoken('(')) {
      flabel=getlabel();          /* get label number for "false" branch */
      pc_docexpr=TRUE;            /* attach expression as a documentation string */
@@ -101,10 +131,33 @@ index f8d4061..8d8802f 100755
      pc_deprecate=NULL;
      needtoken(')');
 diff --git a/compiler/libpc300/sc2.c b/compiler/libpc300/sc2.c
-index 038d8e2..29f16bf 100755
+index 038d8e2..ab40cbd 100755
 --- a/compiler/libpc300/sc2.c
 +++ b/compiler/libpc300/sc2.c
-@@ -1168,13 +1168,15 @@ static int command(void)
+@@ -45,6 +45,12 @@ static void substallpatterns(unsigned char *line,int buffersize);
+ static int match(char *st,int end);
+ static int alpha(char c);
+
++/* The Go port parses the warning directive and maintains the scope stack. */
++static void warning_pragma(const unsigned char *arguments)
++{
++  (void)arguments;
++}
++
+ #define SKIPMODE      1 /* bit field in "#if" stack */
+ #define PARSEMODE     2 /* bit field in "#if" stack */
+ #define HANDLED_ELSE  4 /* bit field in "#if" stack */
+@@ -1160,6 +1166,9 @@ static int command(void)
+             sc_tabsize=(int)val;
+         } else if (strcmp(str,"align")==0) {
+           sc_alignnext=TRUE;
++        } else if (strcmp(str,"warning")==0) {
++          warning_pragma(lptr);
++          lptr+=strlen((const char *)lptr);
+         } else if (strcmp(str,"unused")==0) {
+           char name[sNAMEMAX+1];
+           int i,comma;
+@@ -1168,13 +1177,15 @@ static int command(void)
              /* get the name */
              while (*lptr<=' ' && *lptr!='\0')
                lptr++;
@@ -125,3 +178,17 @@ index 038d8e2..29f16bf 100755
              if (sym!=NULL) {
                sym->usage |= uREAD;
                if (sym->ident==iVARIABLE || sym->ident==iREFERENCE
+diff --git a/compiler/libpc300/sc5-in.scp b/compiler/libpc300/sc5-in.scp
+index 2025875..41d1ecf 100644
+--- a/compiler/libpc300/sc5-in.scp
++++ b/compiler/libpc300/sc5-in.scp
+@@ -107,7 +107,8 @@ static char *errmsg[] = {
+ /*085*/  "no states are defined for function \"%s\"\n",
+ /*086*/  "unknown automaton \"%s\"\n",
+ /*087*/  "unknown state \"%s\" for automaton \"%s\"\n",
+-/*088*/  "number of arguments does not match definition\n"
++/*088*/  "number of arguments does not match definition\n",
++/*089*/  "invalid #pragma warning: %s\n"
+        };
+
+ static char *fatalmsg[] = {

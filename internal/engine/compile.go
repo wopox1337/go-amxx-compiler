@@ -44,6 +44,7 @@ type compilerContext struct {
 	diagnostics io.Writer
 	report      func(Diagnostic)
 	debug       amxx.DebugInfo
+	warnings    warningPragmas
 
 	// Used by the Windows compatibility callbacks.
 	responseToken   uintptr

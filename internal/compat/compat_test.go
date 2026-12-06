@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -249,6 +250,56 @@ public pawn_usage() { return USED_ENUM_FIELD; }
 			}
 			if _, present := got.files["result.amxx"]; present != (tc.exit == 0) {
 				t.Fatalf("artifact presence %v with exit %d", present, tc.exit)
+			}
+		})
+	}
+}
+
+func TestWarningPragmas(t *testing.T) {
+	compiler := buildCompiler(t)
+	const withScopes = `public before() { new first_warning; return 0; }
+#pragma warning push
+#pragma warning disable 203
+public first_scope() { new first_suppressed; return 0; }
+#pragma warning push
+#pragma warning enable 203
+public second_scope() { new second_warning; return 0; }
+#pragma warning pop
+public after_nested_scope() { new second_suppressed; return 0; }
+#pragma warning pop
+public after() { new last_warning; return 0; }
+#pragma warning disable 203
+public after_disable() { new last_suppressed; return 0; }
+`
+	t.Run("local scopes and pass reset", func(t *testing.T) {
+		dir := t.TempDir()
+		writeFile(t, filepath.Join(dir, "source.sma"), withScopes)
+		got := runCompiler(t, compiler, dir, []string{"source.sma", "-oresult"})
+		if got.exit != 0 || strings.Count(got.stdout, "warning 203") != 3 || strings.Contains(got.stdout, "suppressed") {
+			t.Fatalf("expected warnings from three unsuppressed declarations\n%s", got.stdout)
+		}
+		for _, name := range []string{"first_warning", "second_warning", "last_warning"} {
+			if !strings.Contains(got.stdout, strconv.Quote(name)) {
+				t.Errorf("missing warning for %s", name)
+			}
+		}
+	})
+	t.Run("restores command-line defaults", func(t *testing.T) {
+		dir := t.TempDir()
+		writeFile(t, filepath.Join(dir, "source.sma"), withScopes)
+		got := runCompiler(t, compiler, dir, []string{"source.sma", "-oresult", "-w203"})
+		if got.exit != 0 || strings.Count(got.stdout, "warning 203") != 1 ||
+			!strings.Contains(got.stdout, `"second_warning"`) {
+			t.Fatalf("expected only the explicitly enabled warning\n%s", got.stdout)
+		}
+	})
+	for _, directive := range []string{"pop", "disable 17", "enable invalid", "unknown 203"} {
+		t.Run(directive, func(t *testing.T) {
+			dir := t.TempDir()
+			writeFile(t, filepath.Join(dir, "source.sma"), "#pragma warning "+directive+"\npublic init() { return 0; }\n")
+			got := runCompiler(t, compiler, dir, []string{"source.sma", "-oresult"})
+			if got.exit != 1 || !strings.Contains(got.stdout, "error 089: invalid #pragma warning") {
+				t.Fatalf("expected invalid pragma diagnostic\n%s", got.stdout)
 			}
 		})
 	}

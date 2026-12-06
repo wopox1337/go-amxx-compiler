@@ -1676,6 +1676,9 @@ type HashEntry = struct {
 	Fnext uintptr
 }
 
+// C documentation
+//
+//	/* The Go port owns the warning snapshot for each compilation. */
 /* last executed statement type */
 /* number of active (open) compound statements */
 /* the type that a "return" expression should have */
@@ -1827,7 +1830,7 @@ func pc_compile(tls *compilerContext, argc int32, argv uintptr) (r int32) {
 		 * input files
 		 */
 		if v2 = get_sourcefile(tls, 0) != libc.UintptrFromInt32(0); !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+80, __ccgo_ts+104, int32(548), uintptr(unsafe.Pointer(&__func__)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+80, __ccgo_ts+104, int32(554), uintptr(unsafe.Pointer(&__func__)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0) /* there must be at least one source file */
 		if get_sourcefile(tls, int32(1)) != libc.UintptrFromInt32(0) {
@@ -1915,6 +1918,7 @@ func pc_compile(tls *compilerContext, argc int32, argv uintptr) (r int32) {
 			pc_writeasm(tls, tls.state.outf, bp+8334)
 			setfiledirect(tls, tls.state.inpfname)
 		} /* if */
+		warning_options(tls, FALSE) /* save the command-line warning defaults */
 		/* do the first pass through the file (or possibly two or more "first passes") */
 		tls.state.sc_parsenum = 0
 		inpfmark = pc_getpossrc(tls, tls.state.inpf_org)
@@ -1939,6 +1943,7 @@ func pc_compile(tls *compilerContext, argc int32, argv uintptr) (r int32) {
 			pc_resetsrc(tls, tls.state.inpf, inpfmark) /* reset file position */
 			tls.state.fline = tls.state.skipinput      /* reset line number */
 			tls.state.sc_reparse = FALSE               /* assume no extra passes */
+			warning_options(tls, int32(TRUE))          /* replay source pragmas from their initial settings */
 			tls.state.sc_status = int32(statFIRST)     /* resetglobals() resets it to IDLE */
 			if libc.Xstrlen(tls.TLS, bp) > uint64(0) {
 				if libc.Xstrcmp(tls.TLS, bp, __ccgo_ts+228) == 0 {
@@ -1992,7 +1997,8 @@ func pc_compile(tls *compilerContext, argc int32, argv uintptr) (r int32) {
 		pc_resetsrc(tls, tls.state.inpf, inpfmark) /* reset file position */
 		tls.state.fline = tls.state.skipinput      /* reset line number */
 		lexinit(tls)                               /* clear internal flags of lex() */
-		tls.state.sc_status = int32(statWRITE)     /* allow to write --this variable was reset by resetglobals() */
+		warning_options(tls, int32(TRUE))
+		tls.state.sc_status = int32(statWRITE) /* allow to write --this variable was reset by resetglobals() */
 		writeleader(tls, uintptr(unsafe.Pointer(&tls.state.glbtab)))
 		insert_dbgfile(tls, tls.state.inpfname)   /* attach to debug information */
 		insert_inputfile(tls, tls.state.inpfname) /* save for the error system */
@@ -2021,7 +2027,7 @@ func pc_compile(tls *compilerContext, argc int32, argv uintptr) (r int32) {
 		/* write the binary file (the file is already open) */
 		if !(tls.state.sc_asmfile != 0 || tls.state.sc_listing != 0) && tls.state.errnum == 0 && jmpcode == 0 {
 			if v2 = binf != libc.UintptrFromInt32(0); !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+243, __ccgo_ts+104, int32(741), uintptr(unsafe.Pointer(&__func__)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+243, __ccgo_ts+104, int32(750), uintptr(unsafe.Pointer(&__func__)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			pc_resetasm(tls, tls.state.outf)              /* flush and loop back, for reading */
@@ -2102,7 +2108,7 @@ func pc_compile(tls *compilerContext, argc int32, argv uintptr) (r int32) {
 	stgbuffer_cleanup(tls)
 	clearstk(tls)
 	if v2 = jmpcode != 0 || tls.state.loctab.Fnext == libc.UintptrFromInt32(0); !v2 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+614, __ccgo_ts+104, int32(825), uintptr(unsafe.Pointer(&__func__)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+614, __ccgo_ts+104, int32(834), uintptr(unsafe.Pointer(&__func__)))
 	}
 	_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0) /* on normal flow, local symbols
 	 * should already have been deleted */
@@ -2184,7 +2190,7 @@ func pc_addtag(tls *compilerContext, _name uintptr) (r int32) {
 		} /* if */
 	} /* if */
 	if v1 = libc.Xstrchr(tls.TLS, *(*uintptr)(__ccgo_ptr(bp)), int32(':')) == libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+687, __ccgo_ts+104, int32(902), uintptr(unsafe.Pointer(&__func__1)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+687, __ccgo_ts+104, int32(911), uintptr(unsafe.Pointer(&__func__1)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* colon should already have been stripped */
 	last = 0
@@ -2295,11 +2301,11 @@ func set_extension(tls *compilerContext, filename uintptr, extension uintptr, fo
 	var v1 bool
 	_, _ = ptr, v1
 	if v1 = extension != libc.UintptrFromInt32(0) && (libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(extension))) == int32('\000') || libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(extension))) == int32('.')); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+710, __ccgo_ts+104, int32(1018), uintptr(unsafe.Pointer(&__func__2)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+710, __ccgo_ts+104, int32(1027), uintptr(unsafe.Pointer(&__func__2)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = filename != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+767, __ccgo_ts+104, int32(1019), uintptr(unsafe.Pointer(&__func__2)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+767, __ccgo_ts+104, int32(1028), uintptr(unsafe.Pointer(&__func__2)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	ptr = libc.Xstrrchr(tls.TLS, filename, int32('.'))
@@ -2433,11 +2439,11 @@ func parseoptions(tls *compilerContext, argc int32, argv uintptr, oname uintptr,
 					name = v2
 					if v2 != libc.UintptrFromInt32(0) {
 						if v3 = libc.Xstrlen(tls.TLS, rname) == uint64(0); !v3 {
-							libc.X__assert_fail(tls.TLS, __ccgo_ts+787, __ccgo_ts+104, int32(1181), uintptr(unsafe.Pointer(&__func__3)))
+							libc.X__assert_fail(tls.TLS, __ccgo_ts+787, __ccgo_ts+104, int32(1190), uintptr(unsafe.Pointer(&__func__3)))
 						}
 						_ = v3 || libc.Bool(libc.Int32FromInt32(0) != 0)
 						if v3 = libc.Xstrlen(tls.TLS, name) < uint64(PATH_MAX); !v3 {
-							libc.X__assert_fail(tls.TLS, __ccgo_ts+804, __ccgo_ts+104, int32(1182), uintptr(unsafe.Pointer(&__func__3)))
+							libc.X__assert_fail(tls.TLS, __ccgo_ts+804, __ccgo_ts+104, int32(1191), uintptr(unsafe.Pointer(&__func__3)))
 						}
 						_ = v3 || libc.Bool(libc.Int32FromInt32(0) != 0)
 						v2 = libc.Xstrrchr(tls.TLS, name, int32('/'))
@@ -2448,7 +2454,7 @@ func parseoptions(tls *compilerContext, argc int32, argv uintptr, oname uintptr,
 							*(*uintptr)(__ccgo_ptr(bp + 4096)) = name
 						}
 						if v3 = libc.Xstrlen(tls.TLS, *(*uintptr)(__ccgo_ptr(bp + 4096))) < uint64(PATH_MAX); !v3 {
-							libc.X__assert_fail(tls.TLS, __ccgo_ts+827, __ccgo_ts+104, int32(1187), uintptr(unsafe.Pointer(&__func__3)))
+							libc.X__assert_fail(tls.TLS, __ccgo_ts+827, __ccgo_ts+104, int32(1196), uintptr(unsafe.Pointer(&__func__3)))
 						}
 						_ = v3 || libc.Bool(libc.Int32FromInt32(0) != 0)
 						libc.Xstrcpy(tls.TLS, rname, *(*uintptr)(__ccgo_ptr(bp + 4096)))
@@ -2549,7 +2555,7 @@ func parseoptions(tls *compilerContext, argc int32, argv uintptr, oname uintptr,
 							*(*uintptr)(__ccgo_ptr(bp + 4096)) = bp
 						}
 						if v3 = libc.Xstrlen(tls.TLS, *(*uintptr)(__ccgo_ptr(bp + 4096))) < uint64(PATH_MAX); !v3 {
-							libc.X__assert_fail(tls.TLS, __ccgo_ts+827, __ccgo_ts+104, int32(1280), uintptr(unsafe.Pointer(&__func__3)))
+							libc.X__assert_fail(tls.TLS, __ccgo_ts+827, __ccgo_ts+104, int32(1289), uintptr(unsafe.Pointer(&__func__3)))
 						}
 						_ = v3 || libc.Bool(libc.Int32FromInt32(0) != 0)
 						libc.Xstrcpy(tls.TLS, oname, *(*uintptr)(__ccgo_ptr(bp + 4096)))
@@ -2564,7 +2570,7 @@ func parseoptions(tls *compilerContext, argc int32, argv uintptr, oname uintptr,
 							*(*uintptr)(__ccgo_ptr(bp + 4096)) = bp
 						}
 						if v3 = libc.Xstrlen(tls.TLS, *(*uintptr)(__ccgo_ptr(bp + 4096))) < uint64(PATH_MAX); !v3 {
-							libc.X__assert_fail(tls.TLS, __ccgo_ts+827, __ccgo_ts+104, int32(1290), uintptr(unsafe.Pointer(&__func__3)))
+							libc.X__assert_fail(tls.TLS, __ccgo_ts+827, __ccgo_ts+104, int32(1299), uintptr(unsafe.Pointer(&__func__3)))
 						}
 						_ = v3 || libc.Bool(libc.Int32FromInt32(0) != 0)
 						libc.Xstrcpy(tls.TLS, rname, *(*uintptr)(__ccgo_ptr(bp + 4096)))
@@ -2600,7 +2606,7 @@ func parserespf(tls *compilerContext, filename uintptr, oname uintptr, ename uin
 	size = libc.Xftell(tls.TLS, fp)
 	libc.Xfseek(tls.TLS, fp, 0, 0)
 	if v2 = size < int64(INT_MAX); !v2 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+854, __ccgo_ts+104, int32(1315), uintptr(unsafe.Pointer(&__func__4)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+854, __ccgo_ts+104, int32(1324), uintptr(unsafe.Pointer(&__func__4)))
 	}
 	_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	v1 = libc.Xmalloc(tls.TLS, libc.Uint64FromInt32(int32(size)+int32(1)))
@@ -2748,7 +2754,7 @@ func setconstants(tls *compilerContext) {
 	var v1 bool
 	_, _ = debug, v1
 	if v1 = tls.state.sc_status == int32(statIDLE); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+2872, __ccgo_ts+104, int32(1518), uintptr(unsafe.Pointer(&__func__5)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+2872, __ccgo_ts+104, int32(1527), uintptr(unsafe.Pointer(&__func__5)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	append_constval__ccgo_gp(tls, unsafe.Pointer(&tls.state.tagname_tab), __ccgo_ts+2892, 0, 0) /* "untagged" */
@@ -2789,19 +2795,19 @@ func getclassspec(tls *compilerContext, initialtok int32, fpublic unsafe.Pointer
 	var _ /* val at bp+0 */ cell
 	_, _, _, _ = err, tok, v1, v5
 	if v1 = fconst != nil; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+2988, __ccgo_ts+104, int32(1576), uintptr(unsafe.Pointer(&__func__6)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+2988, __ccgo_ts+104, int32(1585), uintptr(unsafe.Pointer(&__func__6)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = fstock != nil; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3001, __ccgo_ts+104, int32(1577), uintptr(unsafe.Pointer(&__func__6)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3001, __ccgo_ts+104, int32(1586), uintptr(unsafe.Pointer(&__func__6)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = fstatic != nil; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3014, __ccgo_ts+104, int32(1578), uintptr(unsafe.Pointer(&__func__6)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3014, __ccgo_ts+104, int32(1587), uintptr(unsafe.Pointer(&__func__6)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = fpublic != nil; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3028, __ccgo_ts+104, int32(1579), uintptr(unsafe.Pointer(&__func__6)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3028, __ccgo_ts+104, int32(1588), uintptr(unsafe.Pointer(&__func__6)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	*(*int32)(fconst) = FALSE
@@ -2896,7 +2902,7 @@ func parse(tls *compilerContext) {
 			 */
 			if getclassspec(tls, tok, unsafe.Pointer(&fpublic), unsafe.Pointer(&fstatic), unsafe.Pointer(&fstock), unsafe.Pointer(&fconst)) != 0 {
 				if v1 = !(fpublic != 0); !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+3042, __ccgo_ts+104, int32(1669), uintptr(unsafe.Pointer(&__func__7)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+3042, __ccgo_ts+104, int32(1678), uintptr(unsafe.Pointer(&__func__7)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				declfuncvar(tls, fpublic, fstatic, fstock, fconst)
@@ -2911,7 +2917,7 @@ func parse(tls *compilerContext) {
 			 */
 			if getclassspec(tls, tok, unsafe.Pointer(&fpublic), unsafe.Pointer(&fstatic), unsafe.Pointer(&fstock), unsafe.Pointer(&fconst)) != 0 {
 				if v1 = !(fstatic != 0); !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+3051, __ccgo_ts+104, int32(1684), uintptr(unsafe.Pointer(&__func__7)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+3051, __ccgo_ts+104, int32(1693), uintptr(unsafe.Pointer(&__func__7)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				declfuncvar(tls, fpublic, fstatic, fstock, fconst)
@@ -2922,7 +2928,7 @@ func parse(tls *compilerContext) {
 			 */
 			if getclassspec(tls, tok, unsafe.Pointer(&fpublic), unsafe.Pointer(&fstatic), unsafe.Pointer(&fstock), unsafe.Pointer(&fconst)) != 0 {
 				if v1 = fstock != 0; !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+3060, __ccgo_ts+104, int32(1693), uintptr(unsafe.Pointer(&__func__7)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+3060, __ccgo_ts+104, int32(1702), uintptr(unsafe.Pointer(&__func__7)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				declfuncvar(tls, fpublic, fstatic, fstock, fconst)
@@ -2974,7 +2980,7 @@ func dumplits(tls *compilerContext) {
 	for k < tls.state.litidx {
 		/* should be in the data segment */
 		if v1 = tls.state.curseg == int32(2); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+3067, __ccgo_ts+104, int32(1742), uintptr(unsafe.Pointer(&__func__8)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+3067, __ccgo_ts+104, int32(1751), uintptr(unsafe.Pointer(&__func__8)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		defstorage(tls)
@@ -3012,7 +3018,7 @@ func dumpzero(tls *compilerContext, count int32) {
 		return
 	}
 	if v1 = tls.state.curseg == int32(2); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3067, __ccgo_ts+104, int32(1770), uintptr(unsafe.Pointer(&__func__9)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3067, __ccgo_ts+104, int32(1779), uintptr(unsafe.Pointer(&__func__9)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	defstorage(tls)
@@ -3043,12 +3049,12 @@ func aligndata(tls *compilerContext, numbytes int32) {
 	var v1 bool
 	_ = v1
 	if v1 = libc.Uint64FromInt32(numbytes)%uint64(4) == uint64(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3079, __ccgo_ts+104, int32(1784), uintptr(unsafe.Pointer(&__func__10)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3079, __ccgo_ts+104, int32(1793), uintptr(unsafe.Pointer(&__func__10)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* alignment must be a multiple of
 	 * the cell size */
 	if v1 = numbytes != 0; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3108, __ccgo_ts+104, int32(1786), uintptr(unsafe.Pointer(&__func__10)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3108, __ccgo_ts+104, int32(1795), uintptr(unsafe.Pointer(&__func__10)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if libc.Uint64FromInt32(tls.state.glb_declared+tls.state.litidx)*uint64(4)%libc.Uint64FromInt32(numbytes) != uint64(0) {
@@ -3081,7 +3087,7 @@ func sc_attachdocumentation(tls *compilerContext, sym uintptr) {
 	 * appear; we should concatenate these
 	 */
 	if v1 = sym == libc.UintptrFromInt32(0) || (*symbol)(unsafe.Pointer(sym)).Fdocumentation == libc.UintptrFromInt32(0) || (*symbol)(unsafe.Pointer(sym)).Fstates != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3120, __ccgo_ts+104, int32(1814), uintptr(unsafe.Pointer(&__func__11)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3120, __ccgo_ts+104, int32(1823), uintptr(unsafe.Pointer(&__func__11)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	/* first check the size */
@@ -3105,7 +3111,7 @@ func sc_attachdocumentation(tls *compilerContext, sym uintptr) {
 	if sym == libc.UintptrFromInt32(0) && tls.state.sc_documentation != libc.UintptrFromInt32(0) {
 		length = length + (libc.Xstrlen(tls.TLS, tls.state.sc_documentation) + uint64(1) + uint64(4)) /* plus 4 for "<p/>" */
 		if v1 = length > libc.Xstrlen(tls.TLS, tls.state.sc_documentation); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+3179, __ccgo_ts+104, int32(1825), uintptr(unsafe.Pointer(&__func__11)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+3179, __ccgo_ts+104, int32(1834), uintptr(unsafe.Pointer(&__func__11)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	} /* if */
@@ -3146,14 +3152,14 @@ func sc_attachdocumentation(tls *compilerContext, sym uintptr) {
 			if str != libc.UintptrFromInt32(0) {
 				/* also delete the separator */
 				if v1 = libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(str))) == int32(sDOCSEP); !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+3216, __ccgo_ts+104, int32(1855), uintptr(unsafe.Pointer(&__func__11)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+3216, __ccgo_ts+104, int32(1864), uintptr(unsafe.Pointer(&__func__11)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				delete_docstring(tls, 0)
 			} /* if */
 			if sym != libc.UintptrFromInt32(0) {
 				if v1 = (*symbol)(unsafe.Pointer(sym)).Fdocumentation == libc.UintptrFromInt32(0); !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+3230, __ccgo_ts+104, int32(1859), uintptr(unsafe.Pointer(&__func__11)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+3230, __ccgo_ts+104, int32(1868), uintptr(unsafe.Pointer(&__func__11)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				(*symbol)(unsafe.Pointer(sym)).Fdocumentation = doc
@@ -3221,7 +3227,7 @@ func declfuncvar(tls *compilerContext, fpublic int32, fstatic int32, fstock int3
 	} else {
 		/* so tok is tSYMBOL */
 		if v1 = libc.Xstrlen(tls.TLS, *(*uintptr)(__ccgo_ptr(bp + 80))) <= uint64(sNAMEMAX); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+3255, __ccgo_ts+104, int32(1918), uintptr(unsafe.Pointer(&__func__12)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+3255, __ccgo_ts+104, int32(1927), uintptr(unsafe.Pointer(&__func__12)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		libc.Xstrcpy(tls.TLS, bp, *(*uintptr)(__ccgo_ptr(bp + 80)))
@@ -3261,7 +3267,7 @@ func declglb(tls *compilerContext, firstname uintptr, firsttag int32, fpublic in
 	_, _, _, _, _, _, _, _, _, _, _, _, _ = cidx, enumroot, filenum, glbdecl, ident, ispublic, numdim, size, sym, tag, v1, v5, v9
 	glbdecl = 0
 	if v1 = !(fpublic != 0) || !(fstatic != 0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3277, __ccgo_ts+104, int32(1952), uintptr(unsafe.Pointer(&__func__13)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3277, __ccgo_ts+104, int32(1961), uintptr(unsafe.Pointer(&__func__13)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* may not both be set */
 	insert_docstring_separator(tls)                  /* see comment in newfunc() */
@@ -3272,7 +3278,7 @@ func declglb(tls *compilerContext, firstname uintptr, firsttag int32, fpublic in
 		ident = int32(iVARIABLE)
 		if firstname != libc.UintptrFromInt32(0) {
 			if v1 = libc.Xstrlen(tls.TLS, firstname) <= uint64(sNAMEMAX); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+3298, __ccgo_ts+104, int32(1960), uintptr(unsafe.Pointer(&__func__13)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+3298, __ccgo_ts+104, int32(1969), uintptr(unsafe.Pointer(&__func__13)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			libc.Xstrcpy(tls.TLS, bp+16, firstname) /* save symbol name */
@@ -3284,7 +3290,7 @@ func declglb(tls *compilerContext, firstname uintptr, firsttag int32, fpublic in
 				error1(tls, int32(20), libc.VaList(bp+120, *(*uintptr)(__ccgo_ptr(bp + 88))))
 			} /* invalid symbol name */
 			if v1 = libc.Xstrlen(tls.TLS, *(*uintptr)(__ccgo_ptr(bp + 88))) <= uint64(sNAMEMAX); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+3255, __ccgo_ts+104, int32(1968), uintptr(unsafe.Pointer(&__func__13)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+3255, __ccgo_ts+104, int32(1977), uintptr(unsafe.Pointer(&__func__13)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			libc.Xstrcpy(tls.TLS, bp+16, *(*uintptr)(__ccgo_ptr(bp + 88))) /* save symbol name */
@@ -3300,7 +3306,7 @@ func declglb(tls *compilerContext, firstname uintptr, firsttag int32, fpublic in
 		if libc.Int32FromUint8((*(*[64]uint8)(__ccgo_ptr(bp + 16)))[0]) == int32('@') {
 			ispublic = int32(TRUE) /* implicitly public variable */
 			if v1 = !(fstatic != 0); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+3051, __ccgo_ts+104, int32(1979), uintptr(unsafe.Pointer(&__func__13)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+3051, __ccgo_ts+104, int32(1988), uintptr(unsafe.Pointer(&__func__13)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		} /* if */
@@ -3329,7 +3335,7 @@ func declglb(tls *compilerContext, firstname uintptr, firsttag int32, fpublic in
 		} /* if */
 		begdseg(tls) /* real (initialized) data in data segment */
 		if v1 = tls.state.litidx == 0; !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+3326, __ccgo_ts+104, int32(2010), uintptr(unsafe.Pointer(&__func__13)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+3326, __ccgo_ts+104, int32(2019), uintptr(unsafe.Pointer(&__func__13)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* literal queue should be empty */
 		if tls.state.sc_alignnext != 0 {
@@ -3340,12 +3346,12 @@ func declglb(tls *compilerContext, firstname uintptr, firsttag int32, fpublic in
 			tls.state.litidx = 0 /* global initial data is dumped, so restart at zero */
 		} /* if */
 		if v1 = tls.state.litidx == 0; !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+3326, __ccgo_ts+104, int32(2018), uintptr(unsafe.Pointer(&__func__13)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+3326, __ccgo_ts+104, int32(2027), uintptr(unsafe.Pointer(&__func__13)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)                                      /* literal queue should be empty (again) */
 		initials(tls, ident, tag, unsafe.Pointer(&size), __ccgo_ptr(bp+96), numdim, enumroot) /* stores values in the literal queue */
 		if v1 = size >= tls.state.litidx; !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+3336, __ccgo_ts+104, int32(2020), uintptr(unsafe.Pointer(&__func__13)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+3336, __ccgo_ts+104, int32(2029), uintptr(unsafe.Pointer(&__func__13)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if numdim == int32(1) {
@@ -3382,7 +3388,7 @@ func declglb(tls *compilerContext, firstname uintptr, firsttag int32, fpublic in
 			tls.state.sc_status = int32(statWRITE)
 			tls.state.code_idx = cidx
 			if v1 = tls.state.glb_declared == glbdecl; !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+3349, __ccgo_ts+104, int32(2046), uintptr(unsafe.Pointer(&__func__13)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+3349, __ccgo_ts+104, int32(2055), uintptr(unsafe.Pointer(&__func__13)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		} else {
@@ -3433,7 +3439,7 @@ func declloc(tls *compilerContext, fstatic int32) (r int32) {
 			error1(tls, int32(20), libc.VaList(bp+160, *(*uintptr)(__ccgo_ptr(bp + 88))))
 		} /* invalid symbol name */
 		if v1 = libc.Xstrlen(tls.TLS, *(*uintptr)(__ccgo_ptr(bp + 88))) <= uint64(sNAMEMAX); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+3255, __ccgo_ts+104, int32(2087), uintptr(unsafe.Pointer(&__func__14)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+3255, __ccgo_ts+104, int32(2096), uintptr(unsafe.Pointer(&__func__14)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		libc.Xstrcpy(tls.TLS, bp+16, *(*uintptr)(__ccgo_ptr(bp + 88))) /* save symbol name */
@@ -3502,12 +3508,12 @@ func declloc(tls *compilerContext, fstatic int32) (r int32) {
 			sym = addvariable(tls, bp+16, libc.Int32FromUint64(libc.Uint64FromInt32(-tls.state.declared)*uint64(4)), ident, int32(sLOCAL), tag, bp+128, numdim, bp)
 			if ident == int32(iVARIABLE) {
 				if v1 = !(tls.state.staging != 0); !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+3371, __ccgo_ts+104, int32(2143), uintptr(unsafe.Pointer(&__func__14)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+3371, __ccgo_ts+104, int32(2152), uintptr(unsafe.Pointer(&__func__14)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				stgset(tls, int32(TRUE)) /* start stage-buffering */
 				if v1 = tls.state.stgidx == 0; !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+3380, __ccgo_ts+104, int32(2145), uintptr(unsafe.Pointer(&__func__14)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+3380, __ccgo_ts+104, int32(2154), uintptr(unsafe.Pointer(&__func__14)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				staging_start = tls.state.stgidx
@@ -3515,11 +3521,11 @@ func declloc(tls *compilerContext, fstatic int32) (r int32) {
 			markexpr(tls, int32(sLDECL), bp+16, libc.Int32FromUint64(libc.Uint64FromInt32(-tls.state.declared)*uint64(4))) /* mark for better optimization */
 			modstk(tls, libc.Int32FromUint64(libc.Uint64FromInt32(-size)*uint64(4)))
 			if v1 = tls.state.curfunc != libc.UintptrFromInt32(0); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+3390, __ccgo_ts+104, int32(2150), uintptr(unsafe.Pointer(&__func__14)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+3390, __ccgo_ts+104, int32(2159), uintptr(unsafe.Pointer(&__func__14)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			if v1 = int32((*symbol)(unsafe.Pointer(tls.state.curfunc)).Fusage)&int32(uNATIVE) == 0; !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+3404, __ccgo_ts+104, int32(2151), uintptr(unsafe.Pointer(&__func__14)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+3404, __ccgo_ts+104, int32(2160), uintptr(unsafe.Pointer(&__func__14)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			if *(*int64)(unsafe.Pointer(tls.state.curfunc + 112)) < int64(tls.state.declared+int32(1)) {
@@ -3529,7 +3535,7 @@ func declloc(tls *compilerContext, fstatic int32) (r int32) {
 		/* now that we have reserved memory for the variable, we can proceed
 		 * to initialize it */
 		if v1 = sym != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+104, int32(2157), uintptr(unsafe.Pointer(&__func__14)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+104, int32(2166), uintptr(unsafe.Pointer(&__func__14)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)               /* we declared it, it must be there */
 		(*symbol)(unsafe.Pointer(sym)).Fcompound = tls.state.nestlevel /* for multiple declaration/shadowing check */
@@ -3557,7 +3563,7 @@ func declloc(tls *compilerContext, fstatic int32) (r int32) {
 				store(tls, bp+96)
 				markexpr(tls, int32(sEXPR), libc.UintptrFromInt32(0), 0) /* full expression ends after the store */
 				if v1 = tls.state.staging != 0; !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+3444, __ccgo_ts+104, int32(2180), uintptr(unsafe.Pointer(&__func__14)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+3444, __ccgo_ts+104, int32(2189), uintptr(unsafe.Pointer(&__func__14)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* end staging phase (optimize expression) */
 				stgout(tls, staging_start)
@@ -3574,7 +3580,7 @@ func declloc(tls *compilerContext, fstatic int32) (r int32) {
 			} else {
 				/* an array */
 				if v1 = cur_lit >= 0 && cur_lit <= tls.state.litidx && tls.state.litidx <= tls.state.litmax; !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+3452, __ccgo_ts+104, int32(2191), uintptr(unsafe.Pointer(&__func__14)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+3452, __ccgo_ts+104, int32(2200), uintptr(unsafe.Pointer(&__func__14)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				/* if the array is not completely filled, set all values to zero first */
@@ -3582,14 +3588,14 @@ func declloc(tls *compilerContext, fstatic int32) (r int32) {
 					Flength cell
 					Flevel  int16
 				})(unsafe.Pointer(sym + 120))).Flength; !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+3500, __ccgo_ts+104, int32(2193), uintptr(unsafe.Pointer(&__func__14)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+3500, __ccgo_ts+104, int32(2202), uintptr(unsafe.Pointer(&__func__14)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				if v1 = numdim > int32(1) || size == (*(*struct {
 					Flength cell
 					Flevel  int16
 				})(unsafe.Pointer(sym + 120))).Flength; !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+3538, __ccgo_ts+104, int32(2194), uintptr(unsafe.Pointer(&__func__14)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+3538, __ccgo_ts+104, int32(2203), uintptr(unsafe.Pointer(&__func__14)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				if tls.state.litidx-cur_lit < size {
@@ -3634,7 +3640,7 @@ func calc_arraysize(tls *compilerContext, dim unsafe.Pointer, numdim int32, cur 
 	_ = v1
 	/* the return value is in cells, not bytes */
 	if v1 = cur >= 0 && cur <= numdim; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3578, __ccgo_ts+104, int32(2224), uintptr(unsafe.Pointer(&__func__15)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3578, __ccgo_ts+104, int32(2233), uintptr(unsafe.Pointer(&__func__15)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if cur == numdim {
@@ -3652,7 +3658,7 @@ func adjust_indirectiontables(tls *compilerContext, dim unsafe.Pointer, numdim i
 	var v1 bool
 	_, _, _, _, _, _, _, _ = accum, cur, d, i, ld, size, v1, v5
 	if v1 = startlit == -int32(1) || startlit >= 0 && startlit <= tls.state.litidx; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3600, __ccgo_ts+104, int32(2239), uintptr(unsafe.Pointer(&__func__16)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3600, __ccgo_ts+104, int32(2248), uintptr(unsafe.Pointer(&__func__16)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	tls.state.base = startlit
@@ -3689,15 +3695,15 @@ func adjust_indirectiontables(tls *compilerContext, dim unsafe.Pointer, numdim i
 			}
 		} else {
 			if v1 = *(*int32)(unsafe.Add(dim, uintptr(cur+int32(1))*4)) == 0; !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+3648, __ccgo_ts+104, int32(2251), uintptr(unsafe.Pointer(&__func__16)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+3648, __ccgo_ts+104, int32(2260), uintptr(unsafe.Pointer(&__func__16)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			if v1 = lastdim != nil; !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+3662, __ccgo_ts+104, int32(2252), uintptr(unsafe.Pointer(&__func__16)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+3662, __ccgo_ts+104, int32(2261), uintptr(unsafe.Pointer(&__func__16)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			if v1 = skipdim != nil; !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+3676, __ccgo_ts+104, int32(2253), uintptr(unsafe.Pointer(&__func__16)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+3676, __ccgo_ts+104, int32(2262), uintptr(unsafe.Pointer(&__func__16)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			accum = 0
@@ -3714,7 +3720,7 @@ func adjust_indirectiontables(tls *compilerContext, dim unsafe.Pointer, numdim i
 						break
 					}
 					if v1 = ld != libc.UintptrFromInt32(0); !v1 {
-						libc.X__assert_fail(tls.TLS, __ccgo_ts+3690, __ccgo_ts+104, int32(2258), uintptr(unsafe.Pointer(&__func__16)))
+						libc.X__assert_fail(tls.TLS, __ccgo_ts+3690, __ccgo_ts+104, int32(2267), uintptr(unsafe.Pointer(&__func__16)))
 					}
 					_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 					goto _10
@@ -3729,11 +3735,11 @@ func adjust_indirectiontables(tls *compilerContext, dim unsafe.Pointer, numdim i
 						break
 					}
 					if v1 = ld != libc.UintptrFromInt32(0); !v1 {
-						libc.X__assert_fail(tls.TLS, __ccgo_ts+3690, __ccgo_ts+104, int32(2261), uintptr(unsafe.Pointer(&__func__16)))
+						libc.X__assert_fail(tls.TLS, __ccgo_ts+3690, __ccgo_ts+104, int32(2270), uintptr(unsafe.Pointer(&__func__16)))
 					}
 					_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 					if v1 = libc.Xstrtol(tls.TLS, ld+8, libc.UintptrFromInt32(0), int32(16)) == int64(d); !v1 {
-						libc.X__assert_fail(tls.TLS, __ccgo_ts+3699, __ccgo_ts+104, int32(2262), uintptr(unsafe.Pointer(&__func__16)))
+						libc.X__assert_fail(tls.TLS, __ccgo_ts+3699, __ccgo_ts+104, int32(2271), uintptr(unsafe.Pointer(&__func__16)))
 					}
 					_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 					v5 = tls.state.base
@@ -3830,7 +3836,7 @@ func initials2(tls *compilerContext, ident int32, tag int32, size unsafe.Pointer
 	}
 	if !(eq_match_override != 0) {
 		if v4 = ident != int32(iARRAY) || numdim > 0; !v4 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+3727, __ccgo_ts+104, int32(2312), uintptr(unsafe.Pointer(&__func__17)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+3727, __ccgo_ts+104, int32(2321), uintptr(unsafe.Pointer(&__func__17)))
 		}
 		_ = v4 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if ident == int32(iARRAY) && *(*int32)(unsafe.Add(dim, uintptr(numdim-int32(1))*4)) == 0 {
@@ -3841,7 +3847,7 @@ func initials2(tls *compilerContext, ident int32, tag int32, size unsafe.Pointer
 		} /* if */
 		if ident == int32(iARRAY) {
 			if v4 = numdim > 0 && numdim <= int32(sDIMEN_MAX); !v4 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+3753, __ccgo_ts+104, int32(2320), uintptr(unsafe.Pointer(&__func__17)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+3753, __ccgo_ts+104, int32(2329), uintptr(unsafe.Pointer(&__func__17)))
 			}
 			_ = v4 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			*(*cell)(size) = calc_arraysize(tls, dim, numdim, 0)
@@ -3868,7 +3874,7 @@ func initials2(tls *compilerContext, ident int32, tag int32, size unsafe.Pointer
 	} /* if */
 	if ident == int32(iVARIABLE) {
 		if v4 = *(*cell)(size) == int32(1); !v4 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+3784, __ccgo_ts+104, int32(2335), uintptr(unsafe.Pointer(&__func__17)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+3784, __ccgo_ts+104, int32(2344), uintptr(unsafe.Pointer(&__func__17)))
 		}
 		_ = v4 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		init1(tls, ident, bp, nil)
@@ -3877,7 +3883,7 @@ func initials2(tls *compilerContext, ident int32, tag int32, size unsafe.Pointer
 		} /* tag mismatch */
 	} else {
 		if v4 = numdim > 0; !v4 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+3793, __ccgo_ts+104, int32(2340), uintptr(unsafe.Pointer(&__func__17)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+3793, __ccgo_ts+104, int32(2349), uintptr(unsafe.Pointer(&__func__17)))
 		}
 		_ = v4 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if numdim == int32(1) {
@@ -3939,11 +3945,11 @@ func initials2(tls *compilerContext, ident int32, tag int32, size unsafe.Pointer
 				 */
 				ld = (*(*constvalue)(__ccgo_ptr(bp + 24))).Fnext
 				if v4 = ld != libc.UintptrFromInt32(0); !v4 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+3690, __ccgo_ts+104, int32(2379), uintptr(unsafe.Pointer(&__func__17)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+3690, __ccgo_ts+104, int32(2388), uintptr(unsafe.Pointer(&__func__17)))
 				}
 				_ = v4 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				if v4 = libc.Xstrtol(tls.TLS, ld+8, libc.UintptrFromInt32(0), int32(16)) == 0; !v4 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+3802, __ccgo_ts+104, int32(2380), uintptr(unsafe.Pointer(&__func__17)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+3802, __ccgo_ts+104, int32(2389), uintptr(unsafe.Pointer(&__func__17)))
 				}
 				_ = v4 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				match = (*constvalue)(unsafe.Pointer(ld)).Fvalue
@@ -3984,19 +3990,19 @@ func initarray(tls *compilerContext, ident int32, tag int32, dim unsafe.Pointer,
 	_, _, _, _, _, _ = abortparse, disable, dsize, idx, totalsize, v1
 	disable = uint8(FALSE)
 	if v1 = cur >= 0 && cur < numdim; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3830, __ccgo_ts+104, int32(2418), uintptr(unsafe.Pointer(&__func__18)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3830, __ccgo_ts+104, int32(2427), uintptr(unsafe.Pointer(&__func__18)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = startlit >= 0; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3851, __ccgo_ts+104, int32(2419), uintptr(unsafe.Pointer(&__func__18)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3851, __ccgo_ts+104, int32(2428), uintptr(unsafe.Pointer(&__func__18)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = cur+int32(2) <= numdim; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3863, __ccgo_ts+104, int32(2420), uintptr(unsafe.Pointer(&__func__18)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3863, __ccgo_ts+104, int32(2429), uintptr(unsafe.Pointer(&__func__18)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* there must be 2 dimensions or more to do */
 	if v1 = errorfound != nil && *(*int32)(errorfound) == FALSE; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3877, __ccgo_ts+104, int32(2421), uintptr(unsafe.Pointer(&__func__18)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3877, __ccgo_ts+104, int32(2430), uintptr(unsafe.Pointer(&__func__18)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	totalsize = 0
@@ -4051,7 +4057,7 @@ func initarray(tls *compilerContext, ident int32, tag int32, dim unsafe.Pointer,
 	} /* for */
 	needtoken(tls, int32('}'))
 	if v1 = counteddim != nil; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3916, __ccgo_ts+104, int32(2462), uintptr(unsafe.Pointer(&__func__18)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3916, __ccgo_ts+104, int32(2471), uintptr(unsafe.Pointer(&__func__18)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if *(*int32)(unsafe.Add(counteddim, uintptr(cur)*4)) > 0 {
@@ -4088,7 +4094,7 @@ func initvector(tls *compilerContext, ident int32, tag int32, size cell, fillzer
 	ellips = FALSE
 	curlit = tls.state.litidx
 	if v1 = ident == int32(iARRAY) || ident == int32(iREFARRAY); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3933, __ccgo_ts+104, int32(2485), uintptr(unsafe.Pointer(&__func__19)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3933, __ccgo_ts+104, int32(2494), uintptr(unsafe.Pointer(&__func__19)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if matchtoken(tls, int32('{')) != 0 {
@@ -4143,11 +4149,11 @@ func initvector(tls *compilerContext, ident int32, tag int32, size cell, fillzer
 			if enumfield != libc.UintptrFromInt32(0) {
 				symfield = findconst(tls, enumfield+8)
 				if v1 = symfield != libc.UintptrFromInt32(0); !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+3967, __ccgo_ts+104, int32(2523), uintptr(unsafe.Pointer(&__func__19)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+3967, __ccgo_ts+104, int32(2532), uintptr(unsafe.Pointer(&__func__19)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				if v1 = fieldlit < tls.state.litidx; !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+3982, __ccgo_ts+104, int32(2524), uintptr(unsafe.Pointer(&__func__19)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+3982, __ccgo_ts+104, int32(2533), uintptr(unsafe.Pointer(&__func__19)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				if tls.state.litidx-fieldlit > (*(*struct {
@@ -4274,7 +4280,7 @@ func needsub(tls *compilerContext, tag uintptr, enumroot unsafe.Pointer) (r cell
 	var _ /* val at bp+0 */ cell
 	_ = v1
 	if v1 = tag != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3998, __ccgo_ts+104, int32(2608), uintptr(unsafe.Pointer(&__func__20)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3998, __ccgo_ts+104, int32(2617), uintptr(unsafe.Pointer(&__func__20)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	*(*int32)(__ccgo_ptr(tag)) = 0
@@ -4293,16 +4299,16 @@ func needsub(tls *compilerContext, tag uintptr, enumroot unsafe.Pointer) (r cell
 	if enumroot != nil {
 		/* get the field list for an enumeration */
 		if v1 = *(*uintptr)(enumroot) == libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+4008, __ccgo_ts+104, int32(2624), uintptr(unsafe.Pointer(&__func__20)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+4008, __ccgo_ts+104, int32(2633), uintptr(unsafe.Pointer(&__func__20)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* should have been preset */
 		if v1 = *(*uintptr)(__ccgo_ptr(bp + 8)) == libc.UintptrFromInt32(0) || libc.Int32FromUint8((*symbol)(unsafe.Pointer(*(*uintptr)(__ccgo_ptr(bp + 8)))).Fident) == int32(iCONSTEXPR); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+4024, __ccgo_ts+104, int32(2625), uintptr(unsafe.Pointer(&__func__20)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+4024, __ccgo_ts+104, int32(2634), uintptr(unsafe.Pointer(&__func__20)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if *(*uintptr)(__ccgo_ptr(bp + 8)) != libc.UintptrFromInt32(0) && int32((*symbol)(unsafe.Pointer(*(*uintptr)(__ccgo_ptr(bp + 8)))).Fusage)&int32(uENUMROOT) == int32(uENUMROOT) {
 			if v1 = *(*uintptr)(unsafe.Pointer(*(*uintptr)(__ccgo_ptr(bp + 8)) + 120)) != libc.UintptrFromInt32(0); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+4060, __ccgo_ts+104, int32(2627), uintptr(unsafe.Pointer(&__func__20)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+4060, __ccgo_ts+104, int32(2636), uintptr(unsafe.Pointer(&__func__20)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			*(*uintptr)(enumroot) = *(*uintptr)(unsafe.Pointer(*(*uintptr)(__ccgo_ptr(bp + 8)) + 120))
@@ -4497,13 +4503,13 @@ func decl_enum(tls *compilerContext, vclass int32) {
 	/* set the enum name to the "next" value (typically the last value plus one) */
 	if enumsym != libc.UintptrFromInt32(0) {
 		if v5 = int32((*symbol)(unsafe.Pointer(enumsym)).Fusage)&int32(uENUMROOT) != 0; !v5 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+4084, __ccgo_ts+104, int32(2784), uintptr(unsafe.Pointer(&__func__21)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+4084, __ccgo_ts+104, int32(2793), uintptr(unsafe.Pointer(&__func__21)))
 		}
 		_ = v5 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		(*symbol)(unsafe.Pointer(enumsym)).Faddr = *(*cell)(__ccgo_ptr(bp + 132))
 		/* assign the constant list */
 		if v5 = enumroot != libc.UintptrFromInt32(0); !v5 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+4116, __ccgo_ts+104, int32(2787), uintptr(unsafe.Pointer(&__func__21)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+4116, __ccgo_ts+104, int32(2796), uintptr(unsafe.Pointer(&__func__21)))
 		}
 		_ = v5 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		*(*uintptr)(unsafe.Pointer(enumsym + 120)) = enumroot
@@ -4545,7 +4551,7 @@ func getstates(tls *compilerContext, funcname uintptr) (r int32) {
 		}
 		tokeninfo(tls, bp+128, bp+136)
 		if v2 = libc.Xstrlen(tls.TLS, *(*uintptr)(__ccgo_ptr(bp + 136))) < uint64(64); !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+4131, __ccgo_ts+104, int32(2818), uintptr(unsafe.Pointer(&__func__22)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+4131, __ccgo_ts+104, int32(2827), uintptr(unsafe.Pointer(&__func__22)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		libc.Xstrcpy(tls.TLS, bp, *(*uintptr)(__ccgo_ptr(bp + 136))) /* assume this is the name of the automaton */
@@ -4556,14 +4562,14 @@ func getstates(tls *compilerContext, funcname uintptr) (r int32) {
 			}
 			tokeninfo(tls, bp+128, bp+136)
 			if v2 = libc.Xstrlen(tls.TLS, *(*uintptr)(__ccgo_ptr(bp + 136))) < uint64(64); !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+4158, __ccgo_ts+104, int32(2825), uintptr(unsafe.Pointer(&__func__22)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+4158, __ccgo_ts+104, int32(2834), uintptr(unsafe.Pointer(&__func__22)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			libc.Xstrcpy(tls.TLS, bp+64, *(*uintptr)(__ccgo_ptr(bp + 136)))
 		} else {
 			/* the token was the state name (part of an anynymous automaton) */
 			if v2 = libc.Xstrlen(tls.TLS, bp) < uint64(64); !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+4187, __ccgo_ts+104, int32(2829), uintptr(unsafe.Pointer(&__func__22)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+4187, __ccgo_ts+104, int32(2838), uintptr(unsafe.Pointer(&__func__22)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			libc.Xstrcpy(tls.TLS, bp+64, bp)
@@ -4572,7 +4578,7 @@ func getstates(tls *compilerContext, funcname uintptr) (r int32) {
 		if fsa < 0 || libc.Int32FromUint8((*(*[64]uint8)(__ccgo_ptr(bp)))[0]) != int32('\000') {
 			automaton = automaton_add(tls, bp)
 			if v2 = automaton != libc.UintptrFromInt32(0); !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+4220, __ccgo_ts+104, int32(2835), uintptr(unsafe.Pointer(&__func__22)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+4220, __ccgo_ts+104, int32(2844), uintptr(unsafe.Pointer(&__func__22)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			if fsa >= 0 && int32((*constvalue)(unsafe.Pointer(automaton)).Findex) != fsa {
@@ -4588,16 +4594,16 @@ func getstates(tls *compilerContext, funcname uintptr) (r int32) {
 	needtoken(tls, int32('>'))
 	if *(*int32)(__ccgo_ptr(bp + 152)) > 0 {
 		if v2 = automaton != libc.UintptrFromInt32(0); !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+4220, __ccgo_ts+104, int32(2848), uintptr(unsafe.Pointer(&__func__22)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+4220, __ccgo_ts+104, int32(2857), uintptr(unsafe.Pointer(&__func__22)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if v2 = fsa >= 0; !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+4236, __ccgo_ts+104, int32(2849), uintptr(unsafe.Pointer(&__func__22)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+4236, __ccgo_ts+104, int32(2858), uintptr(unsafe.Pointer(&__func__22)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		state_id = state_addlist(tls, *(*uintptr)(__ccgo_ptr(bp + 144)), *(*int32)(__ccgo_ptr(bp + 152)), fsa)
 		if v2 = state_id > 0; !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+4243, __ccgo_ts+104, int32(2851), uintptr(unsafe.Pointer(&__func__22)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+4243, __ccgo_ts+104, int32(2860), uintptr(unsafe.Pointer(&__func__22)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	} else {
@@ -4619,7 +4625,7 @@ func attachstatelist(tls *compilerContext, sym uintptr, state_id int32) {
 	var v1 bool
 	_, _, _ = stateptr, v1, v2
 	if v1 = sym != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+104, int32(2864), uintptr(unsafe.Pointer(&__func__23)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+104, int32(2873), uintptr(unsafe.Pointer(&__func__23)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if int32((*symbol)(unsafe.Pointer(sym)).Fusage)&int32(uDEFINE) != 0 && ((*symbol)(unsafe.Pointer(sym)).Fstates == libc.UintptrFromInt32(0) || state_id == 0) {
@@ -4638,7 +4644,7 @@ func attachstatelist(tls *compilerContext, sym uintptr, state_id int32) {
 		 * yet exist
 		 */
 		if v1 = (*symbol)(unsafe.Pointer(sym)).Fstates != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+4254, __ccgo_ts+104, int32(2879), uintptr(unsafe.Pointer(&__func__23)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+4254, __ccgo_ts+104, int32(2888), uintptr(unsafe.Pointer(&__func__23)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		stateptr = (*constvalue)(unsafe.Pointer((*symbol)(unsafe.Pointer(sym)).Fstates)).Fnext
@@ -4653,7 +4659,7 @@ func attachstatelist(tls *compilerContext, sym uintptr, state_id int32) {
 			stateptr = (*constvalue)(unsafe.Pointer(stateptr)).Fnext
 		}
 		if v1 = state_id <= int32(SHRT_MAX); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+4272, __ccgo_ts+104, int32(2882), uintptr(unsafe.Pointer(&__func__23)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+4272, __ccgo_ts+104, int32(2891), uintptr(unsafe.Pointer(&__func__23)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if stateptr == libc.UintptrFromInt32(0) {
@@ -4671,7 +4677,7 @@ func attachstatelist(tls *compilerContext, sym uintptr, state_id int32) {
 		if state_id == -int32(1) && tls.state.sc_status != int32(statFIRST) {
 			/* in the second round, all states should have been accumulated */
 			if v1 = (*symbol)(unsafe.Pointer(sym)).Fstates != libc.UintptrFromInt32(0); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+4254, __ccgo_ts+104, int32(2894), uintptr(unsafe.Pointer(&__func__23)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+4254, __ccgo_ts+104, int32(2903), uintptr(unsafe.Pointer(&__func__23)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			stateptr = (*constvalue)(unsafe.Pointer((*symbol)(unsafe.Pointer(sym)).Fstates)).Fnext
@@ -4718,7 +4724,7 @@ func fetchfunc(tls *compilerContext, name uintptr, tag int32) (r uintptr) {
 			}
 		} /* if */
 		if v2 = libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass) == sGLOBAL; !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+4291, __ccgo_ts+104, int32(2918), uintptr(unsafe.Pointer(&__func__24)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+4291, __ccgo_ts+104, int32(2927), uintptr(unsafe.Pointer(&__func__24)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if int32((*symbol)(unsafe.Pointer(sym)).Fusage)&int32(uPROTOTYPED) != 0 && (*symbol)(unsafe.Pointer(sym)).Ftag != tag {
@@ -4735,7 +4741,7 @@ func fetchfunc(tls *compilerContext, name uintptr, tag int32) (r uintptr) {
 		/* don't set the "uDEFINE" flag; it may be a prototype */
 		sym = addsym(tls, name, tls.state.code_idx, int32(iFUNCTN), sGLOBAL, tag, 0)
 		if v2 = sym != libc.UintptrFromInt32(0); !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+104, int32(2930), uintptr(unsafe.Pointer(&__func__24)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+104, int32(2939), uintptr(unsafe.Pointer(&__func__24)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0) /* fatal error 103 must be given on error */
 		/* assume no arguments */
@@ -4747,7 +4753,7 @@ func fetchfunc(tls *compilerContext, name uintptr, tag int32) (r uintptr) {
 	} /* if */
 	if tls.state.pc_deprecate != libc.UintptrFromInt32(0) {
 		if v2 = sym != libc.UintptrFromInt32(0); !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+104, int32(2939), uintptr(unsafe.Pointer(&__func__24)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+104, int32(2948), uintptr(unsafe.Pointer(&__func__24)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		v1 = sym + 96
@@ -4782,11 +4788,11 @@ func define_args(tls *compilerContext) {
 	sym = tls.state.loctab.Fnext
 	for sym != libc.UintptrFromInt32(0) {
 		if v1 = libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) != iLABEL; !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+4312, __ccgo_ts+104, int32(2966), uintptr(unsafe.Pointer(&__func__25)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+4312, __ccgo_ts+104, int32(2975), uintptr(unsafe.Pointer(&__func__25)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if v1 = libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass) == int32(sLOCAL); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+4331, __ccgo_ts+104, int32(2967), uintptr(unsafe.Pointer(&__func__25)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+4331, __ccgo_ts+104, int32(2976), uintptr(unsafe.Pointer(&__func__25)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		markexpr(tls, int32(sLDECL), sym+16, (*symbol)(unsafe.Pointer(sym)).Faddr) /* mark for better optimization */
@@ -4805,7 +4811,7 @@ func operatorname(tls *compilerContext, name uintptr) (r int32) {
 	var _ /* val at bp+8 */ cell
 	_, _ = opertok, v1
 	if v1 = name != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+4351, __ccgo_ts+104, int32(2979), uintptr(unsafe.Pointer(&__func__26)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+4351, __ccgo_ts+104, int32(2988), uintptr(unsafe.Pointer(&__func__26)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	/* check the operator */
@@ -4870,7 +4876,7 @@ func operatoradjust(tls *compilerContext, opertok int32, sym uintptr, opername u
 		return int32(TRUE)
 	}
 	if v1 = sym != libc.UintptrFromInt32(0) && libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iFUNCTN) && *(*uintptr)(unsafe.Pointer(sym + 120)) != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+4380, __ccgo_ts+104, int32(3035), uintptr(unsafe.Pointer(&__func__27)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+4380, __ccgo_ts+104, int32(3044), uintptr(unsafe.Pointer(&__func__27)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	/* count arguments and save (first two) tags */
@@ -4932,7 +4938,7 @@ func operatoradjust(tls *compilerContext, opertok int32, sym uintptr, opername u
 	} /* cannot change predefined operators */
 	/* change the operator name */
 	if v1 = libc.Xstrlen(tls.TLS, opername) > uint64(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+4439, __ccgo_ts+104, int32(3082), uintptr(unsafe.Pointer(&__func__27)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+4439, __ccgo_ts+104, int32(3091), uintptr(unsafe.Pointer(&__func__27)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	operator_symname(tls, bp, opername, tags[0], tags[int32(1)], count, resulttag)
@@ -4980,7 +4986,7 @@ func check_operatortag(tls *compilerContext, opertok int32, resulttag int32, ope
 	var v1 bool
 	_ = v1
 	if v1 = opername != libc.UintptrFromInt32(0) && libc.Xstrlen(tls.TLS, opername) > uint64(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+4458, __ccgo_ts+104, int32(3111), uintptr(unsafe.Pointer(&__func__28)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+4458, __ccgo_ts+104, int32(3120), uintptr(unsafe.Pointer(&__func__28)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	switch opertok {
@@ -5021,7 +5027,7 @@ func tag2str(tls *compilerContext, dest uintptr, tag int32) (r uintptr) {
 	_, _ = v1, v2
 	tag = libc.Int32FromUint64(uint64(tag) & ^libc.Uint64FromUint64(0x80000000))
 	if v1 = tag >= 0; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+4504, __ccgo_ts+104, int32(3138), uintptr(unsafe.Pointer(&__func__29)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+4504, __ccgo_ts+104, int32(3147), uintptr(unsafe.Pointer(&__func__29)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	libc.Xsprintf(tls.TLS, dest, __ccgo_ts+4511, libc.VaList(bp+8, tag))
@@ -5044,7 +5050,7 @@ func operator_symname(tls *compilerContext, symname uintptr, opername uintptr, t
 	var _ /* tagstr2 at bp+10 */ [10]uint8
 	_, _, _ = opertok, v1, v2
 	if v1 = numtags >= int32(1) && numtags <= int32(2); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+4515, __ccgo_ts+104, int32(3148), uintptr(unsafe.Pointer(&__func__30)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+4515, __ccgo_ts+104, int32(3157), uintptr(unsafe.Pointer(&__func__30)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(opername + 1))) == int32('\000') {
@@ -5087,11 +5093,11 @@ func parse_funcname(tls *compilerContext, fname uintptr, tag1 unsafe.Pointer, ta
 		unary = libc.BoolInt32(*(*uintptr)(__ccgo_ptr(bp)) == fname) /* unary operator if it doesn't start with a tag name */
 	} /* if */
 	if v1 = !(unary != 0) || *(*int32)(tag1) == 0; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+4552, __ccgo_ts+104, int32(3175), uintptr(unsafe.Pointer(&__func__31)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+4552, __ccgo_ts+104, int32(3184), uintptr(unsafe.Pointer(&__func__31)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(*(*uintptr)(__ccgo_ptr(bp))))) != int32('\000'); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+4571, __ccgo_ts+104, int32(3176), uintptr(unsafe.Pointer(&__func__31)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+4571, __ccgo_ts+104, int32(3185), uintptr(unsafe.Pointer(&__func__31)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	name = opname
@@ -5142,7 +5148,7 @@ func funcdisplayname(tls *compilerContext, dest uintptr, funcname uintptr) (r ui
 	unary = parse_funcname(tls, funcname, unsafe.Pointer(&tags), unsafe.Add(unsafe.Pointer(&tags), 4), bp)
 	tagsym[int32(1)] = find_tag_byval(tls, tags[int32(1)])
 	if v1 = tagsym[int32(1)] != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+4582, __ccgo_ts+104, int32(3208), uintptr(unsafe.Pointer(&__func__32)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+4582, __ccgo_ts+104, int32(3217), uintptr(unsafe.Pointer(&__func__32)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if unary != 0 {
@@ -5150,7 +5156,7 @@ func funcdisplayname(tls *compilerContext, dest uintptr, funcname uintptr) (r ui
 	} else {
 		tagsym[0] = find_tag_byval(tls, tags[0])
 		if v1 = tagsym[0] != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+4614, __ccgo_ts+104, int32(3213), uintptr(unsafe.Pointer(&__func__32)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+4614, __ccgo_ts+104, int32(3222), uintptr(unsafe.Pointer(&__func__32)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		/* special case: the assignment operator has the return value as the 2nd tag */
@@ -5182,7 +5188,7 @@ func funcstub(tls *compilerContext, native int32) {
 	tls.state.lastst = 0
 	tls.state.litidx = 0 /* clear the literal pool */
 	if v1 = tls.state.loctab.Fnext == libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+4669, __ccgo_ts+104, int32(3238), uintptr(unsafe.Pointer(&__func__33)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+4669, __ccgo_ts+104, int32(3247), uintptr(unsafe.Pointer(&__func__33)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* local symbol table should be empty */
 	tag = pc_addtag(tls, libc.UintptrFromInt32(0))   /* get the tag of the return value */
@@ -5282,7 +5288,7 @@ func funcstub(tls *compilerContext, native int32) {
 	/* attach the array to the function symbol */
 	if numdim > 0 {
 		if v1 = sym != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+104, int32(3334), uintptr(unsafe.Pointer(&__func__33)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+104, int32(3343), uintptr(unsafe.Pointer(&__func__33)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		sub = addvariable(tls, bp+12, 0, int32(iREFARRAY), sGLOBAL, tag, bp+92, numdim, bp+76)
@@ -5322,7 +5328,7 @@ func newfunc(tls *compilerContext, firstname uintptr, firsttag int32, fpublic in
 	var _ /* val at bp+72 */ cell
 	_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ = argcnt, cidx, curstatus, filenum, funcline, glbdecl, opererror, opertok, ptr, ptr1, state_id, sym, tag, tok, v1, v4, v7
 	if v1 = tls.state.litidx == 0; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3326, __ccgo_ts+104, int32(3366), uintptr(unsafe.Pointer(&__func__34)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3326, __ccgo_ts+104, int32(3375), uintptr(unsafe.Pointer(&__func__34)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* literal queue should be empty */
 	tls.state.litidx = 0                             /* clear the literal pool (should already be empty) */
@@ -5331,13 +5337,13 @@ func newfunc(tls *compilerContext, firstname uintptr, firsttag int32, fpublic in
 	cidx = 0             /* just to avoid compiler warnings */
 	glbdecl = 0
 	if v1 = tls.state.loctab.Fnext == libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+4669, __ccgo_ts+104, int32(3372), uintptr(unsafe.Pointer(&__func__34)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+4669, __ccgo_ts+104, int32(3381), uintptr(unsafe.Pointer(&__func__34)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* local symbol table should be empty */
 	filenum = tls.state.fcurrent                     /* save file number at the start of the declaration */
 	if firstname != libc.UintptrFromInt32(0) {
 		if v1 = libc.Xstrlen(tls.TLS, firstname) <= uint64(sNAMEMAX); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+3298, __ccgo_ts+104, int32(3376), uintptr(unsafe.Pointer(&__func__34)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+3298, __ccgo_ts+104, int32(3385), uintptr(unsafe.Pointer(&__func__34)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		libc.Xstrcpy(tls.TLS, bp, firstname) /* save symbol name */
@@ -5351,7 +5357,7 @@ func newfunc(tls *compilerContext, firstname uintptr, firsttag int32, fpublic in
 		tag = v4
 		tok = lex(tls, bp+72, bp+64)
 		if v1 = !(fpublic != 0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+3042, __ccgo_ts+104, int32(3382), uintptr(unsafe.Pointer(&__func__34)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+3042, __ccgo_ts+104, int32(3391), uintptr(unsafe.Pointer(&__func__34)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if tok == int32(tNATIVE) || tok == int32(tPUBLIC) && stock != 0 {
@@ -5369,7 +5375,7 @@ func newfunc(tls *compilerContext, firstname uintptr, firsttag int32, fpublic in
 				return FALSE
 			} /* if */
 			if v1 = libc.Xstrlen(tls.TLS, *(*uintptr)(__ccgo_ptr(bp + 64))) <= uint64(sNAMEMAX); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+3255, __ccgo_ts+104, int32(3395), uintptr(unsafe.Pointer(&__func__34)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+3255, __ccgo_ts+104, int32(3404), uintptr(unsafe.Pointer(&__func__34)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			libc.Xstrcpy(tls.TLS, bp, *(*uintptr)(__ccgo_ptr(bp + 64)))
@@ -5472,7 +5478,7 @@ func newfunc(tls *compilerContext, firstname uintptr, firsttag int32, fpublic in
 		ptr1 = (*constvalue)(unsafe.Pointer((*symbol)(unsafe.Pointer(sym)).Fstates)).Fnext
 		for ptr1 != libc.UintptrFromInt32(0) {
 			if v1 = tls.state.sc_status != int32(statWRITE) || libc.Xstrlen(tls.TLS, ptr1+8) > uint64(0); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+4698, __ccgo_ts+104, int32(3473), uintptr(unsafe.Pointer(&__func__34)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+4698, __ccgo_ts+104, int32(3482), uintptr(unsafe.Pointer(&__func__34)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			if int32((*constvalue)(unsafe.Pointer(ptr1)).Findex) == state_id {
@@ -5538,7 +5544,7 @@ func newfunc(tls *compilerContext, firstname uintptr, firsttag int32, fpublic in
 	testsymbols(tls, uintptr(unsafe.Pointer(&tls.state.loctab)), 0, int32(TRUE), int32(TRUE))    /* test for unused arguments and labels */
 	delete_symbols(tls, uintptr(unsafe.Pointer(&tls.state.loctab)), 0, int32(TRUE), int32(TRUE)) /* clear local variables queue */
 	if v1 = tls.state.loctab.Fnext == libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+4669, __ccgo_ts+104, int32(3537), uintptr(unsafe.Pointer(&__func__34)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+4669, __ccgo_ts+104, int32(3546), uintptr(unsafe.Pointer(&__func__34)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	tls.state.curfunc = libc.UintptrFromInt32(0)
@@ -5816,7 +5822,7 @@ func declargs(tls *compilerContext, sym uintptr) (r int32) {
 	} /* if */
 	/* resolve any "sizeof" arguments (now that all arguments are known) */
 	if v4 = *(*uintptr)(unsafe.Pointer(sym + 120)) != libc.UintptrFromInt32(0); !v4 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+4773, __ccgo_ts+104, int32(3738), uintptr(unsafe.Pointer(&__func__35)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+4773, __ccgo_ts+104, int32(3747), uintptr(unsafe.Pointer(&__func__35)))
 	}
 	_ = v4 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	arglist = *(*uintptr)(unsafe.Pointer(sym + 120))
@@ -5832,7 +5838,7 @@ func declargs(tls *compilerContext, sym uintptr) (r int32) {
 			 */
 			*(*uintptr)(__ccgo_ptr(bp)) = *(*uintptr)(unsafe.Pointer(arglist + uintptr(idx)*160 + 128))
 			if v4 = *(*uintptr)(__ccgo_ptr(bp)) != libc.UintptrFromInt32(0); !v4 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+4796, __ccgo_ts+104, int32(3748), uintptr(unsafe.Pointer(&__func__35)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+4796, __ccgo_ts+104, int32(3757), uintptr(unsafe.Pointer(&__func__35)))
 			}
 			_ = v4 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			altidx = 0
@@ -5850,7 +5856,7 @@ func declargs(tls *compilerContext, sym uintptr) (r int32) {
 				error1(tls, int32(17), libc.VaList(bp+312, *(*uintptr)(__ccgo_ptr(bp)))) /* undefined symbol */
 			} else {
 				if v4 = *(*uintptr)(unsafe.Pointer(arglist + uintptr(idx)*160 + 128)) != libc.UintptrFromInt32(0); !v4 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+4806, __ccgo_ts+104, int32(3754), uintptr(unsafe.Pointer(&__func__35)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+4806, __ccgo_ts+104, int32(3763), uintptr(unsafe.Pointer(&__func__35)))
 				}
 				_ = v4 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				/* check the level against the number of dimensions */
@@ -5861,7 +5867,7 @@ func declargs(tls *compilerContext, sym uintptr) (r int32) {
 				 * or a iREFERENCE, this is always 1 (so the code is redundant)
 				 */
 				if v4 = libc.Int32FromUint8((*(*arginfo)(__ccgo_ptr(arglist + uintptr(altidx)*160))).Fident) != int32(iVARARGS); !v4 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+4847, __ccgo_ts+104, int32(3762), uintptr(unsafe.Pointer(&__func__35)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+4847, __ccgo_ts+104, int32(3771), uintptr(unsafe.Pointer(&__func__35)))
 				}
 				_ = v4 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				if libc.Int32FromUint8((*(*arginfo)(__ccgo_ptr(arglist + uintptr(altidx)*160))).Fident) != int32(iREFARRAY) && libc.Int32FromUint8((*(*arginfo)(__ccgo_ptr(arglist + uintptr(idx)*160))).Fhasdefault)&int32(uSIZEOF) != 0 {
@@ -5869,7 +5875,7 @@ func declargs(tls *compilerContext, sym uintptr) (r int32) {
 						error1(tls, int32(81), libc.VaList(bp+312, arglist+uintptr(idx)*160)) /* cannot take "tagof" an indexed array */
 					} else {
 						if v4 = libc.Int32FromUint8((*(*arginfo)(__ccgo_ptr(arglist + uintptr(altidx)*160))).Fident) == int32(iVARIABLE) || libc.Int32FromUint8((*(*arginfo)(__ccgo_ptr(arglist + uintptr(altidx)*160))).Fident) == int32(iREFERENCE); !v4 {
-							libc.X__assert_fail(tls.TLS, __ccgo_ts+4879, __ccgo_ts+104, int32(3767), uintptr(unsafe.Pointer(&__func__35)))
+							libc.X__assert_fail(tls.TLS, __ccgo_ts+4879, __ccgo_ts+104, int32(3776), uintptr(unsafe.Pointer(&__func__35)))
 						}
 						_ = v4 || libc.Bool(libc.Int32FromInt32(0) != 0)
 						error1(tls, int32(223), libc.VaList(bp+312, *(*uintptr)(__ccgo_ptr(bp)))) /* redundant sizeof */
@@ -5937,11 +5943,11 @@ func doarg(tls *compilerContext, name uintptr, ident int32, offset int32, tags u
 		ident = int32(iREFARRAY) /* "reference to array" (is a pointer) */
 		if matchtoken(tls, int32('=')) != 0 {
 			if v1 = tls.state.litidx == 0; !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+3326, __ccgo_ts+104, int32(3818), uintptr(unsafe.Pointer(&__func__36)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+3326, __ccgo_ts+104, int32(3827), uintptr(unsafe.Pointer(&__func__36)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* at the start of a function, this is reset */
 			if v1 = numtags > 0; !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+4949, __ccgo_ts+104, int32(3819), uintptr(unsafe.Pointer(&__func__36)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+4949, __ccgo_ts+104, int32(3828), uintptr(unsafe.Pointer(&__func__36)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			/* Check if there is a symbol */
@@ -5974,7 +5980,7 @@ func doarg(tls *compilerContext, name uintptr, ident int32, offset int32, tags u
 			} else {
 				initials2(tls, ident, *(*int32)(__ccgo_ptr(tags)), unsafe.Pointer(&size), unsafe.Pointer(arg+84), (*arginfo)(unsafe.Pointer(arg)).Fnumdim, enumroot, int32(1), 0)
 				if v1 = size >= tls.state.litidx; !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+4959, __ccgo_ts+104, int32(3840), uintptr(unsafe.Pointer(&__func__36)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+4959, __ccgo_ts+104, int32(3849), uintptr(unsafe.Pointer(&__func__36)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				/* allocate memory to hold the initial values */
@@ -6062,7 +6068,7 @@ func doarg(tls *compilerContext, name uintptr, ident int32, offset int32, tags u
 	} else {
 		if matchtoken(tls, int32('=')) != 0 {
 			if v1 = ident == int32(iVARIABLE) || ident == int32(iREFERENCE); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+4974, __ccgo_ts+104, int32(3862), uintptr(unsafe.Pointer(&__func__36)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+4974, __ccgo_ts+104, int32(3871), uintptr(unsafe.Pointer(&__func__36)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			(*arginfo)(unsafe.Pointer(arg)).Fhasdefault = uint8(TRUE) /* argument has a default value */
@@ -6125,7 +6131,7 @@ func doarg(tls *compilerContext, name uintptr, ident int32, offset int32, tags u
 			} else {
 				constexpr(tls, arg+128, arg+152, libc.UintptrFromInt32(0))
 				if v1 = numtags > 0; !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+4949, __ccgo_ts+104, int32(3895), uintptr(unsafe.Pointer(&__func__36)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+4949, __ccgo_ts+104, int32(3904), uintptr(unsafe.Pointer(&__func__36)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				if !(matchtag(tls, *(*int32)(__ccgo_ptr(tags)), (*arginfo)(unsafe.Pointer(arg)).Fdefvalue_tag, int32(TRUE)) != 0) {
@@ -6158,7 +6164,7 @@ func doarg(tls *compilerContext, name uintptr, ident int32, offset int32, tags u
 		} /* variable shadows another symbol */
 		/* add details of type and address */
 		if v1 = numtags > 0; !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+4949, __ccgo_ts+104, int32(3915), uintptr(unsafe.Pointer(&__func__36)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+4949, __ccgo_ts+104, int32(3924), uintptr(unsafe.Pointer(&__func__36)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		argsym = addvariable(tls, name, offset, ident, int32(sLOCAL), *(*int32)(__ccgo_ptr(tags)), arg+84, (*arginfo)(unsafe.Pointer(arg)).Fnumdim, arg+100)
@@ -6207,32 +6213,32 @@ func find_xmltag(tls *compilerContext, source uintptr, xmltag uintptr, xmlparam 
 	var v8 uint64
 	_, _, _, _, _, _, _, _, _ = inner_end, match, ptr, xmlparam_len, xmltag_len, xmlvalue_len, v1, v10, v8
 	if v1 = source != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+5012, __ccgo_ts+104, int32(3948), uintptr(unsafe.Pointer(&__func__37)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+5012, __ccgo_ts+104, int32(3957), uintptr(unsafe.Pointer(&__func__37)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = xmltag != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+5025, __ccgo_ts+104, int32(3949), uintptr(unsafe.Pointer(&__func__37)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+5025, __ccgo_ts+104, int32(3958), uintptr(unsafe.Pointer(&__func__37)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = outer_start != nil; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+5038, __ccgo_ts+104, int32(3950), uintptr(unsafe.Pointer(&__func__37)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+5038, __ccgo_ts+104, int32(3959), uintptr(unsafe.Pointer(&__func__37)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = outer_length != nil; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+5056, __ccgo_ts+104, int32(3951), uintptr(unsafe.Pointer(&__func__37)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+5056, __ccgo_ts+104, int32(3960), uintptr(unsafe.Pointer(&__func__37)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = inner_start != nil; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+5075, __ccgo_ts+104, int32(3952), uintptr(unsafe.Pointer(&__func__37)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+5075, __ccgo_ts+104, int32(3961), uintptr(unsafe.Pointer(&__func__37)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = inner_length != nil; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+5093, __ccgo_ts+104, int32(3953), uintptr(unsafe.Pointer(&__func__37)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+5093, __ccgo_ts+104, int32(3962), uintptr(unsafe.Pointer(&__func__37)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	/* both NULL or both non-NULL */
 	if v1 = xmlvalue != libc.UintptrFromInt32(0) && xmlparam != libc.UintptrFromInt32(0) || xmlvalue == libc.UintptrFromInt32(0) && xmlparam == libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+5112, __ccgo_ts+104, int32(3956), uintptr(unsafe.Pointer(&__func__37)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+5112, __ccgo_ts+104, int32(3965), uintptr(unsafe.Pointer(&__func__37)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	xmltag_len = libc.Int32FromUint64(libc.Xstrlen(tls.TLS, xmltag))
@@ -6283,7 +6289,7 @@ func find_xmltag(tls *compilerContext, source uintptr, xmltag uintptr, xmlparam 
 							ptr = ptr + 1
 						} /* skip " or ' */
 						if v1 = xmlvalue != libc.UintptrFromInt32(0); !v1 {
-							libc.X__assert_fail(tls.TLS, __ccgo_ts+5181, __ccgo_ts+104, int32(3985), uintptr(unsafe.Pointer(&__func__37)))
+							libc.X__assert_fail(tls.TLS, __ccgo_ts+5181, __ccgo_ts+104, int32(3994), uintptr(unsafe.Pointer(&__func__37)))
 						}
 						_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 						if libc.Xstrncmp(tls.TLS, ptr, xmlvalue, libc.Uint64FromInt32(xmlvalue_len)) == 0 && (libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(ptr + uintptr(xmlvalue_len)))) <= int32(' ') || libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(ptr + uintptr(xmlvalue_len)))) == int32('>') || libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(ptr + uintptr(xmlvalue_len)))) == int32('"') || libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(ptr + uintptr(xmlvalue_len)))) == int32('\'')) {
@@ -6334,12 +6340,12 @@ func find_xmltag(tls *compilerContext, source uintptr, xmltag uintptr, xmlparam 
 						}
 						/* set the lengths of the inner and outer segment */
 						if v1 = *(*uintptr)(inner_start) != libc.UintptrFromInt32(0); !v1 {
-							libc.X__assert_fail(tls.TLS, __ccgo_ts+5196, __ccgo_ts+104, int32(4024), uintptr(unsafe.Pointer(&__func__37)))
+							libc.X__assert_fail(tls.TLS, __ccgo_ts+5196, __ccgo_ts+104, int32(4033), uintptr(unsafe.Pointer(&__func__37)))
 						}
 						_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 						*(*int32)(inner_length) = int32(int64(inner_end) - int64(*(*uintptr)(inner_start)))
 						if v1 = *(*uintptr)(outer_start) != libc.UintptrFromInt32(0); !v1 {
-							libc.X__assert_fail(tls.TLS, __ccgo_ts+5215, __ccgo_ts+104, int32(4026), uintptr(unsafe.Pointer(&__func__37)))
+							libc.X__assert_fail(tls.TLS, __ccgo_ts+5215, __ccgo_ts+104, int32(4035), uintptr(unsafe.Pointer(&__func__37)))
 						}
 						_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 						*(*int32)(outer_length) = int32(int64(ptr) - int64(*(*uintptr)(outer_start)))
@@ -6428,7 +6434,7 @@ func make_report(tls *compilerContext, root uintptr, log reportWriter, sourcefil
 			goto _1
 		} /* hierarchical data type */
 		if v2 = libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iCONSTEXPR) || libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iVARIABLE) || libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iARRAY) || libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iFUNCTN); !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+5500, __ccgo_ts+104, int32(4107), uintptr(unsafe.Pointer(&__func__38)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+5500, __ccgo_ts+104, int32(4116), uintptr(unsafe.Pointer(&__func__38)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) != int32(iCONSTEXPR) || int32((*symbol)(unsafe.Pointer(sym)).Fusage)&int32(uENUMROOT) == 0 {
@@ -6441,7 +6447,7 @@ func make_report(tls *compilerContext, root uintptr, log reportWriter, sourcefil
 		if (*symbol)(unsafe.Pointer(sym)).Ftag != 0 {
 			tagsym = find_tag_byval(tls, (*symbol)(unsafe.Pointer(sym)).Ftag)
 			if v2 = tagsym != libc.UintptrFromInt32(0); !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+5629, __ccgo_ts+104, int32(4116), uintptr(unsafe.Pointer(&__func__38)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+5629, __ccgo_ts+104, int32(4125), uintptr(unsafe.Pointer(&__func__38)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			writeFormatted(tls, log, __ccgo_ts+5642, libc.VaList(bp+160, tagsym+8))
@@ -6459,7 +6465,7 @@ func make_report(tls *compilerContext, root uintptr, log reportWriter, sourcefil
 					if *(*int32)(unsafe.Pointer(&(*symbol)(unsafe.Pointer(ref)).Fx)) != 0 {
 						tagsym = find_tag_byval(tls, *(*int32)(unsafe.Pointer(&(*symbol)(unsafe.Pointer(ref)).Fx)))
 						if v2 = tagsym != libc.UintptrFromInt32(0); !v2 {
-							libc.X__assert_fail(tls.TLS, __ccgo_ts+5629, __ccgo_ts+104, int32(4129), uintptr(unsafe.Pointer(&__func__38)))
+							libc.X__assert_fail(tls.TLS, __ccgo_ts+5629, __ccgo_ts+104, int32(4138), uintptr(unsafe.Pointer(&__func__38)))
 						}
 						_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 						writeFormatted(tls, log, __ccgo_ts+5705, libc.VaList(bp+160, tagsym+8))
@@ -6479,7 +6485,7 @@ func make_report(tls *compilerContext, root uintptr, log reportWriter, sourcefil
 			} /* while */
 		} /* if */
 		if v2 = (*symbol)(unsafe.Pointer(sym)).Frefer != libc.UintptrFromInt32(0); !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+5771, __ccgo_ts+104, int32(4139), uintptr(unsafe.Pointer(&__func__38)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+5771, __ccgo_ts+104, int32(4148), uintptr(unsafe.Pointer(&__func__38)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		i = 0
@@ -6516,7 +6522,7 @@ func make_report(tls *compilerContext, root uintptr, log reportWriter, sourcefil
 			goto _9
 		} /* hierarchical data type */
 		if v2 = libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iCONSTEXPR) || libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iVARIABLE) || libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iARRAY) || libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iFUNCTN); !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+5500, __ccgo_ts+104, int32(4153), uintptr(unsafe.Pointer(&__func__38)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+5500, __ccgo_ts+104, int32(4162), uintptr(unsafe.Pointer(&__func__38)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) != int32(iCONSTEXPR) {
@@ -6529,13 +6535,13 @@ func make_report(tls *compilerContext, root uintptr, log reportWriter, sourcefil
 		if (*symbol)(unsafe.Pointer(sym)).Ftag != 0 {
 			tagsym = find_tag_byval(tls, (*symbol)(unsafe.Pointer(sym)).Ftag)
 			if v2 = tagsym != libc.UintptrFromInt32(0); !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+5629, __ccgo_ts+104, int32(4162), uintptr(unsafe.Pointer(&__func__38)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+5629, __ccgo_ts+104, int32(4171), uintptr(unsafe.Pointer(&__func__38)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			writeFormatted(tls, log, __ccgo_ts+5642, libc.VaList(bp+160, tagsym+8))
 		} /* if */
 		if v2 = (*symbol)(unsafe.Pointer(sym)).Frefer != libc.UintptrFromInt32(0); !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+5771, __ccgo_ts+104, int32(4165), uintptr(unsafe.Pointer(&__func__38)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+5771, __ccgo_ts+104, int32(4174), uintptr(unsafe.Pointer(&__func__38)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		i = 0
@@ -6578,13 +6584,13 @@ func make_report(tls *compilerContext, root uintptr, log reportWriter, sourcefil
 		if (*symbol)(unsafe.Pointer(sym)).Ftag != 0 {
 			tagsym = find_tag_byval(tls, (*symbol)(unsafe.Pointer(sym)).Ftag)
 			if v2 = tagsym != libc.UintptrFromInt32(0); !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+5629, __ccgo_ts+104, int32(4184), uintptr(unsafe.Pointer(&__func__38)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+5629, __ccgo_ts+104, int32(4193), uintptr(unsafe.Pointer(&__func__38)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			writeFormatted(tls, log, __ccgo_ts+5642, libc.VaList(bp+160, tagsym+8))
 		} /* if */
 		if v2 = (*symbol)(unsafe.Pointer(sym)).Frefer != libc.UintptrFromInt32(0); !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+5771, __ccgo_ts+104, int32(4187), uintptr(unsafe.Pointer(&__func__38)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+5771, __ccgo_ts+104, int32(4196), uintptr(unsafe.Pointer(&__func__38)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if int32((*symbol)(unsafe.Pointer(sym)).Fusage)&int32(uPUBLIC) != 0 {
@@ -6634,7 +6640,7 @@ func make_report(tls *compilerContext, root uintptr, log reportWriter, sourcefil
 		writeFormatted(tls, log, __ccgo_ts+5994, libc.VaList(bp+160, bp, bp))
 		/* print only the names of the parameters between the parentheses */
 		if v2 = *(*uintptr)(unsafe.Pointer(sym + 120)) != libc.UintptrFromInt32(0); !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+4773, __ccgo_ts+104, int32(4211), uintptr(unsafe.Pointer(&__func__38)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+4773, __ccgo_ts+104, int32(4220), uintptr(unsafe.Pointer(&__func__38)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		arg = 0
@@ -6677,7 +6683,7 @@ func make_report(tls *compilerContext, root uintptr, log reportWriter, sourcefil
 		if (*symbol)(unsafe.Pointer(sym)).Ftag != 0 {
 			tagsym = find_tag_byval(tls, (*symbol)(unsafe.Pointer(sym)).Ftag)
 			if v2 = tagsym != libc.UintptrFromInt32(0); !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+5629, __ccgo_ts+104, int32(4237), uintptr(unsafe.Pointer(&__func__38)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+5629, __ccgo_ts+104, int32(4246), uintptr(unsafe.Pointer(&__func__38)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			writeFormatted(tls, log, __ccgo_ts+5642, libc.VaList(bp+160, tagsym+8))
@@ -6698,24 +6704,24 @@ func make_report(tls *compilerContext, root uintptr, log reportWriter, sourcefil
 		if (*symbol)(unsafe.Pointer(sym)).Fstates != libc.UintptrFromInt32(0) {
 			stlist = (*constvalue)(unsafe.Pointer((*symbol)(unsafe.Pointer(sym)).Fstates)).Fnext
 			if v2 = stlist != libc.UintptrFromInt32(0); !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+6144, __ccgo_ts+104, int32(4251), uintptr(unsafe.Pointer(&__func__38)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+6144, __ccgo_ts+104, int32(4260), uintptr(unsafe.Pointer(&__func__38)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0) /* there should be at least one state item */
 			for stlist != libc.UintptrFromInt32(0) && int32((*constvalue)(unsafe.Pointer(stlist)).Findex) == -int32(1) {
 				stlist = (*constvalue)(unsafe.Pointer(stlist)).Fnext
 			}
 			if v2 = stlist != libc.UintptrFromInt32(0); !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+6144, __ccgo_ts+104, int32(4254), uintptr(unsafe.Pointer(&__func__38)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+6144, __ccgo_ts+104, int32(4263), uintptr(unsafe.Pointer(&__func__38)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0) /* state id should be found */
 			i = state_getfsa(tls, int32((*constvalue)(unsafe.Pointer(stlist)).Findex))
 			if v2 = i >= 0; !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+6157, __ccgo_ts+104, int32(4256), uintptr(unsafe.Pointer(&__func__38)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+6157, __ccgo_ts+104, int32(4265), uintptr(unsafe.Pointer(&__func__38)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0) /* automaton 0 exists */
 			stlist = automaton_findid(tls, i)
 			if v2 = stlist != libc.UintptrFromInt32(0); !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+6144, __ccgo_ts+104, int32(4258), uintptr(unsafe.Pointer(&__func__38)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+6144, __ccgo_ts+104, int32(4267), uintptr(unsafe.Pointer(&__func__38)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0) /* automaton should be found */
 			if libc.Xstrlen(tls.TLS, stlist+8) > uint64(0) {
@@ -6727,7 +6733,7 @@ func make_report(tls *compilerContext, root uintptr, log reportWriter, sourcefil
 			//??? dump state decision table
 		} /* if */
 		if v2 = (*symbol)(unsafe.Pointer(sym)).Frefer != libc.UintptrFromInt32(0); !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+5771, __ccgo_ts+104, int32(4262), uintptr(unsafe.Pointer(&__func__38)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+5771, __ccgo_ts+104, int32(4271), uintptr(unsafe.Pointer(&__func__38)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		i = 0
@@ -6774,7 +6780,7 @@ func make_report(tls *compilerContext, root uintptr, log reportWriter, sourcefil
 		} /* for */
 		/* print parameter list, with tag & const information, plus descriptions */
 		if v2 = *(*uintptr)(unsafe.Pointer(sym + 120)) != libc.UintptrFromInt32(0); !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+4773, __ccgo_ts+104, int32(4275), uintptr(unsafe.Pointer(&__func__38)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+4773, __ccgo_ts+104, int32(4284), uintptr(unsafe.Pointer(&__func__38)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		arg = 0
@@ -6791,11 +6797,11 @@ func make_report(tls *compilerContext, root uintptr, log reportWriter, sourcefil
 			}
 			/* print the tag name(s) for each parameter */
 			if v2 = (*(*arginfo)(__ccgo_ptr(*(*uintptr)(unsafe.Pointer(sym + 120)) + uintptr(arg)*160))).Fnumtags > 0; !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+6274, __ccgo_ts+104, int32(4285), uintptr(unsafe.Pointer(&__func__38)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+6274, __ccgo_ts+104, int32(4294), uintptr(unsafe.Pointer(&__func__38)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			if v2 = (*(*arginfo)(__ccgo_ptr(*(*uintptr)(unsafe.Pointer(sym + 120)) + uintptr(arg)*160))).Ftags != libc.UintptrFromInt32(0); !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+6306, __ccgo_ts+104, int32(4286), uintptr(unsafe.Pointer(&__func__38)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+6306, __ccgo_ts+104, int32(4295), uintptr(unsafe.Pointer(&__func__38)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			paraminfo = libc.BoolInt32((*(*arginfo)(__ccgo_ptr(*(*uintptr)(unsafe.Pointer(sym + 120)) + uintptr(arg)*160))).Fnumtags > int32(1) || *(*int32)(__ccgo_ptr((*(*arginfo)(__ccgo_ptr(*(*uintptr)(unsafe.Pointer(sym + 120)) + uintptr(arg)*160))).Ftags)) != 0 || libc.Int32FromUint8((*(*arginfo)(__ccgo_ptr(*(*uintptr)(unsafe.Pointer(sym + 120)) + uintptr(arg)*160))).Fident) == int32(iREFERENCE) || libc.Int32FromUint8((*(*arginfo)(__ccgo_ptr(*(*uintptr)(unsafe.Pointer(sym + 120)) + uintptr(arg)*160))).Fident) == int32(iREFARRAY))
@@ -6804,7 +6810,7 @@ func make_report(tls *compilerContext, root uintptr, log reportWriter, sourcefil
 			}
 			if (*(*arginfo)(__ccgo_ptr(*(*uintptr)(unsafe.Pointer(sym + 120)) + uintptr(arg)*160))).Fnumtags > int32(1) || *(*int32)(__ccgo_ptr((*(*arginfo)(__ccgo_ptr(*(*uintptr)(unsafe.Pointer(sym + 120)) + uintptr(arg)*160))).Ftags)) != 0 {
 				if v2 = paraminfo != 0; !v2 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+6355, __ccgo_ts+104, int32(4293), uintptr(unsafe.Pointer(&__func__38)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+6355, __ccgo_ts+104, int32(4302), uintptr(unsafe.Pointer(&__func__38)))
 				}
 				_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				if (*(*arginfo)(__ccgo_ptr(*(*uintptr)(unsafe.Pointer(sym + 120)) + uintptr(arg)*160))).Fnumtags > int32(1) {
@@ -6820,7 +6826,7 @@ func make_report(tls *compilerContext, root uintptr, log reportWriter, sourcefil
 					}
 					tagsym = find_tag_byval(tls, *(*int32)(__ccgo_ptr((*(*arginfo)(__ccgo_ptr(*(*uintptr)(unsafe.Pointer(sym + 120)) + uintptr(arg)*160))).Ftags + uintptr(i)*4)))
 					if v2 = tagsym != libc.UintptrFromInt32(0); !v2 {
-						libc.X__assert_fail(tls.TLS, __ccgo_ts+5629, __ccgo_ts+104, int32(4300), uintptr(unsafe.Pointer(&__func__38)))
+						libc.X__assert_fail(tls.TLS, __ccgo_ts+5629, __ccgo_ts+104, int32(4309), uintptr(unsafe.Pointer(&__func__38)))
 					}
 					_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 					writeFormatted(tls, log, __ccgo_ts+6031, libc.VaList(bp+160, tagsym+8))
@@ -6924,7 +6930,7 @@ func reduce_referrers(tls *compilerContext, root uintptr) {
 						goto _3
 					} /* hierarchical data type */
 					if v4 = (*symbol)(unsafe.Pointer(ref)).Frefer != libc.UintptrFromInt32(0); !v4 {
-						libc.X__assert_fail(tls.TLS, __ccgo_ts+6455, __ccgo_ts+104, int32(4374), uintptr(unsafe.Pointer(&__func__39)))
+						libc.X__assert_fail(tls.TLS, __ccgo_ts+6455, __ccgo_ts+104, int32(4383), uintptr(unsafe.Pointer(&__func__39)))
 					}
 					_ = v4 || libc.Bool(libc.Int32FromInt32(0) != 0)
 					i = 0
@@ -6940,7 +6946,7 @@ func reduce_referrers(tls *compilerContext, root uintptr) {
 					}
 					if i < (*symbol)(unsafe.Pointer(ref)).Fnumrefers {
 						if v4 = *(*uintptr)(__ccgo_ptr((*symbol)(unsafe.Pointer(ref)).Frefer + uintptr(i)*8)) == sym; !v4 {
-							libc.X__assert_fail(tls.TLS, __ccgo_ts+6472, __ccgo_ts+104, int32(4378), uintptr(unsafe.Pointer(&__func__39)))
+							libc.X__assert_fail(tls.TLS, __ccgo_ts+6472, __ccgo_ts+104, int32(4387), uintptr(unsafe.Pointer(&__func__39)))
 						}
 						_ = v4 || libc.Bool(libc.Int32FromInt32(0) != 0)
 						*(*uintptr)(__ccgo_ptr((*symbol)(unsafe.Pointer(ref)).Frefer + uintptr(i)*8)) = libc.UintptrFromInt32(0)
@@ -7061,11 +7067,11 @@ func calc_array_datasize(tls *compilerContext, sym uintptr, offset unsafe.Pointe
 	var v1 bool
 	_, _, _ = length, sublength, v1
 	if v1 = sym != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+104, int32(4484), uintptr(unsafe.Pointer(&__func__40)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+104, int32(4493), uintptr(unsafe.Pointer(&__func__40)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iARRAY) || libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iREFARRAY); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+6491, __ccgo_ts+104, int32(4485), uintptr(unsafe.Pointer(&__func__40)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+6491, __ccgo_ts+104, int32(4494), uintptr(unsafe.Pointer(&__func__40)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	length = (*(*struct {
@@ -7140,7 +7146,7 @@ func destructsymbols(tls *compilerContext, root uintptr, level int32) {
 				pushreg(tls, int32(sPRI))
 				pushval(tls, libc.Int32FromUint64(libc.Uint64FromInt32(2)*libc.Uint64FromInt64(4))) /* 2 parameters */
 				if v2 = libc.Int32FromUint8((*symbol)(unsafe.Pointer(opsym)).Fident) == int32(iFUNCTN); !v2 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+6537, __ccgo_ts+104, int32(4539), uintptr(unsafe.Pointer(&__func__41)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+6537, __ccgo_ts+104, int32(4548), uintptr(unsafe.Pointer(&__func__41)))
 				}
 				_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				ffcall(tls, opsym, libc.UintptrFromInt32(0), int32(1))
@@ -7174,7 +7180,7 @@ func insert_constval(tls *compilerContext, prev unsafe.Pointer, next uintptr, na
 	libc.Xmemset(tls.TLS, cur, 0, uint64(80))
 	if name != libc.UintptrFromInt32(0) {
 		if v2 = libc.Xstrlen(tls.TLS, name) <= uint64(sNAMEMAX); !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+6559, __ccgo_ts+104, int32(4563), uintptr(unsafe.Pointer(&__func__42)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+6559, __ccgo_ts+104, int32(4572), uintptr(unsafe.Pointer(&__func__42)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		libc.Xstrcpy(tls.TLS, cur+8, name)
@@ -7286,7 +7292,7 @@ func add_constant(tls *compilerContext, name uintptr, val cell, vclass int32, ta
 	/* constant doesn't exist yet, an entry must be created */
 	sym = addsym(tls, name, val, int32(iCONSTEXPR), vclass, tag, int32(uDEFINE))
 	if v2 = sym != libc.UintptrFromInt32(0); !v2 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+104, int32(4663), uintptr(unsafe.Pointer(&__func__43)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+104, int32(4672), uintptr(unsafe.Pointer(&__func__43)))
 	}
 	_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0) /* fatal error 103 must be given on error */
 	if tls.state.sc_status == int32(statIDLE) {
@@ -7435,13 +7441,13 @@ func compound(tls *compilerContext, stmt_sameline int32) {
 		/* go back to the opening brace */
 		for libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(p))) != int32('{') {
 			if v1 = p > uintptr(unsafe.Pointer(&tls.state.pline)); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+6582, __ccgo_ts+104, int32(4819), uintptr(unsafe.Pointer(&__func__44)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+6582, __ccgo_ts+104, int32(4828), uintptr(unsafe.Pointer(&__func__44)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			p = p - 1
 		} /* while */
 		if v1 = libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(p))) == int32('{'); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+6590, __ccgo_ts+104, int32(4822), uintptr(unsafe.Pointer(&__func__44)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+6590, __ccgo_ts+104, int32(4831), uintptr(unsafe.Pointer(&__func__44)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* it should be found */
 		/* go forward, skipping white-space */
@@ -7450,7 +7456,7 @@ func compound(tls *compilerContext, stmt_sameline int32) {
 			p = p + 1
 		}
 		if v1 = libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(p))) != int32('\000'); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+6598, __ccgo_ts+104, int32(4827), uintptr(unsafe.Pointer(&__func__44)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+6598, __ccgo_ts+104, int32(4836), uintptr(unsafe.Pointer(&__func__44)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* a token should be found */
 		tls.state.stmtindent = 0
@@ -7517,7 +7523,7 @@ func doexpr(tls *compilerContext, comma int32, chkeffect int32, allowarray int32
 		stgset(tls, int32(TRUE)) /* start stage-buffering */
 		localstaging = int32(TRUE)
 		if v1 = tls.state.stgidx == 0; !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+3380, __ccgo_ts+104, int32(4874), uintptr(unsafe.Pointer(&__func__45)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+3380, __ccgo_ts+104, int32(4883), uintptr(unsafe.Pointer(&__func__45)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	} /* if */
@@ -7615,7 +7621,7 @@ func test(tls *compilerContext, label int32, parens int32, invert int32, warnalw
 		localstaging = int32(TRUE)
 		stgget(tls, bp+16, bp+20) /* should start at zero if started locally */
 		if v1 = *(*int32)(__ccgo_ptr(bp + 16)) == 0; !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+6617, __ccgo_ts+104, int32(4950), uintptr(unsafe.Pointer(&__func__46)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+6617, __ccgo_ts+104, int32(4959), uintptr(unsafe.Pointer(&__func__46)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	} /* if */
@@ -7793,7 +7799,7 @@ func dofor(tls *compilerContext) {
 	 */
 	ptr = readwhile(tls)
 	if v1 = ptr != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+4796, __ccgo_ts+104, int32(5110), uintptr(unsafe.Pointer(&__func__47)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+4796, __ccgo_ts+104, int32(5119), uintptr(unsafe.Pointer(&__func__47)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	*(*int32)(__ccgo_ptr(ptr + uintptr(wqBRK)*4)) = tls.state.declared
@@ -7806,12 +7812,12 @@ func dofor(tls *compilerContext) {
 	 * the start of each expression are insterted in the buffer.
 	 */
 	if v1 = !(tls.state.staging != 0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3371, __ccgo_ts+104, int32(5120), uintptr(unsafe.Pointer(&__func__47)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3371, __ccgo_ts+104, int32(5129), uintptr(unsafe.Pointer(&__func__47)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	stgset(tls, int32(TRUE)) /* start staging */
 	if v1 = tls.state.stgidx == 0; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3380, __ccgo_ts+104, int32(5122), uintptr(unsafe.Pointer(&__func__47)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3380, __ccgo_ts+104, int32(5131), uintptr(unsafe.Pointer(&__func__47)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	index = tls.state.stgidx
@@ -7835,7 +7841,7 @@ func dofor(tls *compilerContext) {
 	setlabel(tls, wq[int32(wqEXIT)])
 	delwhile(tls)
 	if v1 = tls.state.nestlevel >= save_nestlevel; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+6626, __ccgo_ts+104, int32(5144), uintptr(unsafe.Pointer(&__func__47)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+6626, __ccgo_ts+104, int32(5153), uintptr(unsafe.Pointer(&__func__47)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if tls.state.nestlevel > save_nestlevel {
@@ -7945,11 +7951,11 @@ func doswitch(tls *compilerContext) {
 				 * hexadecimal digits in a 32-bit number.
 				 */
 				if v2 = csp != nil; !v2 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+6652, __ccgo_ts+104, int32(5233), uintptr(unsafe.Pointer(&__func__48)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+6652, __ccgo_ts+104, int32(5242), uintptr(unsafe.Pointer(&__func__48)))
 				}
 				_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				if v2 = *(*uintptr)(csp) == cse; !v2 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+6662, __ccgo_ts+104, int32(5234), uintptr(unsafe.Pointer(&__func__48)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+6662, __ccgo_ts+104, int32(5243), uintptr(unsafe.Pointer(&__func__48)))
 				}
 				_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				insert_constval(tls, csp, cse, itoh(tls, libc.Uint32FromInt32(lbl_case)), *(*cell)(__ccgo_ptr(bp + 8)), 0)
@@ -7983,11 +7989,11 @@ func doswitch(tls *compilerContext) {
 							error1(tls, int32(40), libc.VaList(bp+184, *(*cell)(__ccgo_ptr(bp + 8))))
 						} /* duplicate "case" label */
 						if v2 = csp != nil; !v2 {
-							libc.X__assert_fail(tls.TLS, __ccgo_ts+6652, __ccgo_ts+104, int32(5250), uintptr(unsafe.Pointer(&__func__48)))
+							libc.X__assert_fail(tls.TLS, __ccgo_ts+6652, __ccgo_ts+104, int32(5259), uintptr(unsafe.Pointer(&__func__48)))
 						}
 						_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 						if v2 = *(*uintptr)(csp) == cse; !v2 {
-							libc.X__assert_fail(tls.TLS, __ccgo_ts+6662, __ccgo_ts+104, int32(5251), uintptr(unsafe.Pointer(&__func__48)))
+							libc.X__assert_fail(tls.TLS, __ccgo_ts+6662, __ccgo_ts+104, int32(5260), uintptr(unsafe.Pointer(&__func__48)))
 						}
 						_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 						insert_constval(tls, csp, cse, itoh(tls, libc.Uint32FromInt32(lbl_case)), *(*cell)(__ccgo_ptr(bp + 8)), 0)
@@ -8031,7 +8037,7 @@ func doswitch(tls *compilerContext) {
 			break
 		}
 		if v2 = (*constvalue)(unsafe.Pointer(cse)).Fvalue <= (*s_constvalue)(unsafe.Pointer((*constvalue)(unsafe.Pointer(cse)).Fnext)).Fvalue; !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+6677, __ccgo_ts+104, int32(5291), uintptr(unsafe.Pointer(&__func__48)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+6677, __ccgo_ts+104, int32(5300), uintptr(unsafe.Pointer(&__func__48)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		goto _8
@@ -8042,7 +8048,7 @@ func doswitch(tls *compilerContext) {
 	/* generate the table here, before lbl_exit (general jump target) */
 	setlabel(tls, lbl_table)
 	if v2 = swdefault == FALSE || swdefault == int32(TRUE); !v2 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+6708, __ccgo_ts+104, int32(5295), uintptr(unsafe.Pointer(&__func__48)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+6708, __ccgo_ts+104, int32(5304), uintptr(unsafe.Pointer(&__func__48)))
 	}
 	_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if swdefault == FALSE {
@@ -8162,7 +8168,7 @@ func fetchlab(tls *compilerContext, name uintptr) (r uintptr) {
 	} else {
 		sym = addsym(tls, name, getlabel(tls), iLABEL, int32(sLOCAL), 0, 0)
 		if v1 = sym != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+104, int32(5390), uintptr(unsafe.Pointer(&__func__49)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+104, int32(5399), uintptr(unsafe.Pointer(&__func__49)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* fatal error 103 must be given on error */
 		(*symbol)(unsafe.Pointer(sym)).Fx.Fdeclared = tls.state.declared
@@ -8178,7 +8184,7 @@ func is_variadic(tls *compilerContext, sym uintptr) (r int32) {
 	var v1 bool
 	_, _ = arg, v1
 	if v1 = libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iFUNCTN); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+6744, __ccgo_ts+104, int32(5401), uintptr(unsafe.Pointer(&__func__50)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+6744, __ccgo_ts+104, int32(5410), uintptr(unsafe.Pointer(&__func__50)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	arg = *(*uintptr)(unsafe.Pointer(sym + 120))
@@ -8233,7 +8239,7 @@ func doreturn(tls *compilerContext) {
 		/* see if this function already has a sub type (an array attached) */
 		sub = finddepend(tls, tls.state.curfunc)
 		if v1 = sub == libc.UintptrFromInt32(0) || libc.Int32FromUint8((*symbol)(unsafe.Pointer(sub)).Fident) == int32(iREFARRAY); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+6764, __ccgo_ts+104, int32(5432), uintptr(unsafe.Pointer(&__func__51)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+6764, __ccgo_ts+104, int32(5441), uintptr(unsafe.Pointer(&__func__51)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if tls.state.rettype&int32(uRETVALUE) != 0 {
@@ -8246,7 +8252,7 @@ func doreturn(tls *compilerContext) {
 		tls.state.rettype = tls.state.rettype | int32(uRETVALUE) /* function returns a value */
 		/* check tagname with function tagname */
 		if v1 = tls.state.curfunc != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+3390, __ccgo_ts+104, int32(5441), uintptr(unsafe.Pointer(&__func__51)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+3390, __ccgo_ts+104, int32(5450), uintptr(unsafe.Pointer(&__func__51)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if !(matchtag(tls, (*symbol)(unsafe.Pointer(tls.state.curfunc)).Ftag, *(*int32)(__ccgo_ptr(bp)), int32(TRUE)) != 0) {
@@ -8255,12 +8261,12 @@ func doreturn(tls *compilerContext) {
 		if ident == int32(iARRAY) || ident == int32(iREFARRAY) {
 			numdim = 0
 			if v1 = *(*uintptr)(__ccgo_ptr(bp + 8)) != libc.UintptrFromInt32(0); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+104, int32(5447), uintptr(unsafe.Pointer(&__func__51)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+104, int32(5456), uintptr(unsafe.Pointer(&__func__51)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			if sub != libc.UintptrFromInt32(0) {
 				if v1 = libc.Int32FromUint8((*symbol)(unsafe.Pointer(sub)).Fident) == int32(iREFARRAY); !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+6799, __ccgo_ts+104, int32(5449), uintptr(unsafe.Pointer(&__func__51)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+6799, __ccgo_ts+104, int32(5458), uintptr(unsafe.Pointer(&__func__51)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				/* this function has an array attached already; check that the current
@@ -8295,7 +8301,7 @@ func doreturn(tls *compilerContext) {
 							*(*uintptr)(__ccgo_ptr(bp + 8)) = finddepend(tls, *(*uintptr)(__ccgo_ptr(bp + 8)))
 							sub = finddepend(tls, sub)
 							if v1 = *(*uintptr)(__ccgo_ptr(bp + 8)) != libc.UintptrFromInt32(0) && sub != libc.UintptrFromInt32(0); !v1 {
-								libc.X__assert_fail(tls.TLS, __ccgo_ts+6821, __ccgo_ts+104, int32(5464), uintptr(unsafe.Pointer(&__func__51)))
+								libc.X__assert_fail(tls.TLS, __ccgo_ts+6821, __ccgo_ts+104, int32(5473), uintptr(unsafe.Pointer(&__func__51)))
 							}
 							_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 							/* ^^^ both arrays have the same dimensions (this was checked
@@ -8314,7 +8320,7 @@ func doreturn(tls *compilerContext) {
 				 */
 				sub = *(*uintptr)(__ccgo_ptr(bp + 8))
 				if v1 = sub != libc.UintptrFromInt32(0); !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+6844, __ccgo_ts+104, int32(5478), uintptr(unsafe.Pointer(&__func__51)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+6844, __ccgo_ts+104, int32(5487), uintptr(unsafe.Pointer(&__func__51)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				level = int32((*(*struct {
@@ -8334,7 +8340,7 @@ func doreturn(tls *compilerContext) {
 					if numdim < level {
 						sub = finddepend(tls, sub)
 						if v1 = sub != libc.UintptrFromInt32(0); !v1 {
-							libc.X__assert_fail(tls.TLS, __ccgo_ts+6844, __ccgo_ts+104, int32(5485), uintptr(unsafe.Pointer(&__func__51)))
+							libc.X__assert_fail(tls.TLS, __ccgo_ts+6844, __ccgo_ts+104, int32(5494), uintptr(unsafe.Pointer(&__func__51)))
 						}
 						_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 					} /* if */
@@ -8359,11 +8365,11 @@ func doreturn(tls *compilerContext) {
 				 *   base + (n+3)*sizeof(cell)     == hidden parameter with array address
 				 */
 				if v1 = tls.state.curfunc != libc.UintptrFromInt32(0); !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+3390, __ccgo_ts+104, int32(5502), uintptr(unsafe.Pointer(&__func__51)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+3390, __ccgo_ts+104, int32(5511), uintptr(unsafe.Pointer(&__func__51)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				if v1 = *(*uintptr)(unsafe.Pointer(tls.state.curfunc + 120)) != libc.UintptrFromInt32(0); !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+6854, __ccgo_ts+104, int32(5503), uintptr(unsafe.Pointer(&__func__51)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+6854, __ccgo_ts+104, int32(5512), uintptr(unsafe.Pointer(&__func__51)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				argcount = 0
@@ -8409,7 +8415,7 @@ func doreturn(tls *compilerContext) {
 		ldconst(tls, 0, int32(sPRI))
 		if tls.state.rettype&int32(uRETVALUE) != 0 { /* allow space for user defined operators */
 			if v1 = tls.state.curfunc != libc.UintptrFromInt32(0); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+3390, __ccgo_ts+104, int32(5537), uintptr(unsafe.Pointer(&__func__51)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+3390, __ccgo_ts+104, int32(5546), uintptr(unsafe.Pointer(&__func__51)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			funcdisplayname(tls, bp+48, tls.state.curfunc+16)
@@ -8539,7 +8545,7 @@ func dostate(tls *compilerContext) {
 	} /* if */
 	tokeninfo(tls, bp+64, bp+72)
 	if v2 = libc.Xstrlen(tls.TLS, *(*uintptr)(__ccgo_ptr(bp + 72))) < uint64(64); !v2 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+6881, __ccgo_ts+104, int32(5655), uintptr(unsafe.Pointer(&__func__52)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+6881, __ccgo_ts+104, int32(5664), uintptr(unsafe.Pointer(&__func__52)))
 	}
 	_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	libc.Xstrcpy(tls.TLS, bp, *(*uintptr)(__ccgo_ptr(bp + 72)))
@@ -8557,14 +8563,14 @@ func dostate(tls *compilerContext) {
 		} /* if */
 		tokeninfo(tls, bp+64, bp+72)
 		if v2 = libc.Xstrlen(tls.TLS, *(*uintptr)(__ccgo_ptr(bp + 72))) < uint64(64); !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+6881, __ccgo_ts+104, int32(5669), uintptr(unsafe.Pointer(&__func__52)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+6881, __ccgo_ts+104, int32(5678), uintptr(unsafe.Pointer(&__func__52)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		libc.Xstrcpy(tls.TLS, bp, *(*uintptr)(__ccgo_ptr(bp + 72)))
 	} else {
 		automaton = automaton_find(tls, __ccgo_ts+648)
 		if v2 = automaton != libc.UintptrFromInt32(0); !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+4220, __ccgo_ts+104, int32(5673), uintptr(unsafe.Pointer(&__func__52)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+4220, __ccgo_ts+104, int32(5682), uintptr(unsafe.Pointer(&__func__52)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	} /* if */
@@ -8588,7 +8594,7 @@ func dostate(tls *compilerContext) {
 						break
 					}
 					if v2 = libc.Xstrlen(tls.TLS, stlist+8) != uint64(0); !v2 {
-						libc.X__assert_fail(tls.TLS, __ccgo_ts+6912, __ccgo_ts+104, int32(5689), uintptr(unsafe.Pointer(&__func__52)))
+						libc.X__assert_fail(tls.TLS, __ccgo_ts+6912, __ccgo_ts+104, int32(5698), uintptr(unsafe.Pointer(&__func__52)))
 					}
 					_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 					if state_getfsa(tls, int32((*constvalue)(unsafe.Pointer(stlist)).Findex)) == fsa && state_inlist(tls, int32((*constvalue)(unsafe.Pointer(stlist)).Findex), (*constvalue)(unsafe.Pointer(state)).Fvalue) != 0 {
@@ -8600,7 +8606,7 @@ func dostate(tls *compilerContext) {
 					stlist = (*constvalue)(unsafe.Pointer(stlist)).Fnext
 				} /* for */
 				if v2 = stlist == libc.UintptrFromInt32(0) || state_inlist(tls, int32((*constvalue)(unsafe.Pointer(stlist)).Findex), (*constvalue)(unsafe.Pointer(state)).Fvalue) != 0; !v2 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+6936, __ccgo_ts+104, int32(5693), uintptr(unsafe.Pointer(&__func__52)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+6936, __ccgo_ts+104, int32(5702), uintptr(unsafe.Pointer(&__func__52)))
 				}
 				_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				if stlist != libc.UintptrFromInt32(0) {
@@ -8618,13 +8624,13 @@ func dostate(tls *compilerContext) {
 	if tls.state.sc_status == int32(statFIRST) {
 		/* get the last list id attached to the function, this contains the source states */
 		if v2 = tls.state.curfunc != libc.UintptrFromInt32(0); !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+3390, __ccgo_ts+104, int32(5710), uintptr(unsafe.Pointer(&__func__52)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+3390, __ccgo_ts+104, int32(5719), uintptr(unsafe.Pointer(&__func__52)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if (*symbol)(unsafe.Pointer(tls.state.curfunc)).Fstates != libc.UintptrFromInt32(0) {
 			stlist = (*constvalue)(unsafe.Pointer((*symbol)(unsafe.Pointer(tls.state.curfunc)).Fstates)).Fnext
 			if v2 = stlist != libc.UintptrFromInt32(0); !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+6144, __ccgo_ts+104, int32(5713), uintptr(unsafe.Pointer(&__func__52)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+6144, __ccgo_ts+104, int32(5722), uintptr(unsafe.Pointer(&__func__52)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			for (*constvalue)(unsafe.Pointer(stlist)).Fnext != libc.UintptrFromInt32(0) {
@@ -8660,7 +8666,7 @@ func dostate(tls *compilerContext) {
 					stateindex = state_listitem(tls, listid, listindex)
 					state = state_findid(tls, stateindex)
 					if v2 = state != libc.UintptrFromInt32(0); !v2 {
-						libc.X__assert_fail(tls.TLS, __ccgo_ts+7017, __ccgo_ts+104, int32(5732), uintptr(unsafe.Pointer(&__func__52)))
+						libc.X__assert_fail(tls.TLS, __ccgo_ts+7017, __ccgo_ts+104, int32(5741), uintptr(unsafe.Pointer(&__func__52)))
 					}
 					_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 					libc.Xsprintf(tls.TLS, doc+uintptr(libc.Xstrlen(tls.TLS, doc)), __ccgo_ts+7029, libc.VaList(bp+88, state+8))
@@ -8750,23 +8756,23 @@ func max_stacksize_recurse(tls *compilerContext, sourcesym uintptr, sym uintptr,
 	var v1 bool
 	_, _, _, _, _, _, _ = arg, count, i, maxsize, size, stkpos, v1
 	if v1 = sourcesym != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+7072, __ccgo_ts+104, int32(5797), uintptr(unsafe.Pointer(&__func__53)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+7072, __ccgo_ts+104, int32(5806), uintptr(unsafe.Pointer(&__func__53)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = sym != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+7090, __ccgo_ts+104, int32(5798), uintptr(unsafe.Pointer(&__func__53)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+7090, __ccgo_ts+104, int32(5807), uintptr(unsafe.Pointer(&__func__53)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iFUNCTN); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+7102, __ccgo_ts+104, int32(5799), uintptr(unsafe.Pointer(&__func__53)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+7102, __ccgo_ts+104, int32(5808), uintptr(unsafe.Pointer(&__func__53)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = int32((*symbol)(unsafe.Pointer(sym)).Fusage)&int32(uNATIVE) == 0; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+7124, __ccgo_ts+104, int32(5800), uintptr(unsafe.Pointer(&__func__53)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+7124, __ccgo_ts+104, int32(5809), uintptr(unsafe.Pointer(&__func__53)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = recursion != nil; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+7152, __ccgo_ts+104, int32(5801), uintptr(unsafe.Pointer(&__func__53)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+7152, __ccgo_ts+104, int32(5810), uintptr(unsafe.Pointer(&__func__53)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	maxsize = *(*int64)(unsafe.Pointer(sym + 112))
@@ -8777,11 +8783,11 @@ func max_stacksize_recurse(tls *compilerContext, sourcesym uintptr, sym uintptr,
 		}
 		if *(*uintptr)(__ccgo_ptr((*symbol)(unsafe.Pointer(sym)).Frefer + uintptr(i)*8)) != libc.UintptrFromInt32(0) {
 			if v1 = libc.Int32FromUint8((*s_symbol)(unsafe.Pointer(*(*uintptr)(__ccgo_ptr((*symbol)(unsafe.Pointer(sym)).Frefer + uintptr(i)*8)))).Fident) == int32(iFUNCTN); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+7170, __ccgo_ts+104, int32(5806), uintptr(unsafe.Pointer(&__func__53)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+7170, __ccgo_ts+104, int32(5815), uintptr(unsafe.Pointer(&__func__53)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			if v1 = int32((*s_symbol)(unsafe.Pointer(*(*uintptr)(__ccgo_ptr((*symbol)(unsafe.Pointer(sym)).Frefer + uintptr(i)*8)))).Fusage)&int32(uNATIVE) == 0; !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+7202, __ccgo_ts+104, int32(5807), uintptr(unsafe.Pointer(&__func__53)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+7202, __ccgo_ts+104, int32(5816), uintptr(unsafe.Pointer(&__func__53)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* a native function cannot refer to a user-function */
 			*(*uintptr)(__ccgo_ptr(rsourcesym)) = sym
@@ -8826,7 +8832,7 @@ break_recursion:
 		arg = *(*uintptr)(unsafe.Pointer(sym + 120))
 		count = 0
 		if v1 = arg != uintptr(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+7240, __ccgo_ts+104, int32(5835), uintptr(unsafe.Pointer(&__func__53)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+7240, __ccgo_ts+104, int32(5844), uintptr(unsafe.Pointer(&__func__53)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		for libc.Int32FromUint8((*arginfo)(unsafe.Pointer(arg)).Fident) != 0 {
@@ -8834,7 +8840,7 @@ break_recursion:
 			arg += 160
 		} /* while */
 		if v1 = pubfuncparams != nil; !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+7249, __ccgo_ts+104, int32(5840), uintptr(unsafe.Pointer(&__func__53)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+7249, __ccgo_ts+104, int32(5849), uintptr(unsafe.Pointer(&__func__53)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if count > *(*int32)(pubfuncparams) {
@@ -8855,11 +8861,11 @@ func max_stacksize(tls *compilerContext, root uintptr, recursion unsafe.Pointer)
 	var v1 bool
 	_, _, _, _, _, _, _, _, _, _ = i, maxparams, maxsize, numfunctions, recursion_detected, rsymstack, size, sym, symstack, v1
 	if v1 = root != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+7268, __ccgo_ts+104, int32(5865), uintptr(unsafe.Pointer(&__func__54)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+7268, __ccgo_ts+104, int32(5874), uintptr(unsafe.Pointer(&__func__54)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = recursion != nil; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+7152, __ccgo_ts+104, int32(5866), uintptr(unsafe.Pointer(&__func__54)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+7152, __ccgo_ts+104, int32(5875), uintptr(unsafe.Pointer(&__func__54)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	/* count number of functions (for allocating the stack for recursion detection) */
@@ -8871,7 +8877,7 @@ func max_stacksize(tls *compilerContext, root uintptr, recursion unsafe.Pointer)
 		}
 		if libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iFUNCTN) {
 			if v1 = (*symbol)(unsafe.Pointer(sym)).Fcompound == 0; !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+7281, __ccgo_ts+104, int32(5871), uintptr(unsafe.Pointer(&__func__54)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+7281, __ccgo_ts+104, int32(5880), uintptr(unsafe.Pointer(&__func__54)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			if int32((*symbol)(unsafe.Pointer(sym)).Fusage)&int32(uNATIVE) == 0 {
@@ -8906,7 +8912,7 @@ func max_stacksize(tls *compilerContext, root uintptr, recursion unsafe.Pointer)
 		/* accumulate stack size for this symbol */
 		*(*uintptr)(__ccgo_ptr(symstack)) = sym
 		if v1 = *(*uintptr)(__ccgo_ptr(symstack + 1*8)) == libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+7300, __ccgo_ts+104, int32(5894), uintptr(unsafe.Pointer(&__func__54)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+7300, __ccgo_ts+104, int32(5903), uintptr(unsafe.Pointer(&__func__54)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		recursion_detected = 0
@@ -8933,7 +8939,7 @@ func max_stacksize(tls *compilerContext, root uintptr, recursion unsafe.Pointer)
 			*(*int32)(recursion) = recursion_detected
 		}
 		if v1 = size >= 0; !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+7451, __ccgo_ts+104, int32(5912), uintptr(unsafe.Pointer(&__func__54)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+7451, __ccgo_ts+104, int32(5921), uintptr(unsafe.Pointer(&__func__54)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if maxsize < size {
@@ -9012,6 +9018,9 @@ type float_t = float32
 
 type double_t = float64
 
+// C documentation
+//
+//	/* The Go port parses the warning directive and maintains the scope stack. */
 /* currently in multiline comment? */
 /* "#if" stack */
 /* nesting level if #if/#else/#endif */
@@ -9043,7 +9052,7 @@ func pushstk(tls *compilerContext, val stkitem) {
 	var v1 bool
 	_, _, _, _ = newsize, newstack, v1, v2
 	if v1 = tls.state.stkidx <= tls.state.stktop; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+7866, __ccgo_ts+7881, int32(79), uintptr(unsafe.Pointer(&__func__55)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+7866, __ccgo_ts+7881, int32(85), uintptr(unsafe.Pointer(&__func__55)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if tls.state.stkidx == tls.state.stktop {
@@ -9055,7 +9064,7 @@ func pushstk(tls *compilerContext, val stkitem) {
 		newsize = v2
 		/* try to resize the stack */
 		if v1 = newsize > tls.state.stktop; !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+7887, __ccgo_ts+7881, int32(84), uintptr(unsafe.Pointer(&__func__55)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+7887, __ccgo_ts+7881, int32(90), uintptr(unsafe.Pointer(&__func__55)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		newstack = libc.Xmalloc(tls.TLS, libc.Uint64FromInt32(newsize)*uint64(8))
@@ -9069,7 +9078,7 @@ func pushstk(tls *compilerContext, val stkitem) {
 		tls.state.stktop = newsize
 	} /* if */
 	if v1 = tls.state.stkidx < tls.state.stktop; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+7915, __ccgo_ts+7881, int32(94), uintptr(unsafe.Pointer(&__func__55)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+7915, __ccgo_ts+7881, int32(100), uintptr(unsafe.Pointer(&__func__55)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	*(*stkitem)(__ccgo_ptr(tls.state.stack + uintptr(tls.state.stkidx)*8)) = val
@@ -9088,7 +9097,7 @@ func popstk(tls *compilerContext) (r stkitem) {
 	} /* if */
 	tls.state.stkidx = tls.state.stkidx - 1
 	if v1 = tls.state.stack != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+7929, __ccgo_ts+7881, int32(107), uintptr(unsafe.Pointer(&__func__56)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+7929, __ccgo_ts+7881, int32(113), uintptr(unsafe.Pointer(&__func__56)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	return *(*stkitem)(__ccgo_ptr(tls.state.stack + uintptr(tls.state.stkidx)*8))
@@ -9100,7 +9109,7 @@ func clearstk(tls *compilerContext) {
 	var v1 bool
 	_ = v1
 	if v1 = tls.state.stack != libc.UintptrFromInt32(0) || tls.state.stktop == 0; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+7941, __ccgo_ts+7881, int32(113), uintptr(unsafe.Pointer(&__func__57)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+7941, __ccgo_ts+7881, int32(119), uintptr(unsafe.Pointer(&__func__57)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if tls.state.stack != libc.UintptrFromInt32(0) {
@@ -9109,7 +9118,7 @@ func clearstk(tls *compilerContext) {
 		tls.state.stktop = 0
 	} /* if */
 	if v1 = tls.state.stktop == 0; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+7966, __ccgo_ts+7881, int32(119), uintptr(unsafe.Pointer(&__func__57)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+7966, __ccgo_ts+7881, int32(125), uintptr(unsafe.Pointer(&__func__57)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 }
@@ -9154,11 +9163,11 @@ func plungequalifiedfile(tls *compilerContext, name uintptr) (r int32) {
 	*(*int32)(unsafe.Pointer(&s_3)) = int32(tls.state.iflevel)
 	pushstk(tls, s_3)
 	if v1 = !(int32(tls.state.skiplevel) > 0 && libc.Int32FromUint8(tls.state.ifstack[int32(tls.state.skiplevel)-int32(1)])&int32(SKIPMODE) == int32(SKIPMODE)); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+8013, __ccgo_ts+7881, int32(153), uintptr(unsafe.Pointer(&__func__58)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+8013, __ccgo_ts+7881, int32(159), uintptr(unsafe.Pointer(&__func__58)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = int32(tls.state.skiplevel) == int32(tls.state.iflevel); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+8023, __ccgo_ts+7881, int32(154), uintptr(unsafe.Pointer(&__func__58)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+8023, __ccgo_ts+7881, int32(160), uintptr(unsafe.Pointer(&__func__58)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* these two are always the same when "parsing" */
 	*(*int32)(unsafe.Pointer(&s_4)) = int32(tls.state.icomment)
@@ -9179,7 +9188,7 @@ func plungequalifiedfile(tls *compilerContext, name uintptr) (r int32) {
 	insert_dbgfile(tls, tls.state.inpfname)   /* attach to debug information */
 	insert_inputfile(tls, tls.state.inpfname) /* save for the error system */
 	if v1 = tls.state.sc_status == int32(statFIRST) || libc.Xstrcmp(tls.TLS, get_inputfile(tls, int32(tls.state.fcurrent)), tls.state.inpfname) == 0; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+8042, __ccgo_ts+7881, int32(168), uintptr(unsafe.Pointer(&__func__58)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+8042, __ccgo_ts+7881, int32(174), uintptr(unsafe.Pointer(&__func__58)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	setfiledirect(tls, tls.state.inpfname) /* (optionally) set in the list file */
@@ -9299,7 +9308,7 @@ func doinclude(tls *compilerContext, silent int32) {
 		i = i - 1
 	} /* strip trailing whitespace */
 	if v4 = i >= 0 && libc.Uint64FromInt32(i) < uint64(4096); !v4 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+8115, __ccgo_ts+7881, int32(254), uintptr(unsafe.Pointer(&__func__59)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+8115, __ccgo_ts+7881, int32(260), uintptr(unsafe.Pointer(&__func__59)))
 	}
 	_ = v4 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	(*(*[4096]uint8)(__ccgo_ptr(bp)))[i] = uint8('\000')                                      /* zero-terminate the string */
@@ -9366,7 +9375,7 @@ func readline(tls *compilerContext, line uintptr) {
 				 * be empty and we should not be in a comment
 				 */
 				if v1 = int32(tls.state.iflevel) >= 0; !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+8137, __ccgo_ts+7881, int32(310), uintptr(unsafe.Pointer(&__func__60)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+8137, __ccgo_ts+7881, int32(316), uintptr(unsafe.Pointer(&__func__60)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				if int32(tls.state.iflevel) > 0 {
@@ -9387,7 +9396,7 @@ func readline(tls *compilerContext, line uintptr) {
 			tls.state.iflevel = int16(*(*int32)(unsafe.Pointer(bp + 24)))
 			tls.state.skiplevel = tls.state.iflevel /* this condition held before including the file */
 			if v1 = !(int32(tls.state.skiplevel) > 0 && libc.Int32FromUint8(tls.state.ifstack[int32(tls.state.skiplevel)-int32(1)])&int32(SKIPMODE) == int32(SKIPMODE)); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+8013, __ccgo_ts+7881, int32(322), uintptr(unsafe.Pointer(&__func__60)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+8013, __ccgo_ts+7881, int32(328), uintptr(unsafe.Pointer(&__func__60)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* idem ditto */
 			v3 = popstk(tls)
@@ -9401,7 +9410,7 @@ func readline(tls *compilerContext, line uintptr) {
 			setfiledirect(tls, tls.state.inpfname)
 			inst_file_name(tls, tls.state.inpfname, int32(TRUE))
 			if v1 = tls.state.sc_status == int32(statFIRST) || libc.Xstrcmp(tls.TLS, get_inputfile(tls, int32(tls.state.fcurrent)), tls.state.inpfname) == 0; !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+8165, __ccgo_ts+7881, int32(332), uintptr(unsafe.Pointer(&__func__60)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+8165, __ccgo_ts+7881, int32(338), uintptr(unsafe.Pointer(&__func__60)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			tls.state.listline = -int32(1) /* force a #line directive when changing the file */
@@ -9433,7 +9442,7 @@ func readline(tls *compilerContext, line uintptr) {
 			}
 			if ptr != libc.UintptrFromInt32(0) && ptr > line {
 				if v1 = libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(ptr + libc.UintptrFromInt32(1)))) == int32('\000'); !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+8233, __ccgo_ts+7881, int32(356), uintptr(unsafe.Pointer(&__func__60)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+8233, __ccgo_ts+7881, int32(362), uintptr(unsafe.Pointer(&__func__60)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* '\n' or '\r' should be last in the string */
 				for ptr > line && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(ptr))) <= int32(' ') {
@@ -9456,7 +9465,7 @@ func readline(tls *compilerContext, line uintptr) {
 		tls.state.fline = tls.state.fline + int32(1)
 		sym = findconst(tls, __ccgo_ts+2969)
 		if v1 = sym != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+7881, int32(373), uintptr(unsafe.Pointer(&__func__60)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+7881, int32(379), uintptr(unsafe.Pointer(&__func__60)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		(*symbol)(unsafe.Pointer(sym)).Faddr = tls.state.fline
@@ -9498,7 +9507,7 @@ func stripcom(tls *compilerContext, line uintptr) {
 			if libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(line))) == int32('*') && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(line + libc.UintptrFromInt32(1)))) == int32('/') {
 				if int32(tls.state.icomment) == int32(2) {
 					if v1 = commentidx < libc.Int32FromInt32(COMMENT_LIMIT)+libc.Int32FromInt32(COMMENT_MARGIN); !v1 {
-						libc.X__assert_fail(tls.TLS, __ccgo_ts+8248, __ccgo_ts+7881, int32(411), uintptr(unsafe.Pointer(&__func__61)))
+						libc.X__assert_fail(tls.TLS, __ccgo_ts+8248, __ccgo_ts+7881, int32(417), uintptr(unsafe.Pointer(&__func__61)))
 					}
 					_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 					(*(*[140]uint8)(__ccgo_ptr(bp)))[commentidx] = uint8('\000')
@@ -9609,7 +9618,7 @@ func stripcom(tls *compilerContext, line uintptr) {
 	} /* while */
 	if int32(tls.state.icomment) == int32(2) {
 		if v1 = commentidx < libc.Int32FromInt32(COMMENT_LIMIT)+libc.Int32FromInt32(COMMENT_MARGIN); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+8248, __ccgo_ts+7881, int32(502), uintptr(unsafe.Pointer(&__func__61)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+8248, __ccgo_ts+7881, int32(508), uintptr(unsafe.Pointer(&__func__61)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		(*(*[140]uint8)(__ccgo_ptr(bp)))[commentidx] = uint8('\000')
@@ -9708,7 +9717,7 @@ func htoi(tls *compilerContext, val unsafe.Pointer, curptr uintptr) (r int32) {
 		for ishex(tls, *(*uint8)(__ccgo_ptr(ptr))) != 0 || libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(ptr))) == int32('_') {
 			if libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(ptr))) != int32('_') {
 				if v1 = ishex(tls, *(*uint8)(__ccgo_ptr(ptr))) != 0; !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+8288, __ccgo_ts+7881, int32(585), uintptr(unsafe.Pointer(&__func__62)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+8288, __ccgo_ts+7881, int32(591), uintptr(unsafe.Pointer(&__func__62)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				*(*cell)(val) = *(*cell)(val) << int32(4)
@@ -9764,7 +9773,7 @@ func ftoi(tls *compilerContext, val uintptr, curptr uintptr) (r int32) {
 	var _ /* value at bp+0 */ float32
 	_, _, _, _, _, _, _, _, _, _, _, _ = bit, dbase, dnum, exp, ffrac, fmult, fnum, i, ignore, ptr, sign, v1
 	if v1 = tls.state.rational_digits >= 0 && tls.state.rational_digits < int32(9); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+8300, __ccgo_ts+7881, int32(625), uintptr(unsafe.Pointer(&__func__63)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+8300, __ccgo_ts+7881, int32(631), uintptr(unsafe.Pointer(&__func__63)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	i = 0
@@ -9856,17 +9865,17 @@ func ftoi(tls *compilerContext, val uintptr, curptr uintptr) (r int32) {
 			bit = uint32(1)
 			/* test 0.0 == all bits 0 */
 			if v1 = libc.Int64FromUint32(*(*uint32_t)(__ccgo_ptr(bp + 4))) == 0x00000000; !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+8340, __ccgo_ts+7881, int32(701), uintptr(unsafe.Pointer(&__func__63)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+8340, __ccgo_ts+7881, int32(707), uintptr(unsafe.Pointer(&__func__63)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			/* test sign & magnitude format */
 			if v1 = *(*uint32_t)(__ccgo_ptr(bp + 8))^*(*uint32_t)(__ccgo_ptr(bp + 12)) == bit<<(libc.Int32FromInt32(PAWN_CELL_SIZE)-libc.Int32FromInt32(1)); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+8372, __ccgo_ts+7881, int32(703), uintptr(unsafe.Pointer(&__func__63)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+8372, __ccgo_ts+7881, int32(709), uintptr(unsafe.Pointer(&__func__63)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			/* test a known value */
 			if v1 = libc.Int64FromUint32(*(*uint32_t)(__ccgo_ptr(bp + 8))) == int64(0x42480000); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+8449, __ccgo_ts+7881, int32(705), uintptr(unsafe.Pointer(&__func__63)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+8449, __ccgo_ts+7881, int32(711), uintptr(unsafe.Pointer(&__func__63)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		} else {
@@ -9946,13 +9955,13 @@ func preproc_expr(tls *compilerContext, val uintptr, tag uintptr) (r int32) {
 		stgset(tls, FALSE)
 	} /* if */
 	if v1 = int64(tls.state.lptr)-__predefined_ptrdiff_t(uintptr(unsafe.Pointer(&tls.state.pline))) < int64(libc.Int32FromUint64(libc.Xstrlen(tls.TLS, uintptr(unsafe.Pointer(&tls.state.pline))))); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+8481, __ccgo_ts+7881, int32(773), uintptr(unsafe.Pointer(&__func__64)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+8481, __ccgo_ts+7881, int32(779), uintptr(unsafe.Pointer(&__func__64)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* lptr must point inside the string */
 	/* preprocess the string */
 	substallpatterns(tls, uintptr(unsafe.Pointer(&tls.state.pline)), int32(sLINEMAX))
 	if v1 = int64(tls.state.lptr)-__predefined_ptrdiff_t(uintptr(unsafe.Pointer(&tls.state.pline))) < int64(libc.Int32FromUint64(libc.Xstrlen(tls.TLS, uintptr(unsafe.Pointer(&tls.state.pline))))); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+8481, __ccgo_ts+7881, int32(777), uintptr(unsafe.Pointer(&__func__64)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+8481, __ccgo_ts+7881, int32(783), uintptr(unsafe.Pointer(&__func__64)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* lptr must STILL point inside the string */
 	/* append a special symbol to the string, so the expression
@@ -9960,12 +9969,12 @@ func preproc_expr(tls *compilerContext, val uintptr, tag uintptr) (r int32) {
 	 * an end-of-line
 	 */
 	if v1 = libc.Xstrlen(tls.TLS, uintptr(unsafe.Pointer(&tls.state.pline))) < uint64(sLINEMAX); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+8520, __ccgo_ts+7881, int32(783), uintptr(unsafe.Pointer(&__func__64)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+8520, __ccgo_ts+7881, int32(789), uintptr(unsafe.Pointer(&__func__64)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	term = libc.Xstrchr(tls.TLS, uintptr(unsafe.Pointer(&tls.state.pline)), int32('\000'))
 	if v1 = term != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+8550, __ccgo_ts+7881, int32(785), uintptr(unsafe.Pointer(&__func__64)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+8550, __ccgo_ts+7881, int32(791), uintptr(unsafe.Pointer(&__func__64)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	chrcat(tls, uintptr(unsafe.Pointer(&tls.state.pline)), uint8('\x7f')) /* the "DEL" code (see SC.H) */
@@ -9988,7 +9997,7 @@ func getstring(tls *compilerContext, dest unsafe.Pointer, max int32, line uintpt
 	var v1 bool
 	_, _, _ = len1, v1, v2
 	if v1 = dest != nil && line != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+8561, __ccgo_ts+7881, int32(799), uintptr(unsafe.Pointer(&__func__65)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+8561, __ccgo_ts+7881, int32(805), uintptr(unsafe.Pointer(&__func__65)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	*(*uint8)(dest) = uint8('\000')
@@ -10143,7 +10152,7 @@ _3:
 	; /* conditional compilation */
 	ret = int32(CMD_IF)
 	if v21 = int32(tls.state.iflevel) >= 0; !v21 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+8137, __ccgo_ts+7881, int32(879), uintptr(unsafe.Pointer(&__func__110)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+8137, __ccgo_ts+7881, int32(885), uintptr(unsafe.Pointer(&__func__110)))
 	}
 	_ = v21 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if int32(tls.state.iflevel) >= int32(sCOMP_STACK) {
@@ -10169,7 +10178,7 @@ _4:
 	;
 	ret = int32(CMD_IF)
 	if v21 = int32(tls.state.iflevel) >= 0; !v21 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+8137, __ccgo_ts+7881, int32(893), uintptr(unsafe.Pointer(&__func__110)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+8137, __ccgo_ts+7881, int32(899), uintptr(unsafe.Pointer(&__func__110)))
 	}
 	_ = v21 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if int32(tls.state.iflevel) == 0 {
@@ -10186,7 +10195,7 @@ _4:
 			errorset(tls, sRESET, 0)
 		} else {
 			if v21 = int32(tls.state.iflevel) > 0; !v21 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+8616, __ccgo_ts+7881, int32(906), uintptr(unsafe.Pointer(&__func__110)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+8616, __ccgo_ts+7881, int32(912), uintptr(unsafe.Pointer(&__func__110)))
 			}
 			_ = v21 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			/* if there has been a "parse mode" on this level, set "skip mode",
@@ -10531,56 +10540,61 @@ _12:
 															tls.state.sc_alignnext = int32(TRUE)
 														} else {
 															if libc.Xstrcmp(tls.TLS, str, __ccgo_ts+8808) == 0 {
-																for cond := true; cond; cond = comma != 0 {
-																	/* get the name */
-																	for libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) <= int32(' ') && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) != int32('\000') {
-																		tls.state.lptr = tls.state.lptr + 1
-																	}
-																	i3 = 0
-																	for {
-																		if !(alphanum(tls, *(*uint8)(__ccgo_ptr(tls.state.lptr))) != 0) {
-																			break
-																		}
-																		if i3 < int32(sNAMEMAX) {
-																			v1 = i3
-																			i3 = i3 + 1
-																			(*(*[64]uint8)(__ccgo_ptr(bp + 4448)))[v1] = *(*uint8)(__ccgo_ptr(tls.state.lptr))
-																		}
-																		goto _37
-																	_37:
-																		;
-																		tls.state.lptr = tls.state.lptr + 1
-																	}
-																	(*(*[64]uint8)(__ccgo_ptr(bp + 4448)))[i3] = uint8('\000')
-																	/* Include enum members when looking up a name. */
-																	sym = find_symbol(tls, uintptr(unsafe.Pointer(&tls.state.loctab)), bp+4448, -int32(1), int32(TRUE))
-																	if sym == libc.UintptrFromInt32(0) {
-																		sym = find_symbol(tls, uintptr(unsafe.Pointer(&tls.state.glbtab)), bp+4448, int32(tls.state.fcurrent), int32(TRUE))
-																	}
-																	if sym != libc.UintptrFromInt32(0) {
-																		v25 = sym + 94
-																		*(*int16)(unsafe.Pointer(v25)) = int16(int32(*(*int16)(unsafe.Pointer(v25))) | libc.Int32FromInt32(uREAD))
-																		if libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iVARIABLE) || libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iREFERENCE) || libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iARRAY) || libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iREFARRAY) {
-																			v25 = sym + 94
-																			*(*int16)(unsafe.Pointer(v25)) = int16(int32(*(*int16)(unsafe.Pointer(v25))) | libc.Int32FromInt32(uWRITTEN))
-																		}
-																	} else {
-																		error1(tls, int32(17), libc.VaList(bp+4584, bp+4448)) /* undefined symbol */
-																	} /* if */
-																	/* see if a comma follows the name */
-																	for libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) <= int32(' ') && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) != int32('\000') {
-																		tls.state.lptr = tls.state.lptr + 1
-																	}
-																	comma = libc.BoolInt32(libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) == int32(','))
-																	if comma != 0 {
-																		tls.state.lptr = tls.state.lptr + 1
-																	}
-																}
+																warning_pragma(tls, tls.state.lptr)
+																tls.state.lptr = tls.state.lptr + uintptr(libc.Xstrlen(tls.TLS, tls.state.lptr))
 															} else {
-																if libc.Xstrcmp(tls.TLS, str, __ccgo_ts+8815) == 0 {
-																	tls.state.sc_stkusageinfo = int32(TRUE)
+																if libc.Xstrcmp(tls.TLS, str, __ccgo_ts+8816) == 0 {
+																	for cond := true; cond; cond = comma != 0 {
+																		/* get the name */
+																		for libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) <= int32(' ') && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) != int32('\000') {
+																			tls.state.lptr = tls.state.lptr + 1
+																		}
+																		i3 = 0
+																		for {
+																			if !(alphanum(tls, *(*uint8)(__ccgo_ptr(tls.state.lptr))) != 0) {
+																				break
+																			}
+																			if i3 < int32(sNAMEMAX) {
+																				v1 = i3
+																				i3 = i3 + 1
+																				(*(*[64]uint8)(__ccgo_ptr(bp + 4448)))[v1] = *(*uint8)(__ccgo_ptr(tls.state.lptr))
+																			}
+																			goto _37
+																		_37:
+																			;
+																			tls.state.lptr = tls.state.lptr + 1
+																		}
+																		(*(*[64]uint8)(__ccgo_ptr(bp + 4448)))[i3] = uint8('\000')
+																		/* Include enum members when looking up a name. */
+																		sym = find_symbol(tls, uintptr(unsafe.Pointer(&tls.state.loctab)), bp+4448, -int32(1), int32(TRUE))
+																		if sym == libc.UintptrFromInt32(0) {
+																			sym = find_symbol(tls, uintptr(unsafe.Pointer(&tls.state.glbtab)), bp+4448, int32(tls.state.fcurrent), int32(TRUE))
+																		}
+																		if sym != libc.UintptrFromInt32(0) {
+																			v25 = sym + 94
+																			*(*int16)(unsafe.Pointer(v25)) = int16(int32(*(*int16)(unsafe.Pointer(v25))) | libc.Int32FromInt32(uREAD))
+																			if libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iVARIABLE) || libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iREFERENCE) || libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iARRAY) || libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iREFARRAY) {
+																				v25 = sym + 94
+																				*(*int16)(unsafe.Pointer(v25)) = int16(int32(*(*int16)(unsafe.Pointer(v25))) | libc.Int32FromInt32(uWRITTEN))
+																			}
+																		} else {
+																			error1(tls, int32(17), libc.VaList(bp+4584, bp+4448)) /* undefined symbol */
+																		} /* if */
+																		/* see if a comma follows the name */
+																		for libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) <= int32(' ') && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) != int32('\000') {
+																			tls.state.lptr = tls.state.lptr + 1
+																		}
+																		comma = libc.BoolInt32(libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) == int32(','))
+																		if comma != 0 {
+																			tls.state.lptr = tls.state.lptr + 1
+																		}
+																	}
 																} else {
-																	error1(tls, int32(207), 0) /* unknown #pragma */
+																	if libc.Xstrcmp(tls.TLS, str, __ccgo_ts+8823) == 0 {
+																		tls.state.sc_stkusageinfo = int32(TRUE)
+																	} else {
+																		error1(tls, int32(207), 0) /* unknown #pragma */
+																	}
 																}
 															}
 														}
@@ -10608,7 +10622,7 @@ _13:
 	if !(int32(tls.state.skiplevel) > 0 && libc.Int32FromUint8(tls.state.ifstack[int32(tls.state.skiplevel)-int32(1)])&int32(SKIPMODE) == int32(SKIPMODE)) {
 		check_empty(tls, tls.state.lptr)
 		if v21 = tls.state.inpf != libc.UintptrFromInt32(0); !v21 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+8834, __ccgo_ts+7881, int32(1210), uintptr(unsafe.Pointer(&__func__110)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+8842, __ccgo_ts+7881, int32(1219), uintptr(unsafe.Pointer(&__func__110)))
 		}
 		_ = v21 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if tls.state.inpf != tls.state.inpf_org {
@@ -10635,7 +10649,7 @@ _15:
 		tls.state.lptr = tls.state.lptr + 1
 	}
 	(*(*[40]uint8)(__ccgo_ptr(bp + 4512)))[i4] = uint8('\000')
-	stgwrite(tls, __ccgo_ts+8845)
+	stgwrite(tls, __ccgo_ts+8853)
 	stgwrite(tls, bp+4512)
 	stgwrite(tls, __ccgo_ts+3077)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))
@@ -10666,7 +10680,7 @@ _15:
 			} /* if */
 		default: /* forward declaration */
 			if tok < int32(256) {
-				libc.Xsprintf(tls.TLS, bp+4552, __ccgo_ts+8847, libc.VaList(bp+4584, libc.Int32FromUint8(libc.Uint8FromInt32(tok))))
+				libc.Xsprintf(tls.TLS, bp+4552, __ccgo_ts+8855, libc.VaList(bp+4584, libc.Int32FromUint8(libc.Uint8FromInt32(tok))))
 			} else {
 				libc.Xstrcpy(tls.TLS, bp+4552, tls.state.sc_tokens[tok-int32(tFIRST)])
 			}
@@ -10718,11 +10732,11 @@ _16:
 		count = 0
 		for tls.state.lptr != end {
 			if v21 = tls.state.lptr < end; !v21 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+8850, __ccgo_ts+7881, int32(1309), uintptr(unsafe.Pointer(&__func__110)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+8858, __ccgo_ts+7881, int32(1318), uintptr(unsafe.Pointer(&__func__110)))
 			}
 			_ = v21 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			if v21 = libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) != int32('\000'); !v21 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+8859, __ccgo_ts+7881, int32(1310), uintptr(unsafe.Pointer(&__func__110)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+8867, __ccgo_ts+7881, int32(1319), uintptr(unsafe.Pointer(&__func__110)))
 			}
 			_ = v21 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			v1 = count
@@ -10765,11 +10779,11 @@ _16:
 		count = 0
 		for tls.state.lptr != end {
 			if v21 = tls.state.lptr < end; !v21 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+8850, __ccgo_ts+7881, int32(1343), uintptr(unsafe.Pointer(&__func__110)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+8858, __ccgo_ts+7881, int32(1352), uintptr(unsafe.Pointer(&__func__110)))
 			}
 			_ = v21 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			if v21 = libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) != int32('\000'); !v21 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+8859, __ccgo_ts+7881, int32(1344), uintptr(unsafe.Pointer(&__func__110)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+8867, __ccgo_ts+7881, int32(1353), uintptr(unsafe.Pointer(&__func__110)))
 			}
 			_ = v21 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			v1 = count
@@ -10794,7 +10808,7 @@ _16:
 			start = start + 1
 		}
 		if v21 = prefixlen > 0; !v21 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+8871, __ccgo_ts+7881, int32(1351), uintptr(unsafe.Pointer(&__func__110)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+8879, __ccgo_ts+7881, int32(1360), uintptr(unsafe.Pointer(&__func__110)))
 		}
 		_ = v21 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		v25 = find_subst(tls, pattern, prefixlen)
@@ -10807,7 +10821,7 @@ _16:
 		} /* if */
 		/* add the pattern/substitution pair to the list */
 		if v21 = libc.Xstrlen(tls.TLS, pattern) > uint64(0); !v21 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+8883, __ccgo_ts+7881, int32(1358), uintptr(unsafe.Pointer(&__func__110)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+8891, __ccgo_ts+7881, int32(1367), uintptr(unsafe.Pointer(&__func__110)))
 		}
 		_ = v21 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		insert_subst(tls, pattern, substitution, prefixlen)
@@ -10906,7 +10920,7 @@ func skipstring(tls *compilerContext, string1 uintptr) (r uintptr) {
 	} /* while */
 	endquote = *(*uint8)(__ccgo_ptr(string1))
 	if v1 = libc.Int32FromUint8(endquote) == int32('"') || libc.Int32FromUint8(endquote) == int32('\''); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+8901, __ccgo_ts+7881, int32(1431), uintptr(unsafe.Pointer(&__func__66)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+8909, __ccgo_ts+7881, int32(1440), uintptr(unsafe.Pointer(&__func__66)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	string1 = string1 + 1 /* skip open quote */
@@ -10936,7 +10950,7 @@ func skippgroup(tls *compilerContext, string1 uintptr) (r uintptr) {
 		close1 = uint8('>')
 	default:
 		if v1 = libc.Bool(0 != 0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+8933, __ccgo_ts+7881, int32(1458), uintptr(unsafe.Pointer(&__func__67)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+8941, __ccgo_ts+7881, int32(1467), uintptr(unsafe.Pointer(&__func__67)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		close1 = uint8('\000') /* only to avoid a compiler warning */
@@ -10981,7 +10995,7 @@ func strins(tls *compilerContext, dest uintptr, src uintptr, srclen size_t) (r u
 	_, _ = destlen, v1
 	destlen = libc.Xstrlen(tls.TLS, dest)
 	if v1 = srclen <= libc.Xstrlen(tls.TLS, src); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+8935, __ccgo_ts+7881, int32(1489), uintptr(unsafe.Pointer(&__func__68)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+8943, __ccgo_ts+7881, int32(1498), uintptr(unsafe.Pointer(&__func__68)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	libc.Xmemmove(tls.TLS, dest+uintptr(srclen), dest, destlen+uint64(1)) /* include EOS byte */
@@ -11017,11 +11031,11 @@ func substpattern(tls *compilerContext, line uintptr, buffersize size_t, pattern
 		s = s + 1
 	}
 	if v2 = prefixlen > 0; !v2 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+8871, __ccgo_ts+7881, int32(1508), uintptr(unsafe.Pointer(&__func__69)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+8879, __ccgo_ts+7881, int32(1517), uintptr(unsafe.Pointer(&__func__69)))
 	}
 	_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v2 = libc.Xstrncmp(tls.TLS, line, pattern, libc.Uint64FromInt32(prefixlen)) == 0; !v2 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+8955, __ccgo_ts+7881, int32(1509), uintptr(unsafe.Pointer(&__func__69)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+8963, __ccgo_ts+7881, int32(1518), uintptr(unsafe.Pointer(&__func__69)))
 	}
 	_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	/* pattern prefix matches; match the rest of the pattern, gather
@@ -11036,12 +11050,12 @@ func substpattern(tls *compilerContext, line uintptr, buffersize size_t, pattern
 			if libc.BoolInt32(uint32(*(*uint8)(__ccgo_ptr(p)))-uint32('0') < uint32(10)) != 0 {
 				arg = libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(p))) - int32('0')
 				if v2 = arg >= 0 && arg <= int32(9); !v2 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+8997, __ccgo_ts+7881, int32(1522), uintptr(unsafe.Pointer(&__func__69)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+9005, __ccgo_ts+7881, int32(1531), uintptr(unsafe.Pointer(&__func__69)))
 				}
 				_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				p = p + 1 /* skip parameter id */
 				if v2 = libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(p))) != int32('\000'); !v2 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+6598, __ccgo_ts+7881, int32(1524), uintptr(unsafe.Pointer(&__func__69)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+6598, __ccgo_ts+7881, int32(1533), uintptr(unsafe.Pointer(&__func__69)))
 				}
 				_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				/* match the source string up to the character after the digit
@@ -11052,7 +11066,7 @@ func substpattern(tls *compilerContext, line uintptr, buffersize size_t, pattern
 					if is_startstring(tls, e) != 0 { /* skip strings */
 						e = skipstring(tls, e)
 					} else {
-						if libc.Xstrchr(tls.TLS, __ccgo_ts+9014, libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(e)))) != libc.UintptrFromInt32(0) { /* skip parenthized groups */
+						if libc.Xstrchr(tls.TLS, __ccgo_ts+9022, libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(e)))) != libc.UintptrFromInt32(0) { /* skip parenthized groups */
 							e = skippgroup(tls, e)
 						}
 					}
@@ -11082,7 +11096,7 @@ func substpattern(tls *compilerContext, line uintptr, buffersize size_t, pattern
 						s = e /* allow a trailing ; in the pattern match to end of line */
 					} else {
 						if v2 = libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(e))) == int32('\000') || libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(e))) == int32('\n'); !v2 {
-							libc.X__assert_fail(tls.TLS, __ccgo_ts+9018, __ccgo_ts+7881, int32(1555), uintptr(unsafe.Pointer(&__func__69)))
+							libc.X__assert_fail(tls.TLS, __ccgo_ts+9026, __ccgo_ts+7881, int32(1564), uintptr(unsafe.Pointer(&__func__69)))
 						}
 						_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 						match = FALSE
@@ -11108,7 +11122,7 @@ func substpattern(tls *compilerContext, line uintptr, buffersize size_t, pattern
 				 * for two identical symbols
 				 */
 				if v2 = p > pattern; !v2 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+9039, __ccgo_ts+7881, int32(1575), uintptr(unsafe.Pointer(&__func__69)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+9047, __ccgo_ts+7881, int32(1584), uintptr(unsafe.Pointer(&__func__69)))
 				}
 				_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				if !(alphanum(tls, *(*uint8)(__ccgo_ptr(p))) != 0) && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(p - libc.UintptrFromInt32(1)))) != libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(p))) {
@@ -11130,7 +11144,7 @@ func substpattern(tls *compilerContext, line uintptr, buffersize size_t, pattern
 		 * current character in the source may not be alphanumeric
 		 */
 		if v2 = p > pattern; !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+9056, __ccgo_ts+7881, int32(1591), uintptr(unsafe.Pointer(&__func__69)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+9064, __ccgo_ts+7881, int32(1600), uintptr(unsafe.Pointer(&__func__69)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if alphanum(tls, *(*uint8)(__ccgo_ptr(p - libc.UintptrFromInt32(1)))) != 0 && alphanum(tls, *(*uint8)(__ccgo_ptr(s))) != 0 {
@@ -11154,11 +11168,11 @@ func substpattern(tls *compilerContext, line uintptr, buffersize size_t, pattern
 			if libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(e))) == int32('%') && libc.BoolInt32(uint32(*(*uint8)(__ccgo_ptr(e + libc.UintptrFromInt32(1))))-uint32('0') < uint32(10)) != 0 && argsnum != 0 {
 				arg = libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(e + libc.UintptrFromInt32(1)))) - int32('0')
 				if v2 = arg >= 0 && arg <= int32(9); !v2 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+8997, __ccgo_ts+7881, int32(1607), uintptr(unsafe.Pointer(&__func__69)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+9005, __ccgo_ts+7881, int32(1616), uintptr(unsafe.Pointer(&__func__69)))
 				}
 				_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				if v2 = stringize == 0 || stringize == int32(1); !v2 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+9082, __ccgo_ts+7881, int32(1608), uintptr(unsafe.Pointer(&__func__69)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+9090, __ccgo_ts+7881, int32(1617), uintptr(unsafe.Pointer(&__func__69)))
 				}
 				_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				if (*(*[10]uintptr)(__ccgo_ptr(bp)))[arg] != libc.UintptrFromInt32(0) {
@@ -11196,7 +11210,7 @@ func substpattern(tls *compilerContext, line uintptr, buffersize size_t, pattern
 				if libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(e))) == int32('%') && libc.BoolInt32(uint32(*(*uint8)(__ccgo_ptr(e + libc.UintptrFromInt32(1))))-uint32('0') < uint32(10)) != 0 {
 					arg = libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(e + libc.UintptrFromInt32(1)))) - int32('0')
 					if v2 = arg >= 0 && arg <= int32(9); !v2 {
-						libc.X__assert_fail(tls.TLS, __ccgo_ts+8997, __ccgo_ts+7881, int32(1634), uintptr(unsafe.Pointer(&__func__69)))
+						libc.X__assert_fail(tls.TLS, __ccgo_ts+9005, __ccgo_ts+7881, int32(1643), uintptr(unsafe.Pointer(&__func__69)))
 					}
 					_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 					if (*(*[10]uintptr)(__ccgo_ptr(bp)))[arg] != libc.UintptrFromInt32(0) {
@@ -11303,7 +11317,7 @@ func substallpatterns(tls *compilerContext, line uintptr, buffersize int32) {
 			end = end + 1
 		} /* while */
 		if v1 = prefixlen > 0; !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+8871, __ccgo_ts+7881, int32(1713), uintptr(unsafe.Pointer(&__func__70)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+8879, __ccgo_ts+7881, int32(1722), uintptr(unsafe.Pointer(&__func__70)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		subst = find_subst(tls, start, prefixlen)
@@ -11417,7 +11431,7 @@ func preprocess(tls *compilerContext) {
 		} /* reset error flag ("panic mode") on empty line or directive */
 		if iscommand == int32(CMD_NONE) {
 			if v1 = tls.state.lptr != uintptr(unsafe.Pointer(&tls.state.term_expr)); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+9115, __ccgo_ts+7881, int32(1811), uintptr(unsafe.Pointer(&__func__71)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+9123, __ccgo_ts+7881, int32(1820), uintptr(unsafe.Pointer(&__func__71)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			substallpatterns(tls, uintptr(unsafe.Pointer(&tls.state.pline)), int32(sLINEMAX))
@@ -11713,7 +11727,7 @@ func lex__ccgo_gp(tls *compilerContext, lexvalue unsafe.Pointer, lexsym unsafe.P
 							tls.state.lptr = tls.state.lptr + uintptr(1)
 						} /* skip "escape" character too */
 						if v9 = libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) == int32('"'); !v9 {
-							libc.X__assert_fail(tls.TLS, __ccgo_ts+9131, __ccgo_ts+7881, int32(2082), uintptr(unsafe.Pointer(&__func__72)))
+							libc.X__assert_fail(tls.TLS, __ccgo_ts+9139, __ccgo_ts+7881, int32(2091), uintptr(unsafe.Pointer(&__func__72)))
 						}
 						_ = v9 || libc.Bool(libc.Int32FromInt32(0) != 0)
 						tls.state.lptr = tls.state.lptr + uintptr(1) /* skip double quote too */
@@ -11726,7 +11740,7 @@ func lex__ccgo_gp(tls *compilerContext, lexvalue unsafe.Pointer, lexsym unsafe.P
 						} /* mixing packed/unpacked/raw strings in concatenation */
 						cat = libc.Xstrchr(tls.TLS, uintptr(unsafe.Pointer(&_lexstr)), int32('\000'))
 						if v9 = cat != libc.UintptrFromInt32(0); !v9 {
-							libc.X__assert_fail(tls.TLS, __ccgo_ts+9143, __ccgo_ts+7881, int32(2089), uintptr(unsafe.Pointer(&__func__72)))
+							libc.X__assert_fail(tls.TLS, __ccgo_ts+9151, __ccgo_ts+7881, int32(2098), uintptr(unsafe.Pointer(&__func__72)))
 						}
 						_ = v9 || libc.Bool(libc.Int32FromInt32(0) != 0)
 						for libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) != int32('"') && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) != int32('\000') && int64(cat)-__predefined_ptrdiff_t(uintptr(unsafe.Pointer(&_lexstr))) < int64(sLINEMAX) {
@@ -11759,7 +11773,7 @@ func lex__ccgo_gp(tls *compilerContext, lexvalue unsafe.Pointer, lexsym unsafe.P
 							if libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) == int32('\000') {
 								preprocess(tls) /* preprocess resets "lptr" */
 								if v9 = tls.state.freading != 0 && tls.state.lptr != uintptr(unsafe.Pointer(&tls.state.term_expr)); !v9 {
-									libc.X__assert_fail(tls.TLS, __ccgo_ts+9153, __ccgo_ts+7881, int32(2110), uintptr(unsafe.Pointer(&__func__72)))
+									libc.X__assert_fail(tls.TLS, __ccgo_ts+9161, __ccgo_ts+7881, int32(2119), uintptr(unsafe.Pointer(&__func__72)))
 								}
 								_ = v9 || libc.Bool(libc.Int32FromInt32(0) != 0)
 							} else {
@@ -11767,7 +11781,7 @@ func lex__ccgo_gp(tls *compilerContext, lexvalue unsafe.Pointer, lexsym unsafe.P
 							} /* if */
 						} /* while */
 						if v9 = tls.state.freading != 0 && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) == int32('+'); !v9 {
-							libc.X__assert_fail(tls.TLS, __ccgo_ts+9181, __ccgo_ts+7881, int32(2115), uintptr(unsafe.Pointer(&__func__72)))
+							libc.X__assert_fail(tls.TLS, __ccgo_ts+9189, __ccgo_ts+7881, int32(2124), uintptr(unsafe.Pointer(&__func__72)))
 						}
 						_ = v9 || libc.Bool(libc.Int32FromInt32(0) != 0)
 						tls.state.lptr = tls.state.lptr + uintptr(1)
@@ -11775,7 +11789,7 @@ func lex__ccgo_gp(tls *compilerContext, lexvalue unsafe.Pointer, lexsym unsafe.P
 							if libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) == int32('\000') {
 								preprocess(tls) /* preprocess resets "lptr" */
 								if v9 = tls.state.freading != 0 && tls.state.lptr != uintptr(unsafe.Pointer(&tls.state.term_expr)); !v9 {
-									libc.X__assert_fail(tls.TLS, __ccgo_ts+9153, __ccgo_ts+7881, int32(2120), uintptr(unsafe.Pointer(&__func__72)))
+									libc.X__assert_fail(tls.TLS, __ccgo_ts+9161, __ccgo_ts+7881, int32(2129), uintptr(unsafe.Pointer(&__func__72)))
 								}
 								_ = v9 || libc.Bool(libc.Int32FromInt32(0) != 0)
 							} else {
@@ -11863,7 +11877,7 @@ func lexpush(tls *compilerContext) {
 		return
 	}
 	if v1 = _pushed == FALSE; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+9206, __ccgo_ts+7881, int32(2188), uintptr(unsafe.Pointer(&__func__73)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+9214, __ccgo_ts+7881, int32(2197), uintptr(unsafe.Pointer(&__func__73)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	_pushed = int32(TRUE)
@@ -11886,7 +11900,7 @@ func lexclr(tls *compilerContext, clreol int32) {
 	if clreol != 0 {
 		tls.state.lptr = libc.Xstrchr(tls.TLS, uintptr(unsafe.Pointer(&tls.state.pline)), int32('\000'))
 		if v1 = tls.state.lptr != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+9221, __ccgo_ts+7881, int32(2203), uintptr(unsafe.Pointer(&__func__74)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+9229, __ccgo_ts+7881, int32(2212), uintptr(unsafe.Pointer(&__func__74)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	} /* if */
@@ -11945,7 +11959,7 @@ func tokeninfo(tls *compilerContext, val uintptr, str uintptr) (r int32) {
 	 * parameters of the *next* token, not of the *current* token.
 	 */
 	if v1 = !(_pushed != 0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+9232, __ccgo_ts+7881, int32(2251), uintptr(unsafe.Pointer(&__func__75)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+9240, __ccgo_ts+7881, int32(2260), uintptr(unsafe.Pointer(&__func__75)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	*(*cell)(__ccgo_ptr(val)) = _lexval
@@ -11981,11 +11995,11 @@ func needtoken(tls *compilerContext, token int32) (r int32) {
 	} else {
 		/* token already pushed back */
 		if v2 = _pushed != 0; !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+9241, __ccgo_ts+7881, int32(2275), uintptr(unsafe.Pointer(&__func__76)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+9249, __ccgo_ts+7881, int32(2284), uintptr(unsafe.Pointer(&__func__76)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if token < int32(256) {
-			libc.Xsprintf(tls.TLS, bp, __ccgo_ts+8847, libc.VaList(bp+48, libc.Int32FromUint8(libc.Uint8FromInt32(token))))
+			libc.Xsprintf(tls.TLS, bp, __ccgo_ts+8855, libc.VaList(bp+48, libc.Int32FromUint8(libc.Uint8FromInt32(token))))
 		} else {
 			libc.Xstrcpy(tls.TLS, bp, tls.state.sc_tokens[token-int32(tFIRST)])
 		} /* multi-character symbol */
@@ -11993,7 +12007,7 @@ func needtoken(tls *compilerContext, token int32) (r int32) {
 			libc.Xstrcpy(tls.TLS, bp+20, __ccgo_ts+8148)
 		} else {
 			if _lextok < int32(256) {
-				libc.Xsprintf(tls.TLS, bp+20, __ccgo_ts+8847, libc.VaList(bp+48, libc.Int32FromUint8(libc.Uint8FromInt32(_lextok))))
+				libc.Xsprintf(tls.TLS, bp+20, __ccgo_ts+8855, libc.VaList(bp+48, libc.Int32FromUint8(libc.Uint8FromInt32(_lextok))))
 			} else {
 				libc.Xstrcpy(tls.TLS, bp+20, tls.state.sc_tokens[_lextok-int32(tFIRST)])
 			}
@@ -12050,7 +12064,7 @@ func chk_grow_litq(tls *compilerContext) {
 		tls.state.litmax = tls.state.litmax + int32(sDEF_LITMAX)
 		p = libc.Xrealloc(tls.TLS, tls.state.litq, libc.Uint64FromInt32(tls.state.litmax)*uint64(4))
 		if p == libc.UintptrFromInt32(0) {
-			error1(tls, int32(102), libc.VaList(bp+8, __ccgo_ts+9249))
+			error1(tls, int32(102), libc.VaList(bp+8, __ccgo_ts+9257))
 		} /* literal table overflow (fatal error) */
 		tls.state.litq = p
 	} /* if */
@@ -12071,12 +12085,12 @@ func litadd(tls *compilerContext, value cell) {
 	var v3 int32
 	_, _ = v1, v3
 	if v1 = !(tls.state.sLiteralQueueDisabled != 0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+9263, __ccgo_ts+7881, int32(2347), uintptr(unsafe.Pointer(&__func__77)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+9271, __ccgo_ts+7881, int32(2356), uintptr(unsafe.Pointer(&__func__77)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	chk_grow_litq(tls)
 	if v1 = tls.state.litidx < tls.state.litmax; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+9286, __ccgo_ts+7881, int32(2349), uintptr(unsafe.Pointer(&__func__77)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+9294, __ccgo_ts+7881, int32(2358), uintptr(unsafe.Pointer(&__func__77)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	v3 = tls.state.litidx
@@ -12100,16 +12114,16 @@ func litinsert(tls *compilerContext, value cell, pos int32) {
 	var v1 bool
 	_ = v1
 	if v1 = !(tls.state.sLiteralQueueDisabled != 0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+9263, __ccgo_ts+7881, int32(2363), uintptr(unsafe.Pointer(&__func__78)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+9271, __ccgo_ts+7881, int32(2372), uintptr(unsafe.Pointer(&__func__78)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	chk_grow_litq(tls)
 	if v1 = tls.state.litidx < tls.state.litmax; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+9286, __ccgo_ts+7881, int32(2365), uintptr(unsafe.Pointer(&__func__78)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+9294, __ccgo_ts+7881, int32(2374), uintptr(unsafe.Pointer(&__func__78)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = pos >= 0 && pos <= tls.state.litidx; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+9300, __ccgo_ts+7881, int32(2366), uintptr(unsafe.Pointer(&__func__78)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+9308, __ccgo_ts+7881, int32(2375), uintptr(unsafe.Pointer(&__func__78)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	libc.Xmemmove(tls.TLS, tls.state.litq+uintptr(pos+libc.Int32FromInt32(1))*4, tls.state.litq+uintptr(pos)*4, libc.Uint64FromInt32(tls.state.litidx-pos)*uint64(4))
@@ -12213,7 +12227,7 @@ func litchar(tls *compilerContext, lptr unsafe.Pointer, flags int32) (r cell) {
 	} /* if */
 	*(*uintptr)(lptr) = *(*uintptr)(__ccgo_ptr(bp))
 	if v2 = c >= 0; !v2 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+9322, __ccgo_ts+7881, int32(2466), uintptr(unsafe.Pointer(&__func__79)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+9330, __ccgo_ts+7881, int32(2475), uintptr(unsafe.Pointer(&__func__79)))
 	}
 	_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	return c
@@ -12293,14 +12307,14 @@ func free_symbol(tls *compilerContext, sym uintptr) {
 	 * kind of the symbol
 	 */
 	if v1 = sym != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+7881, int32(2532), uintptr(unsafe.Pointer(&__func__80)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+7881, int32(2541), uintptr(unsafe.Pointer(&__func__80)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iFUNCTN) {
 		/* run through the argument list; "default array" arguments
 		 * must be freed explicitly; the tag list must also be freed */
 		if v1 = *(*uintptr)(unsafe.Pointer(sym + 120)) != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+4773, __ccgo_ts+7881, int32(2536), uintptr(unsafe.Pointer(&__func__80)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+4773, __ccgo_ts+7881, int32(2545), uintptr(unsafe.Pointer(&__func__80)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		arg = *(*uintptr)(unsafe.Pointer(sym + 120))
@@ -12324,7 +12338,7 @@ func free_symbol(tls *compilerContext, sym uintptr) {
 				}
 			}
 			if v1 = (*arginfo)(unsafe.Pointer(arg)).Ftags != libc.UintptrFromInt32(0); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+9327, __ccgo_ts+7881, int32(2543), uintptr(unsafe.Pointer(&__func__80)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+9335, __ccgo_ts+7881, int32(2552), uintptr(unsafe.Pointer(&__func__80)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			libc.Xfree(tls.TLS, (*arginfo)(unsafe.Pointer(arg)).Ftags)
@@ -12342,7 +12356,7 @@ func free_symbol(tls *compilerContext, sym uintptr) {
 		if libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iCONSTEXPR) && int32((*symbol)(unsafe.Pointer(sym)).Fusage)&int32(uENUMROOT) == int32(uENUMROOT) {
 			/* free the constant list of an enum root */
 			if v1 = *(*uintptr)(unsafe.Pointer(sym + 120)) != libc.UintptrFromInt32(0); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+4060, __ccgo_ts+7881, int32(2553), uintptr(unsafe.Pointer(&__func__80)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+4060, __ccgo_ts+7881, int32(2562), uintptr(unsafe.Pointer(&__func__80)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			delete_consttable(tls, *(*uintptr)(unsafe.Pointer(sym + 120)))
@@ -12350,7 +12364,7 @@ func free_symbol(tls *compilerContext, sym uintptr) {
 		}
 	} /* if */
 	if v1 = (*symbol)(unsafe.Pointer(sym)).Frefer != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+5771, __ccgo_ts+7881, int32(2557), uintptr(unsafe.Pointer(&__func__80)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+5771, __ccgo_ts+7881, int32(2566), uintptr(unsafe.Pointer(&__func__80)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	libc.Xfree(tls.TLS, (*symbol)(unsafe.Pointer(sym)).Frefer)
@@ -12372,13 +12386,13 @@ func delete_symbol(tls *compilerContext, root uintptr, sym uintptr) {
 	 * in the table pointed at by "root")
 	 */
 	if v1 = root != sym; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+9343, __ccgo_ts+7881, int32(2571), uintptr(unsafe.Pointer(&__func__81)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+9351, __ccgo_ts+7881, int32(2580), uintptr(unsafe.Pointer(&__func__81)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	for (*symbol)(unsafe.Pointer(root)).Fnext != sym {
 		root = (*symbol)(unsafe.Pointer(root)).Fnext
 		if v1 = root != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+9353, __ccgo_ts+7881, int32(2574), uintptr(unsafe.Pointer(&__func__81)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+9361, __ccgo_ts+7881, int32(2583), uintptr(unsafe.Pointer(&__func__81)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	} /* while */
@@ -12442,7 +12456,7 @@ func delete_symbols(tls *compilerContext, root uintptr, level int32, delete_labe
 					break
 				}
 				if v2 = libc.Int32FromUint8((*symbol)(unsafe.Pointer(parent_sym)).Fident) == int32(iREFARRAY); !v2 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+9364, __ccgo_ts+7881, int32(2633), uintptr(unsafe.Pointer(&__func__82)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+9372, __ccgo_ts+7881, int32(2642), uintptr(unsafe.Pointer(&__func__82)))
 				}
 				_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				goto _1
@@ -12451,7 +12465,7 @@ func delete_symbols(tls *compilerContext, root uintptr, level int32, delete_labe
 				parent_sym = (*symbol)(unsafe.Pointer(parent_sym)).Fparent
 			}
 			if v2 = parent_sym == libc.UintptrFromInt32(0) || libc.Int32FromUint8((*symbol)(unsafe.Pointer(parent_sym)).Fident) == int32(iFUNCTN) && (*symbol)(unsafe.Pointer(parent_sym)).Fparent == libc.UintptrFromInt32(0); !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+9393, __ccgo_ts+7881, int32(2634), uintptr(unsafe.Pointer(&__func__82)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+9401, __ccgo_ts+7881, int32(2643), uintptr(unsafe.Pointer(&__func__82)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			if parent_sym == libc.UintptrFromInt32(0) || libc.Int32FromUint8((*symbol)(unsafe.Pointer(parent_sym)).Fident) != int32(iFUNCTN) {
@@ -12464,7 +12478,7 @@ func delete_symbols(tls *compilerContext, root uintptr, level int32, delete_labe
 			/* optionally preserve globals (variables & functions), but NOT native functions */
 			mustdelete = libc.BoolInt32(delete_functions != 0 || int32((*symbol)(unsafe.Pointer(sym)).Fusage)&int32(uNATIVE) != 0)
 			if v2 = (*symbol)(unsafe.Pointer(sym)).Fparent == libc.UintptrFromInt32(0); !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+9470, __ccgo_ts+7881, int32(2645), uintptr(unsafe.Pointer(&__func__82)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+9478, __ccgo_ts+7881, int32(2654), uintptr(unsafe.Pointer(&__func__82)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		case int32(iARRAYCELL):
@@ -12477,7 +12491,7 @@ func delete_symbols(tls *compilerContext, root uintptr, level int32, delete_labe
 			fallthrough
 		default:
 			if v2 = libc.Bool(0 != 0); !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+8933, __ccgo_ts+7881, int32(2652), uintptr(unsafe.Pointer(&__func__82)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+8941, __ccgo_ts+7881, int32(2661), uintptr(unsafe.Pointer(&__func__82)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			break
@@ -12601,15 +12615,15 @@ func refer_symbol(tls *compilerContext, entry uintptr, bywhom uintptr) (r int32)
 	var v1 bool
 	_, _, _, _ = count, newsize, refer, v1
 	if v1 = bywhom != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+9488, __ccgo_ts+7881, int32(2734), uintptr(unsafe.Pointer(&__func__83)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+9496, __ccgo_ts+7881, int32(2743), uintptr(unsafe.Pointer(&__func__83)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* it makes no sense to add a "void" referrer */
 	if v1 = entry != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+9501, __ccgo_ts+7881, int32(2735), uintptr(unsafe.Pointer(&__func__83)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+9509, __ccgo_ts+7881, int32(2744), uintptr(unsafe.Pointer(&__func__83)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = (*symbol)(unsafe.Pointer(entry)).Frefer != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+9513, __ccgo_ts+7881, int32(2736), uintptr(unsafe.Pointer(&__func__83)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+9521, __ccgo_ts+7881, int32(2745), uintptr(unsafe.Pointer(&__func__83)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	/* see if it is already there */
@@ -12626,7 +12640,7 @@ func refer_symbol(tls *compilerContext, entry uintptr, bywhom uintptr) (r int32)
 	}
 	if count < (*symbol)(unsafe.Pointer(entry)).Fnumrefers {
 		if v1 = *(*uintptr)(__ccgo_ptr((*symbol)(unsafe.Pointer(entry)).Frefer + uintptr(count)*8)) == bywhom; !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+9532, __ccgo_ts+7881, int32(2742), uintptr(unsafe.Pointer(&__func__83)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+9540, __ccgo_ts+7881, int32(2751), uintptr(unsafe.Pointer(&__func__83)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		return int32(TRUE)
@@ -12644,13 +12658,13 @@ func refer_symbol(tls *compilerContext, entry uintptr, bywhom uintptr) (r int32)
 		count = count + 1
 	}
 	if v1 = count <= (*symbol)(unsafe.Pointer(entry)).Fnumrefers; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+9560, __ccgo_ts+7881, int32(2749), uintptr(unsafe.Pointer(&__func__83)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+9568, __ccgo_ts+7881, int32(2758), uintptr(unsafe.Pointer(&__func__83)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if count == (*symbol)(unsafe.Pointer(entry)).Fnumrefers {
 		newsize = int32(2) * (*symbol)(unsafe.Pointer(entry)).Fnumrefers
 		if v1 = newsize > 0; !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+9586, __ccgo_ts+7881, int32(2753), uintptr(unsafe.Pointer(&__func__83)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+9594, __ccgo_ts+7881, int32(2762), uintptr(unsafe.Pointer(&__func__83)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		/* grow the referrer list */
@@ -12676,7 +12690,7 @@ func refer_symbol(tls *compilerContext, entry uintptr, bywhom uintptr) (r int32)
 	} /* if */
 	/* add the referrer */
 	if v1 = *(*uintptr)(__ccgo_ptr((*symbol)(unsafe.Pointer(entry)).Frefer + uintptr(count)*8)) == libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+9596, __ccgo_ts+7881, int32(2767), uintptr(unsafe.Pointer(&__func__83)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+9604, __ccgo_ts+7881, int32(2776), uintptr(unsafe.Pointer(&__func__83)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	*(*uintptr)(__ccgo_ptr((*symbol)(unsafe.Pointer(entry)).Frefer + uintptr(count)*8)) = bywhom
@@ -12690,7 +12704,7 @@ func markusage(tls *compilerContext, sym uintptr, usage int32) {
 	var v2 uintptr
 	_, _ = v1, v2
 	if v1 = sym != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+7881, int32(2774), uintptr(unsafe.Pointer(&__func__84)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+7881, int32(2783), uintptr(unsafe.Pointer(&__func__84)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	v2 = sym + 94
@@ -12748,7 +12762,7 @@ func findconst(tls *compilerContext, name uintptr) (r uintptr) {
 		return libc.UintptrFromInt32(0)
 	}
 	if v1 = (*symbol)(unsafe.Pointer(sym)).Fparent == libc.UintptrFromInt32(0) || int32((*symbol)(unsafe.Pointer(sym)).Fusage)&int32(uENUMFIELD) != 0; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+9622, __ccgo_ts+7881, int32(2821), uintptr(unsafe.Pointer(&__func__85)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+9630, __ccgo_ts+7881, int32(2830), uintptr(unsafe.Pointer(&__func__85)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	/* ^^^ constants have no hierarchy, but enumeration fields may have a parent */
@@ -12783,12 +12797,12 @@ func addsym(tls *compilerContext, name uintptr, addr cell, ident int32, vclass i
 	_, _, _ = refer, v1, v3
 	/* global variables/constants/functions may only be defined once */
 	if v1 = !(ident == int32(iFUNCTN) || ident == int32(iCONSTEXPR)) || vclass != sGLOBAL || findglb(tls, name) == libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+9672, __ccgo_ts+7881, int32(2846), uintptr(unsafe.Pointer(&__func__86)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+9680, __ccgo_ts+7881, int32(2855), uintptr(unsafe.Pointer(&__func__86)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	/* labels may only be defined once */
 	if v1 = ident != iLABEL || findloc(tls, name) == libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+9753, __ccgo_ts+7881, int32(2848), uintptr(unsafe.Pointer(&__func__86)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+9761, __ccgo_ts+7881, int32(2857), uintptr(unsafe.Pointer(&__func__86)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	/* create an empty referrer list */
@@ -12844,7 +12858,7 @@ func addvariable(tls *compilerContext, name uintptr, addr cell, ident int32, vcl
 		sym = v1
 	}
 	if v3 = v2 || v1 == libc.UintptrFromInt32(0) || int32((*symbol)(unsafe.Pointer(sym)).Fusage)&int32(uDEFINE) == 0 || libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iFUNCTN) && (sym == tls.state.curfunc || int32((*symbol)(unsafe.Pointer(sym)).Fusage)&int32(uNATIVE) != 0); !v3 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+9790, __ccgo_ts+7881, int32(2895), uintptr(unsafe.Pointer(&__func__87)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+9798, __ccgo_ts+7881, int32(2904), uintptr(unsafe.Pointer(&__func__87)))
 	}
 	_ = v3 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if ident == int32(iARRAY) || ident == int32(iREFARRAY) {
@@ -13048,7 +13062,7 @@ func check_userop__ccgo_gp(tls *compilerContext, __ccgo_fp_oper uintptr, tag1 in
 	 * a quick exit.
 	 */
 	if v1 = numparam == int32(1) || numparam == int32(2); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+9952, __ccgo_ts+9979, int32(132), uintptr(unsafe.Pointer(&__func__88)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+9960, __ccgo_ts+9987, int32(132), uintptr(unsafe.Pointer(&__func__88)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if tag1 == 0 && (numparam == int32(1) || tag2 == 0) {
@@ -13061,13 +13075,13 @@ func check_userop__ccgo_gp(tls *compilerContext, __ccgo_fp_oper uintptr, tag1 in
 	if numparam == int32(2) {
 		if __ccgo_fp_oper == libc.UintptrFromInt32(0) {
 			/* assignment operator: a special case */
-			libc.Xstrcpy(tls.TLS, bp, __ccgo_ts+9985)
+			libc.Xstrcpy(tls.TLS, bp, __ccgo_ts+9993)
 			if lval != libc.UintptrFromInt32(0) && (libc.Int32FromUint8((*value)(unsafe.Pointer(lval)).Fident) == int32(iARRAYCELL) || libc.Int32FromUint8((*value)(unsafe.Pointer(lval)).Fident) == int32(iARRAYCHAR)) {
 				savealt = int32(TRUE)
 			}
 		} else {
 			if v1 = libc.Bool(libc.Uint64FromInt64(136)/libc.Uint64FromInt64(8) == libc.Uint64FromInt64(136)/libc.Uint64FromInt64(8)); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+9987, __ccgo_ts+9979, int32(145), uintptr(unsafe.Pointer(&__func__88)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+9995, __ccgo_ts+9987, int32(145), uintptr(unsafe.Pointer(&__func__88)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			i = 0
@@ -13088,16 +13102,16 @@ func check_userop__ccgo_gp(tls *compilerContext, __ccgo_fp_oper uintptr, tag1 in
 		} /* if */
 	} else {
 		if v1 = __ccgo_fp_oper != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+10062, __ccgo_ts+9979, int32(155), uintptr(unsafe.Pointer(&__func__88)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+10070, __ccgo_ts+9987, int32(155), uintptr(unsafe.Pointer(&__func__88)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if v1 = numparam == int32(1); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+10073, __ccgo_ts+9979, int32(156), uintptr(unsafe.Pointer(&__func__88)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+10081, __ccgo_ts+9987, int32(156), uintptr(unsafe.Pointer(&__func__88)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		/* try a select group of unary operators */
 		if v1 = libc.Bool(libc.Uint64FromInt64(32)/libc.Uint64FromInt64(8) == libc.Uint64FromInt64(32)/libc.Uint64FromInt64(8)); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+10085, __ccgo_ts+9979, int32(158), uintptr(unsafe.Pointer(&__func__88)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+10093, __ccgo_ts+9987, int32(158), uintptr(unsafe.Pointer(&__func__88)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if libc.Int32FromUint8((*(*[4]uint8)(__ccgo_ptr(bp)))[0]) == int32('\000') {
@@ -13123,7 +13137,7 @@ func check_userop__ccgo_gp(tls *compilerContext, __ccgo_fp_oper uintptr, tag1 in
 	}
 	/* create a symbol name from the tags and the operator name */
 	if v1 = numparam == int32(1) || numparam == int32(2); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+9952, __ccgo_ts+9979, int32(173), uintptr(unsafe.Pointer(&__func__88)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+9960, __ccgo_ts+9987, int32(173), uintptr(unsafe.Pointer(&__func__88)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	operator_symname(tls, bp+4, bp, tag1, tag2, numparam, tag2)
@@ -13138,7 +13152,7 @@ func check_userop__ccgo_gp(tls *compilerContext, __ccgo_fp_oper uintptr, tag1 in
 		 * swap tags and try again
 		 */
 		if v1 = numparam == int32(2); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+10166, __ccgo_ts+9979, int32(184), uintptr(unsafe.Pointer(&__func__88)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+10174, __ccgo_ts+9987, int32(184), uintptr(unsafe.Pointer(&__func__88)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* commutative operator must be a binary operator */
 		operator_symname(tls, bp+4, bp, tag2, tag1, numparam, tag1)
@@ -13172,11 +13186,11 @@ func check_userop__ccgo_gp(tls *compilerContext, __ccgo_fp_oper uintptr, tag1 in
 	 */
 	if __ccgo_fp_oper == __ccgo_fp(user_inc) || __ccgo_fp_oper == __ccgo_fp(user_dec) {
 		if v1 = !(savepri != 0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+10178, __ccgo_ts+9979, int32(215), uintptr(unsafe.Pointer(&__func__88)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+10186, __ccgo_ts+9987, int32(215), uintptr(unsafe.Pointer(&__func__88)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if v1 = lval != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+10187, __ccgo_ts+9979, int32(216), uintptr(unsafe.Pointer(&__func__88)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+10195, __ccgo_ts+9987, int32(216), uintptr(unsafe.Pointer(&__func__88)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if libc.Int32FromUint8((*value)(unsafe.Pointer(lval)).Fident) == int32(iARRAYCELL) || libc.Int32FromUint8((*value)(unsafe.Pointer(lval)).Fident) == int32(iARRAYCHAR) {
@@ -13185,7 +13199,7 @@ func check_userop__ccgo_gp(tls *compilerContext, __ccgo_fp_oper uintptr, tag1 in
 		rvalue(tls, lval) /* get the symbol's value in PRI */
 	} /* if */
 	if v1 = !(savepri != 0) || !(savealt != 0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+10198, __ccgo_ts+9979, int32(222), uintptr(unsafe.Pointer(&__func__88)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+10206, __ccgo_ts+9987, int32(222), uintptr(unsafe.Pointer(&__func__88)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* either one MAY be set, but not both */
 	if savepri != 0 {
@@ -13201,11 +13215,11 @@ func check_userop__ccgo_gp(tls *compilerContext, __ccgo_fp_oper uintptr, tag1 in
 			 * call
 			 */
 			if v1 = lval != libc.UintptrFromInt32(0); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+10187, __ccgo_ts+9979, int32(234), uintptr(unsafe.Pointer(&__func__88)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+10195, __ccgo_ts+9987, int32(234), uintptr(unsafe.Pointer(&__func__88)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* this was checked earlier */
 			if v1 = libc.Int32FromUint8((*value)(unsafe.Pointer(lval)).Fident) == int32(iARRAYCELL) || libc.Int32FromUint8((*value)(unsafe.Pointer(lval)).Fident) == int32(iARRAYCHAR); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+10219, __ccgo_ts+9979, int32(235), uintptr(unsafe.Pointer(&__func__88)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+10227, __ccgo_ts+9987, int32(235), uintptr(unsafe.Pointer(&__func__88)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* checked earlier */
 			pushreg(tls, int32(sALT))
@@ -13234,14 +13248,14 @@ func check_userop__ccgo_gp(tls *compilerContext, __ccgo_fp_oper uintptr, tag1 in
 		} /* if */
 	default:
 		if v1 = libc.Bool(0 != 0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+8933, __ccgo_ts+9979, int32(258), uintptr(unsafe.Pointer(&__func__88)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+8941, __ccgo_ts+9987, int32(258), uintptr(unsafe.Pointer(&__func__88)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	} /* switch */
 	markexpr(tls, int32(sPARM), libc.UintptrFromInt32(0), 0) /* mark the end of a sub-expression */
 	pushval(tls, libc.Int32FromUint64(libc.Uint64FromInt32(paramspassed)*uint64(4)))
 	if v1 = libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iFUNCTN); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+6744, __ccgo_ts+9979, int32(262), uintptr(unsafe.Pointer(&__func__88)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+6744, __ccgo_ts+9987, int32(262), uintptr(unsafe.Pointer(&__func__88)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	ffcall(tls, sym, libc.UintptrFromInt32(0), paramspassed)
@@ -13253,7 +13267,7 @@ func check_userop__ccgo_gp(tls *compilerContext, __ccgo_fp_oper uintptr, tag1 in
 	} /* increment "usage count" of the library */
 	tls.state.sideeffect = int32(TRUE) /* assume functions carry out a side-effect */
 	if v1 = resulttag != nil; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+10270, __ccgo_ts+9979, int32(269), uintptr(unsafe.Pointer(&__func__88)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+10278, __ccgo_ts+9987, int32(269), uintptr(unsafe.Pointer(&__func__88)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	*(*int32)(resulttag) = (*symbol)(unsafe.Pointer(sym)).Ftag /* save tag of the called function */
@@ -13262,7 +13276,7 @@ func check_userop__ccgo_gp(tls *compilerContext, __ccgo_fp_oper uintptr, tag1 in
 	} /* restore the saved PRI/ALT that into ALT */
 	if __ccgo_fp_oper == __ccgo_fp(user_inc) || __ccgo_fp_oper == __ccgo_fp(user_dec) {
 		if v1 = lval != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+10187, __ccgo_ts+9979, int32(275), uintptr(unsafe.Pointer(&__func__88)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+10195, __ccgo_ts+9987, int32(275), uintptr(unsafe.Pointer(&__func__88)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if libc.Int32FromUint8((*value)(unsafe.Pointer(lval)).Fident) == int32(iARRAYCELL) || libc.Int32FromUint8((*value)(unsafe.Pointer(lval)).Fident) == int32(iARRAYCHAR) {
@@ -13539,7 +13553,7 @@ func plnge_rel(tls *compilerContext, opstr uintptr, opoff int32, __ccgo_fp_hier 
 	*(*value)(__ccgo_ptr(bp)) = value{}
 	/* this function should only be called for relational operators */
 	if v1 = op1[opoff] == __ccgo_fp(os_le); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+10286, __ccgo_ts+9979, int32(493), uintptr(unsafe.Pointer(&__func__89)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+10294, __ccgo_ts+9987, int32(493), uintptr(unsafe.Pointer(&__func__89)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	lvalue = plnge1(tls, __ccgo_fp_hier, lval)
@@ -13813,7 +13827,7 @@ func expression__ccgo_gp(tls *compilerContext, val unsafe.Pointer, tag unsafe.Po
 	}
 	/* scrap any arrays left on the heap */
 	if v1 = tls.state.decl_heap >= locheap; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+10304, __ccgo_ts+9979, int32(681), uintptr(unsafe.Pointer(&__func__90)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+10312, __ccgo_ts+9987, int32(681), uintptr(unsafe.Pointer(&__func__90)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	modheap(tls, libc.Int32FromUint64(libc.Uint64FromInt32(locheap-tls.state.decl_heap)*uint64(4))) /* remove heap space, so negative delta */
@@ -13844,11 +13858,11 @@ func array_totalsize(tls *compilerContext, sym uintptr) (r cell) {
 	var v1 bool
 	_, _, _ = length, sublength, v1
 	if v1 = sym != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+9979, int32(700), uintptr(unsafe.Pointer(&__func__91)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+9987, int32(700), uintptr(unsafe.Pointer(&__func__91)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iARRAY) || libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iREFARRAY); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+6491, __ccgo_ts+9979, int32(701), uintptr(unsafe.Pointer(&__func__91)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+6491, __ccgo_ts+9987, int32(701), uintptr(unsafe.Pointer(&__func__91)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	length = (*(*struct {
@@ -13876,18 +13890,18 @@ func array_levelsize(tls *compilerContext, sym uintptr, level int32) (r cell) {
 	var v4 int32
 	_, _ = v1, v4
 	if v1 = sym != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+9979, int32(715), uintptr(unsafe.Pointer(&__func__92)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+9987, int32(715), uintptr(unsafe.Pointer(&__func__92)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iARRAY) || libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iREFARRAY); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+6491, __ccgo_ts+9979, int32(716), uintptr(unsafe.Pointer(&__func__92)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+6491, __ccgo_ts+9987, int32(716), uintptr(unsafe.Pointer(&__func__92)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = level <= int32((*(*struct {
 		Flength cell
 		Flevel  int16
 	})(unsafe.Pointer(sym + 120))).Flevel); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+10323, __ccgo_ts+9979, int32(717), uintptr(unsafe.Pointer(&__func__92)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+10331, __ccgo_ts+9987, int32(717), uintptr(unsafe.Pointer(&__func__92)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	for {
@@ -13898,7 +13912,7 @@ func array_levelsize(tls *compilerContext, sym uintptr, level int32) (r cell) {
 		}
 		sym = finddepend(tls, sym)
 		if v1 = sym != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+9979, int32(720), uintptr(unsafe.Pointer(&__func__92)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+9987, int32(720), uintptr(unsafe.Pointer(&__func__92)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	} /* if */
@@ -14013,7 +14027,7 @@ func hier14(tls *compilerContext, lval1 uintptr) (r int32) {
 				return error1(tls, int32(23), 0)
 			} /* array assignment must be simple assigment */
 			if v3 = (*value)(unsafe.Pointer(lval1)).Fsym != libc.UintptrFromInt32(0); !v3 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+10353, __ccgo_ts+9979, int32(817), uintptr(unsafe.Pointer(&__func__93)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+10361, __ccgo_ts+9987, int32(817), uintptr(unsafe.Pointer(&__func__93)))
 			}
 			_ = v3 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			if array_totalsize(tls, (*value)(unsafe.Pointer(lval1)).Fsym) == 0 {
@@ -14028,7 +14042,7 @@ func hier14(tls *compilerContext, lval1 uintptr) (r int32) {
 	} /* must be lvalue */
 	/* may not change "constant" parameters */
 	if v3 = (*value)(unsafe.Pointer(lval1)).Fsym != libc.UintptrFromInt32(0); !v3 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+10353, __ccgo_ts+9979, int32(827), uintptr(unsafe.Pointer(&__func__93)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+10361, __ccgo_ts+9987, int32(827), uintptr(unsafe.Pointer(&__func__93)))
 	}
 	_ = v3 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if int32((*symbol)(unsafe.Pointer((*value)(unsafe.Pointer(lval1)).Fsym)).Fusage)&int32(uCONST2) != 0 {
@@ -14054,7 +14068,7 @@ func hier14(tls *compilerContext, lval1 uintptr) (r int32) {
 		if !(oper != 0) && (*(*value)(__ccgo_ptr(bp + 32))).Farrayidx != libc.UintptrFromInt32(0) && (*(*value)(__ccgo_ptr(bp))).Farrayidx != libc.UintptrFromInt32(0) && libc.Int32FromUint8((*(*value)(__ccgo_ptr(bp + 32))).Fident) == libc.Int32FromUint8((*(*value)(__ccgo_ptr(bp))).Fident) && (*(*value)(__ccgo_ptr(bp + 32))).Fsym == (*(*value)(__ccgo_ptr(bp))).Fsym {
 			same = int32(TRUE)
 			if v3 = (*(*value)(__ccgo_ptr(bp))).Farrayidx == bp+96; !v3 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+10370, __ccgo_ts+9979, int32(852), uintptr(unsafe.Pointer(&__func__93)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+10378, __ccgo_ts+9987, int32(852), uintptr(unsafe.Pointer(&__func__93)))
 			}
 			_ = v3 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			i = 0
@@ -14090,7 +14104,7 @@ func hier14(tls *compilerContext, lval1 uintptr) (r int32) {
 			/* check whether lval2 and lval3 (old lval1) refer to the same variable */
 			if libc.Int32FromUint8((*(*value)(__ccgo_ptr(bp))).Fident) == int32(iVARIABLE) && libc.Int32FromUint8((*(*value)(__ccgo_ptr(bp + 32))).Fident) == libc.Int32FromUint8((*(*value)(__ccgo_ptr(bp))).Fident) && (*(*value)(__ccgo_ptr(bp + 32))).Fsym == (*(*value)(__ccgo_ptr(bp))).Fsym {
 				if v3 = (*(*value)(__ccgo_ptr(bp + 32))).Fsym != libc.UintptrFromInt32(0); !v3 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+10396, __ccgo_ts+9979, int32(872), uintptr(unsafe.Pointer(&__func__93)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+10404, __ccgo_ts+9987, int32(872), uintptr(unsafe.Pointer(&__func__93)))
 				}
 				_ = v3 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				error1(tls, int32(226), libc.VaList(bp+120, (*(*value)(__ccgo_ptr(bp + 32))).Fsym+16)) /* self-assignment */
@@ -14191,7 +14205,7 @@ func hier14(tls *compilerContext, lval1 uintptr) (r int32) {
 			sym1 = (*(*value)(__ccgo_ptr(bp + 32))).Fsym
 			sym2 = (*(*value)(__ccgo_ptr(bp))).Fsym
 			if v3 = sym1 != libc.UintptrFromInt32(0) && sym2 != libc.UintptrFromInt32(0); !v3 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+10412, __ccgo_ts+9979, int32(942), uintptr(unsafe.Pointer(&__func__93)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+10420, __ccgo_ts+9987, int32(942), uintptr(unsafe.Pointer(&__func__93)))
 			}
 			_ = v3 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			/* ^^^ sym2 must be valid, because only variables can be
@@ -14199,7 +14213,7 @@ func hier14(tls *compilerContext, lval1 uintptr) (r int32) {
 			 *     sym1 must be valid because it must be an lvalue
 			 */
 			if v3 = exactmatch != 0; !v3 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+10437, __ccgo_ts+9979, int32(947), uintptr(unsafe.Pointer(&__func__93)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+10445, __ccgo_ts+9987, int32(947), uintptr(unsafe.Pointer(&__func__93)))
 			}
 			_ = v3 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			i1 = 0
@@ -14210,7 +14224,7 @@ func hier14(tls *compilerContext, lval1 uintptr) (r int32) {
 				sym1 = finddepend(tls, sym1)
 				sym2 = finddepend(tls, sym2)
 				if v3 = sym1 != libc.UintptrFromInt32(0) && sym2 != libc.UintptrFromInt32(0); !v3 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+10412, __ccgo_ts+9979, int32(951), uintptr(unsafe.Pointer(&__func__93)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+10420, __ccgo_ts+9987, int32(951), uintptr(unsafe.Pointer(&__func__93)))
 				}
 				_ = v3 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				/* ^^^ both arrays have the same dimensions (this was checked
@@ -14237,7 +14251,7 @@ func hier14(tls *compilerContext, lval1 uintptr) (r int32) {
 			/* get the total size in cells of the multi-dimensional array */
 			*(*cell)(__ccgo_ptr(bp + 64)) = array_totalsize(tls, (*(*value)(__ccgo_ptr(bp + 32))).Fsym)
 			if v3 = *(*cell)(__ccgo_ptr(bp + 64)) > 0; !v3 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+10448, __ccgo_ts+9979, int32(962), uintptr(unsafe.Pointer(&__func__93)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+10456, __ccgo_ts+9987, int32(962), uintptr(unsafe.Pointer(&__func__93)))
 			}
 			_ = v3 || libc.Bool(libc.Int32FromInt32(0) != 0) /* already checked */
 		} /* if */
@@ -14332,7 +14346,7 @@ func hier13(tls *compilerContext, lval uintptr) (r int32) {
 			if tls.state.sc_status == int32(statWRITE) || tls.state.sc_status == int32(statSKIP) {
 				result = popfront_heaplist(tls, bp+8, bp+16)
 				if v2 = result != 0; !v2 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+10454, __ccgo_ts+9979, int32(1037), uintptr(unsafe.Pointer(&__func__94)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+10462, __ccgo_ts+9987, int32(1037), uintptr(unsafe.Pointer(&__func__94)))
 				}
 				_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0) /* pop off equally many items than were pushed */
 			}
@@ -14355,7 +14369,7 @@ func hier13(tls *compilerContext, lval uintptr) (r int32) {
 		tls.state.sc_allowtags = int16(*(*int32)(unsafe.Pointer(bp)))        /* restore */
 		*(*int64)(__ccgo_ptr(bp + 8)) = int64(tls.state.decl_heap - locheap) /* save heap space used in "true" branch */
 		if v2 = *(*int64)(__ccgo_ptr(bp + 8)) >= 0; !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+10461, __ccgo_ts+9979, int32(1052), uintptr(unsafe.Pointer(&__func__94)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+10469, __ccgo_ts+9987, int32(1052), uintptr(unsafe.Pointer(&__func__94)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		tls.state.decl_heap = locheap /* restore heap delta */
@@ -14374,7 +14388,7 @@ func hier13(tls *compilerContext, lval uintptr) (r int32) {
 		}
 		*(*int64)(__ccgo_ptr(bp + 16)) = int64(tls.state.decl_heap - locheap) /* save heap space used in "false" branch */
 		if v2 = *(*int64)(__ccgo_ptr(bp + 16)) >= 0; !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+10470, __ccgo_ts+9979, int32(1066), uintptr(unsafe.Pointer(&__func__94)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+10478, __ccgo_ts+9987, int32(1066), uintptr(unsafe.Pointer(&__func__94)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		array1 = libc.BoolInt32(libc.Int32FromUint8((*value)(unsafe.Pointer(lval)).Fident) == int32(iARRAY) || libc.Int32FromUint8((*value)(unsafe.Pointer(lval)).Fident) == int32(iREFARRAY))
@@ -14424,7 +14438,7 @@ func hier13(tls *compilerContext, lval uintptr) (r int32) {
 			 * expression */
 		} /* if */
 		if v2 = tls.state.sc_status != int32(statWRITE) || *(*int64)(__ccgo_ptr(bp + 8)) == *(*int64)(__ccgo_ptr(bp + 16)); !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+10479, __ccgo_ts+9979, int32(1095), uintptr(unsafe.Pointer(&__func__94)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+10487, __ccgo_ts+9987, int32(1095), uintptr(unsafe.Pointer(&__func__94)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if libc.Int32FromUint8((*value)(unsafe.Pointer(lval)).Fident) == int32(iARRAY) {
@@ -14521,7 +14535,7 @@ func hier2(tls *compilerContext, lval uintptr) (r int32) {
 				goto _1
 			} /* must be lvalue */
 			if v1 = (*value)(unsafe.Pointer(lval)).Fsym != libc.UintptrFromInt32(0); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+10516, __ccgo_ts+9979, int32(1186), uintptr(unsafe.Pointer(&__func__95)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+10524, __ccgo_ts+9987, int32(1186), uintptr(unsafe.Pointer(&__func__95)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			if int32((*symbol)(unsafe.Pointer((*value)(unsafe.Pointer(lval)).Fsym)).Fusage)&int32(uCONST2) != 0 {
@@ -14542,7 +14556,7 @@ func hier2(tls *compilerContext, lval uintptr) (r int32) {
 				goto _1
 			} /* must be lvalue */
 			if v1 = (*value)(unsafe.Pointer(lval)).Fsym != libc.UintptrFromInt32(0); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+10516, __ccgo_ts+9979, int32(1198), uintptr(unsafe.Pointer(&__func__95)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+10524, __ccgo_ts+9987, int32(1198), uintptr(unsafe.Pointer(&__func__95)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			if int32((*symbol)(unsafe.Pointer((*value)(unsafe.Pointer(lval)).Fsym)).Fusage)&int32(uCONST2) != 0 {
@@ -14861,7 +14875,7 @@ func hier2(tls *compilerContext, lval uintptr) (r int32) {
 							goto _1
 						} /* must be lvalue */
 						if v1 = (*value)(unsafe.Pointer(lval)).Fsym != libc.UintptrFromInt32(0); !v1 {
-							libc.X__assert_fail(tls.TLS, __ccgo_ts+10516, __ccgo_ts+9979, int32(1396), uintptr(unsafe.Pointer(&__func__95)))
+							libc.X__assert_fail(tls.TLS, __ccgo_ts+10524, __ccgo_ts+9987, int32(1396), uintptr(unsafe.Pointer(&__func__95)))
 						}
 						_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 						if int32((*symbol)(unsafe.Pointer((*value)(unsafe.Pointer(lval)).Fsym)).Fusage)&int32(uCONST2) != 0 {
@@ -14896,7 +14910,7 @@ func hier2(tls *compilerContext, lval uintptr) (r int32) {
 							goto _1
 						} /* must be lvalue */
 						if v1 = (*value)(unsafe.Pointer(lval)).Fsym != libc.UintptrFromInt32(0); !v1 {
-							libc.X__assert_fail(tls.TLS, __ccgo_ts+10516, __ccgo_ts+9979, int32(1419), uintptr(unsafe.Pointer(&__func__95)))
+							libc.X__assert_fail(tls.TLS, __ccgo_ts+10524, __ccgo_ts+9987, int32(1419), uintptr(unsafe.Pointer(&__func__95)))
 						}
 						_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 						if int32((*symbol)(unsafe.Pointer((*value)(unsafe.Pointer(lval)).Fsym)).Fusage)&int32(uCONST2) != 0 {
@@ -15003,7 +15017,7 @@ restart:
 			}
 			close1 = libc.Uint8FromInt32(v1)
 			if sym == libc.UintptrFromInt32(0) { /* sym==NULL if lval is a constant or a literal */
-				error1(tls, int32(28), libc.VaList(bp+376, __ccgo_ts+10532)) /* cannot subscript */
+				error1(tls, int32(28), libc.VaList(bp+376, __ccgo_ts+10540)) /* cannot subscript */
 				needtoken(tls, libc.Int32FromUint8(close1))
 				return FALSE
 			} else {
@@ -15044,7 +15058,7 @@ restart:
 						Flength cell
 						Flevel  int16
 					})(unsafe.Pointer(sym + 120))).Flevel) < int32(sDIMEN_MAX); !v2 {
-						libc.X__assert_fail(tls.TLS, __ccgo_ts+10546, __ccgo_ts+9979, int32(1517), uintptr(unsafe.Pointer(&__func__96)))
+						libc.X__assert_fail(tls.TLS, __ccgo_ts+10554, __ccgo_ts+9987, int32(1517), uintptr(unsafe.Pointer(&__func__96)))
 					}
 					_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 					*(*cell)(__ccgo_ptr((*value)(unsafe.Pointer(lval1)).Farrayidx + uintptr((*(*struct {
@@ -15093,7 +15107,7 @@ restart:
 					Flength cell
 					Flevel  int16
 				})(unsafe.Pointer((*(*value)(__ccgo_ptr(bp + 16))).Fsym + 120))).Flevel) == 0; !v2 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+10605, __ccgo_ts+9979, int32(1556), uintptr(unsafe.Pointer(&__func__96)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+10613, __ccgo_ts+9987, int32(1556), uintptr(unsafe.Pointer(&__func__96)))
 				}
 				_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				if (*(*value)(__ccgo_ptr(bp + 16))).Fsym != libc.UintptrFromInt32(0) && (*(*struct {
@@ -15143,7 +15157,7 @@ restart:
 			} /* if */
 			/* the indexed item may be another array (multi-dimensional arrays) */
 			if v2 = cursym == sym && sym != libc.UintptrFromInt32(0); !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+10654, __ccgo_ts+9979, int32(1579), uintptr(unsafe.Pointer(&__func__96)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+10662, __ccgo_ts+9987, int32(1579), uintptr(unsafe.Pointer(&__func__96)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0) /* should still be set */
 			if int32((*(*struct {
@@ -15151,11 +15165,11 @@ restart:
 				Flevel  int16
 			})(unsafe.Pointer(sym + 120))).Flevel) > 0 {
 				if v2 = libc.Int32FromUint8(close1) == int32(']'); !v2 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+10679, __ccgo_ts+9979, int32(1581), uintptr(unsafe.Pointer(&__func__96)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+10687, __ccgo_ts+9987, int32(1581), uintptr(unsafe.Pointer(&__func__96)))
 				}
 				_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0) /* checked earlier */
 				if v2 = cursym == (*value)(unsafe.Pointer(lval1)).Fsym; !v2 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+10690, __ccgo_ts+9979, int32(1582), uintptr(unsafe.Pointer(&__func__96)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+10698, __ccgo_ts+9987, int32(1582), uintptr(unsafe.Pointer(&__func__96)))
 				}
 				_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				/* read the offset to the subarray and add it to the current address */
@@ -15168,7 +15182,7 @@ restart:
 				(*value)(unsafe.Pointer(lval1)).Fident = uint8(iREFARRAY)
 				(*value)(unsafe.Pointer(lval1)).Fsym = finddepend(tls, sym)
 				if v2 = (*value)(unsafe.Pointer(lval1)).Fsym != libc.UintptrFromInt32(0); !v2 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+10353, __ccgo_ts+9979, int32(1592), uintptr(unsafe.Pointer(&__func__96)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+10361, __ccgo_ts+9987, int32(1592), uintptr(unsafe.Pointer(&__func__96)))
 				}
 				_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				if v2 = int32((*(*struct {
@@ -15178,7 +15192,7 @@ restart:
 					Flength cell
 					Flevel  int16
 				})(unsafe.Pointer(sym + 120))).Flevel)-int32(1); !v2 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+10709, __ccgo_ts+9979, int32(1593), uintptr(unsafe.Pointer(&__func__96)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+10717, __ccgo_ts+9987, int32(1593), uintptr(unsafe.Pointer(&__func__96)))
 				}
 				_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				cursym = (*value)(unsafe.Pointer(lval1)).Fsym
@@ -15190,7 +15204,7 @@ restart:
 				Flength cell
 				Flevel  int16
 			})(unsafe.Pointer(sym + 120))).Flevel) == 0; !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+10761, __ccgo_ts+9979, int32(1599), uintptr(unsafe.Pointer(&__func__96)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+10769, __ccgo_ts+9987, int32(1599), uintptr(unsafe.Pointer(&__func__96)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			/* set type to fetch... INDIRECTLY */
@@ -15225,13 +15239,13 @@ restart:
 					 * but with an adjusted index tag
 					 */
 					if v2 = sym != libc.UintptrFromInt32(0); !v2 {
-						libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+9979, int32(1619), uintptr(unsafe.Pointer(&__func__96)))
+						libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+9987, int32(1619), uintptr(unsafe.Pointer(&__func__96)))
 					}
 					_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 					*(*symbol)(__ccgo_ptr(bp + 56)) = *(*symbol)(__ccgo_ptr(sym))
 					/* get the tag of the root of the enumeration */
 					if v2 = (*(*value)(__ccgo_ptr(bp + 16))).Fsym != libc.UintptrFromInt32(0); !v2 {
-						libc.X__assert_fail(tls.TLS, __ccgo_ts+10785, __ccgo_ts+9979, int32(1622), uintptr(unsafe.Pointer(&__func__96)))
+						libc.X__assert_fail(tls.TLS, __ccgo_ts+10793, __ccgo_ts+9987, int32(1622), uintptr(unsafe.Pointer(&__func__96)))
 					}
 					_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 					*(*int32)(unsafe.Add(unsafe.Pointer(&(*(*symbol)(__ccgo_ptr(bp + 56))).Fx), 0)) = (*symbol)(unsafe.Pointer((*(*value)(__ccgo_ptr(bp + 16))).Fsym)).Ffieldtag
@@ -15245,7 +15259,7 @@ restart:
 				} /* if */
 			} else {
 				if v2 = sym != libc.UintptrFromInt32(0); !v2 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+9979, int32(1630), uintptr(unsafe.Pointer(&__func__96)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+9987, int32(1630), uintptr(unsafe.Pointer(&__func__96)))
 				}
 				_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				if cursym != bp+56 {
@@ -15258,7 +15272,7 @@ restart:
 			return int32(TRUE)
 		} else { /* tok=='(' -> function(...) */
 			if v2 = tok == int32('('); !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+10801, __ccgo_ts+9979, int32(1639), uintptr(unsafe.Pointer(&__func__96)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+10809, __ccgo_ts+9987, int32(1639), uintptr(unsafe.Pointer(&__func__96)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			if sym == libc.UintptrFromInt32(0) || libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) != int32(iFUNCTN) && libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) != int32(iREFFUNC) {
@@ -15286,7 +15300,7 @@ restart:
 	} /* if */
 	if sym != libc.UintptrFromInt32(0) && libc.Int32FromUint8((*value)(unsafe.Pointer(lval1)).Fident) == int32(iFUNCTN) {
 		if v2 = libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iFUNCTN); !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+6744, __ccgo_ts+9979, int32(1664), uintptr(unsafe.Pointer(&__func__96)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+6744, __ccgo_ts+9987, int32(1664), uintptr(unsafe.Pointer(&__func__96)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if tls.state.sc_allowproccall != 0 {
@@ -15353,7 +15367,7 @@ func primary(tls *compilerContext, lval uintptr) (r int32) {
 		/* lastsymbol is char[sNAMEMAX+1], lex() should have truncated any symbol
 		 * to sNAMEMAX significant characters */
 		if v1 = libc.Xstrlen(tls.TLS, *(*uintptr)(__ccgo_ptr(bp + 16))) < uint64(64); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+10810, __ccgo_ts+9979, int32(1719), uintptr(unsafe.Pointer(&__func__97)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+10818, __ccgo_ts+9987, int32(1719), uintptr(unsafe.Pointer(&__func__97)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		libc.Xstrcpy(tls.TLS, uintptr(unsafe.Pointer(&tls.state.lastsymbol)), *(*uintptr)(__ccgo_ptr(bp + 16)))
@@ -15412,7 +15426,7 @@ func primary(tls *compilerContext, lval uintptr) (r int32) {
 			 * call" syntax. So assume that the symbol refers to a function.
 			 */
 			if v1 = tls.state.sc_status == int32(statFIRST); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+10839, __ccgo_ts+9979, int32(1768), uintptr(unsafe.Pointer(&__func__97)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+10847, __ccgo_ts+9987, int32(1768), uintptr(unsafe.Pointer(&__func__97)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			sym = fetchfunc(tls, *(*uintptr)(__ccgo_ptr(bp + 16)), 0)
@@ -15421,11 +15435,11 @@ func primary(tls *compilerContext, lval uintptr) (r int32) {
 			} /* insufficient memory */
 		} /* if */
 		if v1 = sym != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+9979, int32(1773), uintptr(unsafe.Pointer(&__func__97)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+9987, int32(1773), uintptr(unsafe.Pointer(&__func__97)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if v1 = libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iFUNCTN) || libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iREFFUNC); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+10860, __ccgo_ts+9979, int32(1774), uintptr(unsafe.Pointer(&__func__97)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+10868, __ccgo_ts+9987, int32(1774), uintptr(unsafe.Pointer(&__func__97)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		(*value)(unsafe.Pointer(lval)).Fsym = sym
@@ -15464,7 +15478,7 @@ func setdefarray(tls *compilerContext, string1 uintptr, size cell, array_sz cell
 	 */
 	/* check whether to dump the default array */
 	if v1 = dataaddr != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+10904, __ccgo_ts+9979, int32(1806), uintptr(unsafe.Pointer(&__func__98)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+10912, __ccgo_ts+9987, int32(1806), uintptr(unsafe.Pointer(&__func__98)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if tls.state.sc_status == int32(statWRITE) && *(*cell)(__ccgo_ptr(dataaddr)) < 0 {
@@ -15501,7 +15515,7 @@ func setdefarray(tls *compilerContext, string1 uintptr, size cell, array_sz cell
 		 * in the declaration), "size" is the size of the default array data.
 		 */
 		if v1 = array_sz >= size; !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+10919, __ccgo_ts+9979, int32(1831), uintptr(unsafe.Pointer(&__func__98)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+10927, __ccgo_ts+9987, int32(1831), uintptr(unsafe.Pointer(&__func__98)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		modheap(tls, libc.Int32FromUint64(libc.Uint64FromInt32(array_sz)*uint64(4)))
@@ -15537,11 +15551,11 @@ func checktag(tls *compilerContext, tags uintptr, numtags int32, exprtag int32) 
 	var v1 bool
 	_, _ = i, v1
 	if v1 = tags != uintptr(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+10934, __ccgo_ts+9979, int32(1853), uintptr(unsafe.Pointer(&__func__99)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+10942, __ccgo_ts+9987, int32(1853), uintptr(unsafe.Pointer(&__func__99)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = numtags > 0; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+4949, __ccgo_ts+9979, int32(1854), uintptr(unsafe.Pointer(&__func__99)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+4949, __ccgo_ts+9987, int32(1854), uintptr(unsafe.Pointer(&__func__99)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	i = 0
@@ -15601,7 +15615,7 @@ func callfunction(tls *compilerContext, sym uintptr, lval_result uintptr, matchp
 		Fname: [64]uint8{},
 	}
 	if v1 = sym != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+9979, int32(1892), uintptr(unsafe.Pointer(&__func__100)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+9987, int32(1892), uintptr(unsafe.Pointer(&__func__100)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	(*value)(unsafe.Pointer(lval_result)).Fident = uint8(iEXPRESSION) /* preset, may be changed later */
@@ -15610,7 +15624,7 @@ func callfunction(tls *compilerContext, sym uintptr, lval_result uintptr, matchp
 	/* check whether this is a function that returns an array */
 	symret = finddepend(tls, sym)
 	if v1 = symret == libc.UintptrFromInt32(0) || libc.Int32FromUint8((*symbol)(unsafe.Pointer(symret)).Fident) == int32(iREFARRAY); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+10942, __ccgo_ts+9979, int32(1898), uintptr(unsafe.Pointer(&__func__100)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+10950, __ccgo_ts+9987, int32(1898), uintptr(unsafe.Pointer(&__func__100)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if symret != libc.UintptrFromInt32(0) {
@@ -15619,7 +15633,7 @@ func callfunction(tls *compilerContext, sym uintptr, lval_result uintptr, matchp
 		 */
 		retsize = array_totalsize(tls, symret)
 		if v1 = retsize > 0; !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+10983, __ccgo_ts+9979, int32(1905), uintptr(unsafe.Pointer(&__func__100)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+10991, __ccgo_ts+9987, int32(1905), uintptr(unsafe.Pointer(&__func__100)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		modheap(tls, libc.Int32FromUint64(libc.Uint64FromInt32(retsize)*uint64(4))) /* address is in ALT */
@@ -15632,12 +15646,12 @@ func callfunction(tls *compilerContext, sym uintptr, lval_result uintptr, matchp
 	locheap = tls.state.decl_heap
 	tls.state.nesting = tls.state.nesting + 1
 	if v1 = tls.state.nest_stkusage >= 0; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+10993, __ccgo_ts+9979, int32(1916), uintptr(unsafe.Pointer(&__func__100)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+11001, __ccgo_ts+9987, int32(1916), uintptr(unsafe.Pointer(&__func__100)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if tls.state.nesting == int32(1) {
 		if v1 = tls.state.nest_stkusage == 0; !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+11010, __ccgo_ts+9979, int32(1919), uintptr(unsafe.Pointer(&__func__100)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+11018, __ccgo_ts+9987, int32(1919), uintptr(unsafe.Pointer(&__func__100)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	}
@@ -15653,7 +15667,7 @@ func callfunction(tls *compilerContext, sym uintptr, lval_result uintptr, matchp
 	/* run through the arguments */
 	arg = *(*uintptr)(unsafe.Pointer(sym + 120))
 	if v1 = arg != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+11027, __ccgo_ts+9979, int32(1929), uintptr(unsafe.Pointer(&__func__100)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+11035, __ccgo_ts+9987, int32(1929), uintptr(unsafe.Pointer(&__func__100)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	stgmark(tls, uint8(sSTARTREORDER2))
@@ -15737,14 +15751,14 @@ func callfunction(tls *compilerContext, sym uintptr, lval_result uintptr, matchp
 					/* always pass by reference */
 					if libc.Int32FromUint8((*(*value)(__ccgo_ptr(bp))).Fident) == int32(iVARIABLE) || libc.Int32FromUint8((*(*value)(__ccgo_ptr(bp))).Fident) == int32(iREFERENCE) {
 						if v1 = (*(*value)(__ccgo_ptr(bp))).Fsym != libc.UintptrFromInt32(0); !v1 {
-							libc.X__assert_fail(tls.TLS, __ccgo_ts+11037, __ccgo_ts+9979, int32(2003), uintptr(unsafe.Pointer(&__func__100)))
+							libc.X__assert_fail(tls.TLS, __ccgo_ts+11045, __ccgo_ts+9987, int32(2003), uintptr(unsafe.Pointer(&__func__100)))
 						}
 						_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 						if int32((*symbol)(unsafe.Pointer((*(*value)(__ccgo_ptr(bp))).Fsym)).Fusage)&int32(uCONST2) != 0 && libc.Int32FromUint8((*(*arginfo)(__ccgo_ptr(arg + uintptr(argidx)*160))).Fusage)&int32(uCONST2) == 0 {
 							/* treat a "const" variable passed to a function with a non-const
 							 * "variable argument flist" as a constant here */
 							if v1 = lvalue != 0; !v1 {
-								libc.X__assert_fail(tls.TLS, __ccgo_ts+11052, __ccgo_ts+9979, int32(2007), uintptr(unsafe.Pointer(&__func__100)))
+								libc.X__assert_fail(tls.TLS, __ccgo_ts+11060, __ccgo_ts+9987, int32(2007), uintptr(unsafe.Pointer(&__func__100)))
 							}
 							_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 							rvalue(tls, bp)  /* get value in PRI */
@@ -15793,7 +15807,7 @@ func callfunction(tls *compilerContext, sym uintptr, lval_result uintptr, matchp
 					} /* get value (direct or indirect) */
 					/* otherwise, the expression result is already in PRI */
 					if v1 = (*(*arginfo)(__ccgo_ptr(arg + uintptr(argidx)*160))).Fnumtags > 0; !v1 {
-						libc.X__assert_fail(tls.TLS, __ccgo_ts+11059, __ccgo_ts+9979, int32(2047), uintptr(unsafe.Pointer(&__func__100)))
+						libc.X__assert_fail(tls.TLS, __ccgo_ts+11067, __ccgo_ts+9987, int32(2047), uintptr(unsafe.Pointer(&__func__100)))
 					}
 					_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 					check_userop__ccgo_gp(tls, libc.UintptrFromInt32(0), (*(*value)(__ccgo_ptr(bp))).Ftag, *(*int32)(__ccgo_ptr((*(*arginfo)(__ccgo_ptr(arg + uintptr(argidx)*160))).Ftags)), int32(2), libc.UintptrFromInt32(0), __ccgo_ptr(bp+12))
@@ -15814,7 +15828,7 @@ func callfunction(tls *compilerContext, sym uintptr, lval_result uintptr, matchp
 					if libc.Int32FromUint8((*(*value)(__ccgo_ptr(bp))).Fident) == int32(iVARIABLE) || libc.Int32FromUint8((*(*value)(__ccgo_ptr(bp))).Fident) == int32(iREFERENCE) {
 						if lvalue != 0 {
 							if v1 = (*(*value)(__ccgo_ptr(bp))).Fsym != libc.UintptrFromInt32(0); !v1 {
-								libc.X__assert_fail(tls.TLS, __ccgo_ts+11037, __ccgo_ts+9979, int32(2062), uintptr(unsafe.Pointer(&__func__100)))
+								libc.X__assert_fail(tls.TLS, __ccgo_ts+11045, __ccgo_ts+9987, int32(2062), uintptr(unsafe.Pointer(&__func__100)))
 							}
 							_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 							address(tls, (*(*value)(__ccgo_ptr(bp))).Fsym, int32(sPRI))
@@ -15854,7 +15868,7 @@ func callfunction(tls *compilerContext, sym uintptr, lval_result uintptr, matchp
 						} else {
 							if *(*int32)(__ccgo_ptr(arg + uintptr(argidx)*160 + 84)) != 0 {
 								if v1 = *(*int32)(__ccgo_ptr(arg + uintptr(argidx)*160 + 84)) > 0; !v1 {
-									libc.X__assert_fail(tls.TLS, __ccgo_ts+11081, __ccgo_ts+9979, int32(2097), uintptr(unsafe.Pointer(&__func__100)))
+									libc.X__assert_fail(tls.TLS, __ccgo_ts+11089, __ccgo_ts+9987, int32(2097), uintptr(unsafe.Pointer(&__func__100)))
 								}
 								_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 								if libc.Int32FromUint8((*(*value)(__ccgo_ptr(bp))).Fident) == int32(iARRAYCELL) {
@@ -15863,7 +15877,7 @@ func callfunction(tls *compilerContext, sym uintptr, lval_result uintptr, matchp
 									} /* array sizes must match */
 								} else {
 									if v1 = (*(*value)(__ccgo_ptr(bp))).Fconstval != 0; !v1 {
-										libc.X__assert_fail(tls.TLS, __ccgo_ts+11102, __ccgo_ts+9979, int32(2102), uintptr(unsafe.Pointer(&__func__100)))
+										libc.X__assert_fail(tls.TLS, __ccgo_ts+11110, __ccgo_ts+9987, int32(2102), uintptr(unsafe.Pointer(&__func__100)))
 									}
 									_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* literal array must have a size */
 									/* A literal array must have exactly the same size as the
@@ -15880,7 +15894,7 @@ func callfunction(tls *compilerContext, sym uintptr, lval_result uintptr, matchp
 							/* save array size, for default values with uSIZEOF flag */
 							array_sz = (*(*value)(__ccgo_ptr(bp))).Fconstval
 							if v1 = array_sz != 0; !v1 {
-								libc.X__assert_fail(tls.TLS, __ccgo_ts+11119, __ccgo_ts+9979, int32(2115), uintptr(unsafe.Pointer(&__func__100)))
+								libc.X__assert_fail(tls.TLS, __ccgo_ts+11127, __ccgo_ts+9987, int32(2115), uintptr(unsafe.Pointer(&__func__100)))
 							}
 							_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* literal array must have a size */
 							if array_sz < 0 {
@@ -15892,7 +15906,7 @@ func callfunction(tls *compilerContext, sym uintptr, lval_result uintptr, matchp
 						sym1 = (*(*value)(__ccgo_ptr(bp))).Fsym
 						level = 0
 						if v1 = sym1 != libc.UintptrFromInt32(0); !v1 {
-							libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+9979, int32(2123), uintptr(unsafe.Pointer(&__func__100)))
+							libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+9987, int32(2123), uintptr(unsafe.Pointer(&__func__100)))
 						}
 						_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 						if int32((*(*struct {
@@ -15909,7 +15923,7 @@ func callfunction(tls *compilerContext, sym uintptr, lval_result uintptr, matchp
 							Flevel  int16
 						})(unsafe.Pointer(sym1 + 120))).Flevel) > 0 {
 							if v1 = int32(level) < int32(sDIMEN_MAX); !v1 {
-								libc.X__assert_fail(tls.TLS, __ccgo_ts+11131, __ccgo_ts+9979, int32(2130), uintptr(unsafe.Pointer(&__func__100)))
+								libc.X__assert_fail(tls.TLS, __ccgo_ts+11139, __ccgo_ts+9987, int32(2130), uintptr(unsafe.Pointer(&__func__100)))
 							}
 							_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 							if *(*int32)(__ccgo_ptr(arg + uintptr(argidx)*160 + 84 + uintptr(level)*4)) != 0 && (*(*struct {
@@ -15928,18 +15942,18 @@ func callfunction(tls *compilerContext, sym uintptr, lval_result uintptr, matchp
 							})(unsafe.Pointer(sym1 + 120))).Flength, level)
 							sym1 = finddepend(tls, sym1)
 							if v1 = sym1 != libc.UintptrFromInt32(0); !v1 {
-								libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+9979, int32(2137), uintptr(unsafe.Pointer(&__func__100)))
+								libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+9987, int32(2137), uintptr(unsafe.Pointer(&__func__100)))
 							}
 							_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 							level = level + 1
 						} /* if */
 						/* the last dimension is checked too, again, unless it is zero */
 						if v1 = int32(level) < int32(sDIMEN_MAX); !v1 {
-							libc.X__assert_fail(tls.TLS, __ccgo_ts+11131, __ccgo_ts+9979, int32(2141), uintptr(unsafe.Pointer(&__func__100)))
+							libc.X__assert_fail(tls.TLS, __ccgo_ts+11139, __ccgo_ts+9987, int32(2141), uintptr(unsafe.Pointer(&__func__100)))
 						}
 						_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 						if v1 = sym1 != libc.UintptrFromInt32(0); !v1 {
-							libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+9979, int32(2142), uintptr(unsafe.Pointer(&__func__100)))
+							libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+9987, int32(2142), uintptr(unsafe.Pointer(&__func__100)))
 						}
 						_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 						if *(*int32)(__ccgo_ptr(arg + uintptr(argidx)*160 + 84 + uintptr(level)*4)) != 0 && (*(*struct {
@@ -15973,7 +15987,7 @@ func callfunction(tls *compilerContext, sym uintptr, lval_result uintptr, matchp
 				tls.state.nest_stkusage = tls.state.nest_stkusage + 1
 			} /* if */
 			if v1 = libc.Int32FromUint8((*(*[127]uint8)(__ccgo_ptr(bp + 32)))[argpos]) != int32(ARG_UNHANDLED); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+11148, __ccgo_ts+9979, int32(2162), uintptr(unsafe.Pointer(&__func__100)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+11156, __ccgo_ts+9987, int32(2162), uintptr(unsafe.Pointer(&__func__100)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			nargs = nargs + 1
@@ -16008,7 +16022,7 @@ func callfunction(tls *compilerContext, sym uintptr, lval_result uintptr, matchp
 		 */
 		if libc.Int32FromUint8((*(*arginfo)(__ccgo_ptr(arg + uintptr(argidx)*160))).Fhasdefault)&int32(uSIZEOF) != 0 || libc.Int32FromUint8((*(*arginfo)(__ccgo_ptr(arg + uintptr(argidx)*160))).Fhasdefault)&int32(uTAGOF) != 0 {
 			if v1 = libc.Int32FromUint8((*(*arginfo)(__ccgo_ptr(arg + uintptr(argidx)*160))).Fident) == int32(iVARIABLE); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+11179, __ccgo_ts+9979, int32(2186), uintptr(unsafe.Pointer(&__func__100)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+11187, __ccgo_ts+9987, int32(2186), uintptr(unsafe.Pointer(&__func__100)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			goto _21
@@ -16024,7 +16038,7 @@ func callfunction(tls *compilerContext, sym uintptr, lval_result uintptr, matchp
 					} /* if */
 					/* keep the lengths of all dimensions of a multi-dimensional default array */
 					if v1 = (*(*arginfo)(__ccgo_ptr(arg + uintptr(argidx)*160))).Fnumdim > 0; !v1 {
-						libc.X__assert_fail(tls.TLS, __ccgo_ts+11208, __ccgo_ts+9979, int32(2204), uintptr(unsafe.Pointer(&__func__100)))
+						libc.X__assert_fail(tls.TLS, __ccgo_ts+11216, __ccgo_ts+9987, int32(2204), uintptr(unsafe.Pointer(&__func__100)))
 					}
 					_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 					if (*(*arginfo)(__ccgo_ptr(arg + uintptr(argidx)*160))).Fnumdim == int32(1) {
@@ -16036,7 +16050,7 @@ func callfunction(tls *compilerContext, sym uintptr, lval_result uintptr, matchp
 								break
 							}
 							if v1 = int32(level1) < int32(sDIMEN_MAX); !v1 {
-								libc.X__assert_fail(tls.TLS, __ccgo_ts+11131, __ccgo_ts+9979, int32(2209), uintptr(unsafe.Pointer(&__func__100)))
+								libc.X__assert_fail(tls.TLS, __ccgo_ts+11139, __ccgo_ts+9987, int32(2209), uintptr(unsafe.Pointer(&__func__100)))
 							}
 							_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 							append_constval(tls, bp+160, arg+uintptr(argidx)*160, *(*int32)(__ccgo_ptr(arg + uintptr(argidx)*160 + 84 + uintptr(level1)*4)), level1)
@@ -16057,12 +16071,12 @@ func callfunction(tls *compilerContext, sym uintptr, lval_result uintptr, matchp
 					dummytag = *(*int32)(__ccgo_ptr((*(*arginfo)(__ccgo_ptr(arg + uintptr(argidx)*160))).Ftags))
 					ldconst(tls, *(*cell)(unsafe.Pointer(arg + uintptr(argidx)*160 + 128)), int32(sPRI))
 					if v1 = (*(*arginfo)(__ccgo_ptr(arg + uintptr(argidx)*160))).Fnumtags > 0; !v1 {
-						libc.X__assert_fail(tls.TLS, __ccgo_ts+11059, __ccgo_ts+9979, int32(2222), uintptr(unsafe.Pointer(&__func__100)))
+						libc.X__assert_fail(tls.TLS, __ccgo_ts+11067, __ccgo_ts+9987, int32(2222), uintptr(unsafe.Pointer(&__func__100)))
 					}
 					_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 					check_userop__ccgo_gp(tls, libc.UintptrFromInt32(0), (*(*arginfo)(__ccgo_ptr(arg + uintptr(argidx)*160))).Fdefvalue_tag, *(*int32)(__ccgo_ptr((*(*arginfo)(__ccgo_ptr(arg + uintptr(argidx)*160))).Ftags)), int32(2), libc.UintptrFromInt32(0), unsafe.Pointer(&dummytag))
 					if v1 = dummytag == *(*int32)(__ccgo_ptr((*(*arginfo)(__ccgo_ptr(arg + uintptr(argidx)*160))).Ftags)); !v1 {
-						libc.X__assert_fail(tls.TLS, __ccgo_ts+11229, __ccgo_ts+9979, int32(2224), uintptr(unsafe.Pointer(&__func__100)))
+						libc.X__assert_fail(tls.TLS, __ccgo_ts+11237, __ccgo_ts+9987, int32(2224), uintptr(unsafe.Pointer(&__func__100)))
 					}
 					_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				}
@@ -16095,12 +16109,12 @@ func callfunction(tls *compilerContext, sym uintptr, lval_result uintptr, matchp
 		} /* already seen and handled this argument */
 		stgmark(tls, libc.Uint8FromInt32(libc.Int32FromInt32(sEXPRSTART2)+argidx)) /* mark beginning of new expression in stage */
 		if v1 = libc.Int32FromUint8((*(*arginfo)(__ccgo_ptr(arg + uintptr(argidx)*160))).Fident) == int32(iVARIABLE); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+11179, __ccgo_ts+9979, int32(2245), uintptr(unsafe.Pointer(&__func__100)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+11187, __ccgo_ts+9987, int32(2245), uintptr(unsafe.Pointer(&__func__100)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* if "sizeof", must be single cell */
 		/* if unseen, must be "sizeof" or "tagof" */
 		if v1 = libc.Int32FromUint8((*(*arginfo)(__ccgo_ptr(arg + uintptr(argidx)*160))).Fhasdefault)&int32(uSIZEOF) != 0 || libc.Int32FromUint8((*(*arginfo)(__ccgo_ptr(arg + uintptr(argidx)*160))).Fhasdefault)&int32(uTAGOF) != 0; !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+11259, __ccgo_ts+9979, int32(2247), uintptr(unsafe.Pointer(&__func__100)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+11267, __ccgo_ts+9987, int32(2247), uintptr(unsafe.Pointer(&__func__100)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if libc.Int32FromUint8((*(*arginfo)(__ccgo_ptr(arg + uintptr(argidx)*160))).Fhasdefault)&int32(uSIZEOF) != 0 {
@@ -16185,7 +16199,7 @@ func callfunction(tls *compilerContext, sym uintptr, lval_result uintptr, matchp
 	 * heap that caused by expressions in the function arguments)
 	 */
 	if v1 = tls.state.decl_heap >= locheap; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+10304, __ccgo_ts+9979, int32(2322), uintptr(unsafe.Pointer(&__func__100)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+10312, __ccgo_ts+9987, int32(2322), uintptr(unsafe.Pointer(&__func__100)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	modheap(tls, libc.Int32FromUint64(libc.Uint64FromInt32(locheap-tls.state.decl_heap)*uint64(4))) /* remove heap space, so negative delta */
@@ -16307,7 +16321,7 @@ func constant(tls *compilerContext, lval uintptr) (r int32) {
 							/* cannot call constexpr() here, because "staging" is already turned
 							 * on at this point */
 							if v2 = tls.state.staging != 0; !v2 {
-								libc.X__assert_fail(tls.TLS, __ccgo_ts+3444, __ccgo_ts+9979, int32(2419), uintptr(unsafe.Pointer(&__func__101)))
+								libc.X__assert_fail(tls.TLS, __ccgo_ts+3444, __ccgo_ts+9987, int32(2419), uintptr(unsafe.Pointer(&__func__101)))
 							}
 							_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 							stgget(tls, bp, bp+8) /* mark position in code generator */
@@ -16374,12 +16388,12 @@ func writeleader(tls *compilerContext, root uintptr) {
 	var _ /* lbl_default at bp+0 */ [64]uint8
 	_, _, _, _, _, _, _, _, _, _ = fsa, fsa_id, lbl_nostate, lbl_table, listid, state, statecount, stlist, sym, v1
 	if v1 = tls.state.code_idx == 0; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+11337, __ccgo_ts+11349, int32(46), uintptr(unsafe.Pointer(&__func__102)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+11345, __ccgo_ts+11357, int32(46), uintptr(unsafe.Pointer(&__func__102)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	begcseg(tls)
-	stgwrite(tls, __ccgo_ts+11355)
-	stgwrite(tls, __ccgo_ts+11376)
+	stgwrite(tls, __ccgo_ts+11363)
+	stgwrite(tls, __ccgo_ts+11384)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))) /* calculate code length */
 	/* check whether there are any functions that have states */
 	sym = (*symbol)(unsafe.Pointer(root)).Fnext
@@ -16399,10 +16413,10 @@ func writeleader(tls *compilerContext, root uintptr) {
 		return
 	} /* no function has states, nothing to do next */
 	/* generate an error function that is called for an undefined state */
-	stgwrite(tls, __ccgo_ts+11385)
+	stgwrite(tls, __ccgo_ts+11393)
 	lbl_nostate = getlabel(tls)
 	setlabel(tls, lbl_nostate)
-	stgwrite(tls, __ccgo_ts+11441)
+	stgwrite(tls, __ccgo_ts+11449)
 	outval(tls, int32(AMX_ERR_INVSTATE), int32(TRUE))
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))) /* calculate code length */
 	/* write the "state-selectors" table with all automatons (update the
@@ -16410,7 +16424,7 @@ func writeleader(tls *compilerContext, root uintptr) {
 	 * each automaton state-selector variable)
 	 */
 	if v1 = tls.state.glb_declared == 0; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+11448, __ccgo_ts+11349, int32(72), uintptr(unsafe.Pointer(&__func__102)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+11456, __ccgo_ts+11357, int32(72), uintptr(unsafe.Pointer(&__func__102)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	begdseg(tls)
@@ -16420,7 +16434,7 @@ func writeleader(tls *compilerContext, root uintptr) {
 			break
 		}
 		defstorage(tls)
-		stgwrite(tls, __ccgo_ts+11464)
+		stgwrite(tls, __ccgo_ts+11472)
 		if libc.Xstrlen(tls.TLS, fsa+8) == uint64(0) {
 			stgwrite(tls, __ccgo_ts+6162)
 		} else {
@@ -16444,12 +16458,12 @@ func writeleader(tls *compilerContext, root uintptr) {
 		if libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iFUNCTN) && int32((*symbol)(unsafe.Pointer(sym)).Fusage)&int32(uREAD) != 0 && (*symbol)(unsafe.Pointer(sym)).Fstates != libc.UintptrFromInt32(0) {
 			stlist = (*constvalue)(unsafe.Pointer((*symbol)(unsafe.Pointer(sym)).Fstates)).Fnext
 			if v1 = stlist != libc.UintptrFromInt32(0); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+6144, __ccgo_ts+11349, int32(91), uintptr(unsafe.Pointer(&__func__102)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+6144, __ccgo_ts+11357, int32(91), uintptr(unsafe.Pointer(&__func__102)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* there should be at least one state item */
 			listid = int32((*constvalue)(unsafe.Pointer(stlist)).Findex)
 			if v1 = listid == -int32(1) || listid > 0; !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+11479, __ccgo_ts+11349, int32(93), uintptr(unsafe.Pointer(&__func__102)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+11487, __ccgo_ts+11357, int32(93), uintptr(unsafe.Pointer(&__func__102)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			if listid == -int32(1) && (*constvalue)(unsafe.Pointer(stlist)).Fnext != libc.UintptrFromInt32(0) {
@@ -16459,7 +16473,7 @@ func writeleader(tls *compilerContext, root uintptr) {
 			} /* if */
 			if listid == -int32(1) {
 				/* first index is the fallback, there is no second... */
-				libc.Xstrcpy(tls.TLS, stlist+8, __ccgo_ts+8933) /* insert dummy label number */
+				libc.Xstrcpy(tls.TLS, stlist+8, __ccgo_ts+8941) /* insert dummy label number */
 				/* this is an error, but we postpone adding the error message until the
 				 * function definition
 				 */
@@ -16472,7 +16486,7 @@ func writeleader(tls *compilerContext, root uintptr) {
 					break
 				}
 				if v1 = libc.Xstrlen(tls.TLS, stlist+8) == uint64(0); !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+11502, __ccgo_ts+11349, int32(109), uintptr(unsafe.Pointer(&__func__102)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+11510, __ccgo_ts+11357, int32(109), uintptr(unsafe.Pointer(&__func__102)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				libc.Xstrcpy(tls.TLS, stlist+8, itoh(tls, libc.Uint32FromInt32(getlabel(tls))))
@@ -16487,12 +16501,12 @@ func writeleader(tls *compilerContext, root uintptr) {
 			(*symbol)(unsafe.Pointer(sym)).Faddr = tls.state.code_idx /* fix the function address now */
 			/* get automaton id for this function */
 			if v1 = listid > 0; !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+11526, __ccgo_ts+11349, int32(116), uintptr(unsafe.Pointer(&__func__102)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+11534, __ccgo_ts+11357, int32(116), uintptr(unsafe.Pointer(&__func__102)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			fsa_id = state_getfsa(tls, listid)
 			if v1 = fsa_id >= 0; !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+11535, __ccgo_ts+11349, int32(118), uintptr(unsafe.Pointer(&__func__102)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+11543, __ccgo_ts+11357, int32(118), uintptr(unsafe.Pointer(&__func__102)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* automaton 0 exists */
 			fsa = automaton_findid(tls, fsa_id)
@@ -16508,7 +16522,7 @@ func writeleader(tls *compilerContext, root uintptr) {
 				}
 				if int32((*constvalue)(unsafe.Pointer(stlist)).Findex) == -int32(1) {
 					if v1 = libc.Xstrlen(tls.TLS, stlist+8) < uint64(64); !v1 {
-						libc.X__assert_fail(tls.TLS, __ccgo_ts+11545, __ccgo_ts+11349, int32(127), uintptr(unsafe.Pointer(&__func__102)))
+						libc.X__assert_fail(tls.TLS, __ccgo_ts+11553, __ccgo_ts+11357, int32(127), uintptr(unsafe.Pointer(&__func__102)))
 					}
 					_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 					libc.Xstrcpy(tls.TLS, bp, stlist+8)
@@ -16521,9 +16535,9 @@ func writeleader(tls *compilerContext, root uintptr) {
 				stlist = (*constvalue)(unsafe.Pointer(stlist)).Fnext
 			} /* for */
 			/* generate a stub entry for the functions */
-			stgwrite(tls, __ccgo_ts+11585)
+			stgwrite(tls, __ccgo_ts+11593)
 			outval(tls, (*constvalue)(unsafe.Pointer(fsa)).Fvalue, FALSE)
-			stgwrite(tls, __ccgo_ts+11596)
+			stgwrite(tls, __ccgo_ts+11604)
 			stgwrite(tls, sym+16)
 			stgwrite(tls, __ccgo_ts+134)
 			tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))) /* calculate code length */
@@ -16587,12 +16601,12 @@ func writetrailer(tls *compilerContext) {
 	var v1 bool
 	_ = v1
 	if v1 = libc.Uint64FromInt32(tls.state.sc_dataalign)%(libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)) == uint64(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+11600, __ccgo_ts+11349, int32(173), uintptr(unsafe.Pointer(&__func__103)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+11608, __ccgo_ts+11357, int32(173), uintptr(unsafe.Pointer(&__func__103)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* alignment must be a multiple of
 	 * the opcode size */
 	if v1 = tls.state.sc_dataalign != 0; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+11631, __ccgo_ts+11349, int32(175), uintptr(unsafe.Pointer(&__func__103)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+11639, __ccgo_ts+11357, int32(175), uintptr(unsafe.Pointer(&__func__103)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	/* pad code to align data segment */
@@ -16604,22 +16618,22 @@ func writetrailer(tls *compilerContext) {
 	} /* if */
 	/* pad data segment to align the stack and the heap */
 	if v1 = tls.state.litidx == 0; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3326, __ccgo_ts+11349, int32(185), uintptr(unsafe.Pointer(&__func__103)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3326, __ccgo_ts+11357, int32(185), uintptr(unsafe.Pointer(&__func__103)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* literal queue should have been emptied */
 	if v1 = libc.Uint64FromInt32(tls.state.sc_dataalign)%uint64(4) == uint64(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+11647, __ccgo_ts+11349, int32(186), uintptr(unsafe.Pointer(&__func__103)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+11655, __ccgo_ts+11357, int32(186), uintptr(unsafe.Pointer(&__func__103)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if libc.Uint64FromInt32(tls.state.glb_declared)*uint64(4)%libc.Uint64FromInt32(tls.state.sc_dataalign) != uint64(0) {
 		begdseg(tls)
 		defstorage(tls)
 		for libc.Uint64FromInt32(tls.state.glb_declared)*uint64(4)%libc.Uint64FromInt32(tls.state.sc_dataalign) != uint64(0) {
-			stgwrite(tls, __ccgo_ts+11680)
+			stgwrite(tls, __ccgo_ts+11688)
 			tls.state.glb_declared = tls.state.glb_declared + 1
 		} /* while */
 	} /* if */
-	stgwrite(tls, __ccgo_ts+11683) /* write stack size (align stack top) */
+	stgwrite(tls, __ccgo_ts+11691) /* write stack size (align stack top) */
 	outval(tls, tls.state.sc_stksize-tls.state.sc_stksize%tls.state.sc_dataalign, int32(TRUE))
 }
 
@@ -16640,7 +16654,7 @@ var __func__103 = [13]uint8{'w', 'r', 'i', 't', 'e', 't', 'r', 'a', 'i', 'l', 'e
 func begcseg(tls *compilerContext) {
 	if tls.state.curseg != int32(sIN_CSEG) {
 		stgwrite(tls, __ccgo_ts+134)
-		stgwrite(tls, __ccgo_ts+11693)
+		stgwrite(tls, __ccgo_ts+11701)
 		outval(tls, tls.state.code_idx, int32(TRUE))
 		tls.state.curseg = int32(sIN_CSEG)
 	} /* endif */
@@ -16656,7 +16670,7 @@ func begcseg(tls *compilerContext) {
 func begdseg(tls *compilerContext) {
 	if tls.state.curseg != int32(sIN_DSEG) {
 		stgwrite(tls, __ccgo_ts+134)
-		stgwrite(tls, __ccgo_ts+11701)
+		stgwrite(tls, __ccgo_ts+11709)
 		outval(tls, tls.state.glb_declared-tls.state.litidx, int32(TRUE))
 		tls.state.curseg = int32(sIN_DSEG)
 	} /* if */
@@ -16668,7 +16682,7 @@ func setline(tls *compilerContext, chkbounds int32) {
 		 * because earlier versions of Small/Pawn have an incompatible version of the
 		 * line opcode
 		 */
-		stgwrite(tls, __ccgo_ts+11709)
+		stgwrite(tls, __ccgo_ts+11717)
 		outval(tls, tls.state.code_idx, int32(TRUE))
 		tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))
 	} /* if */
@@ -16679,7 +16693,7 @@ func setfiledirect(tls *compilerContext, name uintptr) {
 	_ = v1
 	if tls.state.sc_status == int32(statFIRST) && tls.state.sc_listing != 0 {
 		if v1 = name != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+4351, __ccgo_ts+11349, int32(251), uintptr(unsafe.Pointer(&__func__104)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+4351, __ccgo_ts+11357, int32(251), uintptr(unsafe.Pointer(&__func__104)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		pc_writeasm(tls, tls.state.outf, __ccgo_ts+127)
@@ -16695,7 +16709,7 @@ func setlinedirect(tls *compilerContext, line int32) {
 	defer tls.Free(64)
 	var _ /* string at bp+0 */ [40]uint8
 	if tls.state.sc_status == int32(statFIRST) && tls.state.sc_listing != 0 {
-		libc.Xsprintf(tls.TLS, bp, __ccgo_ts+11719, libc.VaList(bp+48, line))
+		libc.Xsprintf(tls.TLS, bp, __ccgo_ts+11727, libc.VaList(bp+48, line))
 		pc_writeasm(tls, tls.state.outf, bp)
 	} /* if */
 }
@@ -16710,10 +16724,10 @@ func setlabel(tls *compilerContext, number int32) {
 	var v1 bool
 	_ = v1
 	if v1 = number >= 0; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+11729, __ccgo_ts+11349, int32(273), uintptr(unsafe.Pointer(&__func__105)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+11737, __ccgo_ts+11357, int32(273), uintptr(unsafe.Pointer(&__func__105)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
-	stgwrite(tls, __ccgo_ts+11739)
+	stgwrite(tls, __ccgo_ts+11747)
 	stgwrite(tls, itoh(tls, libc.Uint32FromInt32(number)))
 	/* To assist verification of the assembled code, put the address of the
 	 * label as a comment. However, labels that occur inside an expression
@@ -16721,7 +16735,7 @@ func setlabel(tls *compilerContext, number int32) {
 	 * address only if it is known to accurate.
 	 */
 	if !(tls.state.staging != 0) {
-		stgwrite(tls, __ccgo_ts+11742)
+		stgwrite(tls, __ccgo_ts+11750)
 		outval(tls, tls.state.code_idx, FALSE)
 	} /* if */
 	stgwrite(tls, __ccgo_ts+134)
@@ -16740,21 +16754,21 @@ func markexpr(tls *compilerContext, type1 optmark, name uintptr, offset cell) {
 	_ = v1
 	switch type1 {
 	case int32(sEXPR):
-		stgwrite(tls, __ccgo_ts+11747)
-	case int32(sPARM):
 		stgwrite(tls, __ccgo_ts+11755)
+	case int32(sPARM):
+		stgwrite(tls, __ccgo_ts+11763)
 	case int32(sLDECL):
 		if v1 = name != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+4351, __ccgo_ts+11349, int32(302), uintptr(unsafe.Pointer(&__func__106)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+4351, __ccgo_ts+11357, int32(302), uintptr(unsafe.Pointer(&__func__106)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
-		stgwrite(tls, __ccgo_ts+11763)
+		stgwrite(tls, __ccgo_ts+11771)
 		stgwrite(tls, name)
 		stgwrite(tls, __ccgo_ts+3077)
 		outval(tls, offset, int32(TRUE))
 	default:
 		if v1 = libc.Bool(0 != 0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+8933, __ccgo_ts+11349, int32(309), uintptr(unsafe.Pointer(&__func__106)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+8941, __ccgo_ts+11357, int32(309), uintptr(unsafe.Pointer(&__func__106)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	} /* switch */
@@ -16772,10 +16786,10 @@ func startfunc(tls *compilerContext, fname uintptr) {
 	bp := tls.Alloc(144)
 	defer tls.Free(144)
 	var _ /* symname at bp+0 */ [142]uint8
-	stgwrite(tls, __ccgo_ts+11771)
+	stgwrite(tls, __ccgo_ts+11779)
 	if tls.state.sc_asmfile != 0 {
 		funcdisplayname(tls, bp, fname)
-		stgwrite(tls, __ccgo_ts+11596)
+		stgwrite(tls, __ccgo_ts+11604)
 		stgwrite(tls, bp)
 	} /* if */
 	stgwrite(tls, __ccgo_ts+134)
@@ -16820,22 +16834,22 @@ func alignframe(tls *compilerContext, numbytes int32) {
 		i = i + 1
 	}
 	if v2 = count == int32(1); !v2 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+11777, __ccgo_ts+11349, int32(354), uintptr(unsafe.Pointer(&__func__107)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+11785, __ccgo_ts+11357, int32(354), uintptr(unsafe.Pointer(&__func__107)))
 	}
 	_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
-	stgwrite(tls, __ccgo_ts+11786) /* get STK in PRI */
-	stgwrite(tls, __ccgo_ts+11796) /* get ~(numbytes-1) in ALT */
+	stgwrite(tls, __ccgo_ts+11794) /* get STK in PRI */
+	stgwrite(tls, __ccgo_ts+11804) /* get ~(numbytes-1) in ALT */
 	outval(tls, ^(numbytes - libc.Int32FromInt32(1)), int32(TRUE))
-	stgwrite(tls, __ccgo_ts+11808) /* PRI = STK "and" ~(numbytes-1) */
-	stgwrite(tls, __ccgo_ts+11814) /* set the new value of STK ... */
-	stgwrite(tls, __ccgo_ts+11824) /* ... and FRM */
+	stgwrite(tls, __ccgo_ts+11816) /* PRI = STK "and" ~(numbytes-1) */
+	stgwrite(tls, __ccgo_ts+11822) /* set the new value of STK ... */
+	stgwrite(tls, __ccgo_ts+11832) /* ... and FRM */
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(5))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4)))
 }
 
 var __func__107 = [11]uint8{'a', 'l', 'i', 'g', 'n', 'f', 'r', 'a', 'm', 'e'}
 
 func load_i(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+11834)
+	stgwrite(tls, __ccgo_ts+11842)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))
 }
 
@@ -16856,24 +16870,24 @@ func rvalue(tls *compilerContext, lval uintptr) {
 	} else {
 		if libc.Int32FromUint8((*value)(unsafe.Pointer(lval)).Fident) == int32(iARRAYCHAR) {
 			/* indirect fetch of a character from a pack, address already in PRI */
-			stgwrite(tls, __ccgo_ts+11843)
+			stgwrite(tls, __ccgo_ts+11851)
 			outval(tls, libc.Int32FromInt32(sCHARBITS)/libc.Int32FromInt32(8), int32(TRUE)) /* read one or two bytes */
 			tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
 		} else {
 			if libc.Int32FromUint8((*value)(unsafe.Pointer(lval)).Fident) == int32(iREFERENCE) {
 				/* indirect fetch, but address not yet in PRI */
 				if v1 = sym != libc.UintptrFromInt32(0); !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+11349, int32(391), uintptr(unsafe.Pointer(&__func__108)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+11357, int32(391), uintptr(unsafe.Pointer(&__func__108)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				if v1 = libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass) == int32(sLOCAL); !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+4331, __ccgo_ts+11349, int32(392), uintptr(unsafe.Pointer(&__func__108)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+4331, __ccgo_ts+11357, int32(392), uintptr(unsafe.Pointer(&__func__108)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* global references don't exist in Pawn */
 				if libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass) == int32(sLOCAL) {
-					stgwrite(tls, __ccgo_ts+11852)
+					stgwrite(tls, __ccgo_ts+11860)
 				} else {
-					stgwrite(tls, __ccgo_ts+11865)
+					stgwrite(tls, __ccgo_ts+11873)
 				}
 				outval(tls, (*symbol)(unsafe.Pointer(sym)).Faddr, int32(TRUE))
 				markusage(tls, sym, int32(uREAD))
@@ -16881,13 +16895,13 @@ func rvalue(tls *compilerContext, lval uintptr) {
 			} else {
 				/* direct or stack relative fetch */
 				if v1 = sym != libc.UintptrFromInt32(0); !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+11349, int32(402), uintptr(unsafe.Pointer(&__func__108)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+11357, int32(402), uintptr(unsafe.Pointer(&__func__108)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				if libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass) == int32(sLOCAL) {
-					stgwrite(tls, __ccgo_ts+11876)
+					stgwrite(tls, __ccgo_ts+11884)
 				} else {
-					stgwrite(tls, __ccgo_ts+11585)
+					stgwrite(tls, __ccgo_ts+11593)
 				}
 				outval(tls, (*symbol)(unsafe.Pointer(sym)).Faddr, int32(TRUE))
 				markusage(tls, sym, int32(uREAD))
@@ -16908,11 +16922,11 @@ func address(tls *compilerContext, sym uintptr, reg regid) {
 	var v1 bool
 	_ = v1
 	if v1 = sym != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+11349, int32(418), uintptr(unsafe.Pointer(&__func__109)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+11357, int32(418), uintptr(unsafe.Pointer(&__func__109)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = reg == int32(sPRI) || reg == int32(sALT); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+11889, __ccgo_ts+11349, int32(419), uintptr(unsafe.Pointer(&__func__109)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+11897, __ccgo_ts+11357, int32(419), uintptr(unsafe.Pointer(&__func__109)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	/* the symbol can be a local array, a global array, or an array
@@ -16923,9 +16937,9 @@ func address(tls *compilerContext, sym uintptr, reg regid) {
 		 * always a local variable */
 		switch reg {
 		case int32(sPRI):
-			stgwrite(tls, __ccgo_ts+11876)
+			stgwrite(tls, __ccgo_ts+11884)
 		case int32(sALT):
-			stgwrite(tls, __ccgo_ts+11912)
+			stgwrite(tls, __ccgo_ts+11920)
 			break
 		} /* switch */
 	} else {
@@ -16933,15 +16947,15 @@ func address(tls *compilerContext, sym uintptr, reg regid) {
 		switch reg {
 		case int32(sPRI):
 			if libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass) == int32(sLOCAL) {
-				stgwrite(tls, __ccgo_ts+11925)
+				stgwrite(tls, __ccgo_ts+11933)
 			} else {
-				stgwrite(tls, __ccgo_ts+11936)
+				stgwrite(tls, __ccgo_ts+11944)
 			}
 		case int32(sALT):
 			if libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass) == int32(sLOCAL) {
-				stgwrite(tls, __ccgo_ts+11948)
+				stgwrite(tls, __ccgo_ts+11956)
 			} else {
-				stgwrite(tls, __ccgo_ts+11796)
+				stgwrite(tls, __ccgo_ts+11804)
 			}
 			break
 		} /* switch */
@@ -16955,9 +16969,9 @@ var __func__109 = [8]uint8{'a', 'd', 'd', 'r', 'e', 's', 's'}
 
 func addr_reg(tls *compilerContext, val int32, reg regid) {
 	if reg == int32(sPRI) {
-		stgwrite(tls, __ccgo_ts+11925)
+		stgwrite(tls, __ccgo_ts+11933)
 	} else {
-		stgwrite(tls, __ccgo_ts+11948)
+		stgwrite(tls, __ccgo_ts+11956)
 	}
 	outval(tls, val, int32(TRUE))
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
@@ -16972,9 +16986,9 @@ func addr_reg(tls *compilerContext, val int32, reg regid) {
 //	//   base + 3*sizeof(cell) == first argument of the function
 func load_argcount(tls *compilerContext, reg regid) {
 	if reg == int32(sPRI) {
-		stgwrite(tls, __ccgo_ts+11876)
+		stgwrite(tls, __ccgo_ts+11884)
 	} else {
-		stgwrite(tls, __ccgo_ts+11912)
+		stgwrite(tls, __ccgo_ts+11920)
 	}
 	outval(tls, libc.Int32FromUint64(libc.Uint64FromInt32(2)*libc.Uint64FromInt64(4)), int32(TRUE))
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
@@ -17014,37 +17028,37 @@ func store(tls *compilerContext, lval uintptr) {
 	sym = (*value)(unsafe.Pointer(lval)).Fsym
 	if libc.Int32FromUint8((*value)(unsafe.Pointer(lval)).Fident) == int32(iARRAYCELL) {
 		/* store at address in ALT */
-		stgwrite(tls, __ccgo_ts+11959)
+		stgwrite(tls, __ccgo_ts+11967)
 		tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))
 	} else {
 		if libc.Int32FromUint8((*value)(unsafe.Pointer(lval)).Fident) == int32(iARRAYCHAR) {
 			/* store at address in ALT */
-			stgwrite(tls, __ccgo_ts+11968)
+			stgwrite(tls, __ccgo_ts+11976)
 			outval(tls, libc.Int32FromInt32(sCHARBITS)/libc.Int32FromInt32(8), int32(TRUE)) /* write one or two bytes */
 			tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
 		} else {
 			if libc.Int32FromUint8((*value)(unsafe.Pointer(lval)).Fident) == int32(iREFERENCE) {
 				if v1 = sym != libc.UintptrFromInt32(0); !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+11349, int32(522), uintptr(unsafe.Pointer(&__func__111)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+11357, int32(522), uintptr(unsafe.Pointer(&__func__111)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				if libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass) == int32(sLOCAL) {
-					stgwrite(tls, __ccgo_ts+11977)
+					stgwrite(tls, __ccgo_ts+11985)
 				} else {
-					stgwrite(tls, __ccgo_ts+11990)
+					stgwrite(tls, __ccgo_ts+11998)
 				}
 				outval(tls, (*symbol)(unsafe.Pointer(sym)).Faddr, int32(TRUE))
 				tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
 			} else {
 				if v1 = sym != libc.UintptrFromInt32(0); !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+11349, int32(530), uintptr(unsafe.Pointer(&__func__111)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+11357, int32(530), uintptr(unsafe.Pointer(&__func__111)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				markusage(tls, sym, int32(uWRITTEN))
 				if libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass) == int32(sLOCAL) {
-					stgwrite(tls, __ccgo_ts+12001)
+					stgwrite(tls, __ccgo_ts+12009)
 				} else {
-					stgwrite(tls, __ccgo_ts+12014)
+					stgwrite(tls, __ccgo_ts+12022)
 				}
 				outval(tls, (*symbol)(unsafe.Pointer(sym)).Faddr, int32(TRUE))
 				tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
@@ -17059,13 +17073,13 @@ func storereg(tls *compilerContext, address cell, reg regid) {
 	var v1 bool
 	_ = v1
 	if v1 = reg == int32(sPRI) || reg == int32(sALT); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+11889, __ccgo_ts+11349, int32(543), uintptr(unsafe.Pointer(&__func__112)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+11897, __ccgo_ts+11357, int32(543), uintptr(unsafe.Pointer(&__func__112)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if reg == int32(sPRI) {
-		stgwrite(tls, __ccgo_ts+12014)
+		stgwrite(tls, __ccgo_ts+12022)
 	} else {
-		stgwrite(tls, __ccgo_ts+12025)
+		stgwrite(tls, __ccgo_ts+12033)
 	}
 	outval(tls, address, int32(TRUE))
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
@@ -17079,7 +17093,7 @@ var __func__112 = [9]uint8{'s', 't', 'o', 'r', 'e', 'r', 'e', 'g'}
 //	 * parameter is in bytes, not cells.
 //	 */
 func memcopy(tls *compilerContext, size cell) {
-	stgwrite(tls, __ccgo_ts+12036)
+	stgwrite(tls, __ccgo_ts+12044)
 	outval(tls, size, int32(TRUE))
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
 }
@@ -17093,7 +17107,7 @@ func copyarray(tls *compilerContext, sym uintptr, size cell) {
 	var v1 bool
 	_ = v1
 	if v1 = sym != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+11349, int32(568), uintptr(unsafe.Pointer(&__func__113)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+11357, int32(568), uintptr(unsafe.Pointer(&__func__113)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	/* the symbol can be a local array, a global array, or an array
@@ -17102,16 +17116,16 @@ func copyarray(tls *compilerContext, sym uintptr, size cell) {
 	if libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iREFARRAY) {
 		/* reference to an array; currently this is always a local variable */
 		if v1 = libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass) == int32(sLOCAL); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+4331, __ccgo_ts+11349, int32(574), uintptr(unsafe.Pointer(&__func__113)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+4331, __ccgo_ts+11357, int32(574), uintptr(unsafe.Pointer(&__func__113)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* symbol must be stack relative */
-		stgwrite(tls, __ccgo_ts+11912)
+		stgwrite(tls, __ccgo_ts+11920)
 	} else {
 		/* a local or global array */
 		if libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass) == int32(sLOCAL) {
-			stgwrite(tls, __ccgo_ts+11948)
+			stgwrite(tls, __ccgo_ts+11956)
 		} else {
-			stgwrite(tls, __ccgo_ts+11796)
+			stgwrite(tls, __ccgo_ts+11804)
 		}
 	} /* if */
 	outval(tls, (*symbol)(unsafe.Pointer(sym)).Faddr, int32(TRUE))
@@ -17127,7 +17141,7 @@ func fillarray(tls *compilerContext, sym uintptr, size cell, value cell) {
 	_ = v1
 	ldconst(tls, value, int32(sPRI)) /* load value in PRI */
 	if v1 = sym != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+11349, int32(594), uintptr(unsafe.Pointer(&__func__114)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+11357, int32(594), uintptr(unsafe.Pointer(&__func__114)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	/* the symbol can be a local array, a global array, or an array
@@ -17136,25 +17150,25 @@ func fillarray(tls *compilerContext, sym uintptr, size cell, value cell) {
 	if libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iREFARRAY) {
 		/* reference to an array; currently this is always a local variable */
 		if v1 = libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass) == int32(sLOCAL); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+4331, __ccgo_ts+11349, int32(600), uintptr(unsafe.Pointer(&__func__114)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+4331, __ccgo_ts+11357, int32(600), uintptr(unsafe.Pointer(&__func__114)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* symbol must be stack relative */
-		stgwrite(tls, __ccgo_ts+11912)
+		stgwrite(tls, __ccgo_ts+11920)
 	} else {
 		/* a local or global array */
 		if libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass) == int32(sLOCAL) {
-			stgwrite(tls, __ccgo_ts+11948)
+			stgwrite(tls, __ccgo_ts+11956)
 		} else {
-			stgwrite(tls, __ccgo_ts+11796)
+			stgwrite(tls, __ccgo_ts+11804)
 		}
 	} /* if */
 	outval(tls, (*symbol)(unsafe.Pointer(sym)).Faddr, int32(TRUE))
 	markusage(tls, sym, int32(uWRITTEN))
 	if v1 = size > 0; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+12043, __ccgo_ts+11349, int32(612), uintptr(unsafe.Pointer(&__func__114)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+12051, __ccgo_ts+11357, int32(612), uintptr(unsafe.Pointer(&__func__114)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
-	stgwrite(tls, __ccgo_ts+12050)
+	stgwrite(tls, __ccgo_ts+12058)
 	outval(tls, size, int32(TRUE))
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4)))
 }
@@ -17170,25 +17184,25 @@ func ldconst(tls *compilerContext, val cell, reg regid) {
 	var v1 bool
 	_ = v1
 	if v1 = reg == int32(sPRI) || reg == int32(sALT); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+11889, __ccgo_ts+11349, int32(624), uintptr(unsafe.Pointer(&__func__115)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+11897, __ccgo_ts+11357, int32(624), uintptr(unsafe.Pointer(&__func__115)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	switch reg {
 	case int32(sPRI):
 		if val == 0 {
-			stgwrite(tls, __ccgo_ts+12057)
+			stgwrite(tls, __ccgo_ts+12065)
 			tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))
 		} else {
-			stgwrite(tls, __ccgo_ts+11936)
+			stgwrite(tls, __ccgo_ts+11944)
 			outval(tls, val, int32(TRUE))
 			tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
 		} /* if */
 	case int32(sALT):
 		if val == 0 {
-			stgwrite(tls, __ccgo_ts+12068)
+			stgwrite(tls, __ccgo_ts+12076)
 			tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))
 		} else {
-			stgwrite(tls, __ccgo_ts+11796)
+			stgwrite(tls, __ccgo_ts+11804)
 			outval(tls, val, int32(TRUE))
 			tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
 		} /* if */
@@ -17202,12 +17216,12 @@ var __func__115 = [8]uint8{'l', 'd', 'c', 'o', 'n', 's', 't'}
 //
 //	/* Copy value in alternate register to the primary register */
 func moveto1(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12079)
+	stgwrite(tls, __ccgo_ts+12087)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4)))
 }
 
 func move_alt(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12090)
+	stgwrite(tls, __ccgo_ts+12098)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4)))
 }
 
@@ -17219,14 +17233,14 @@ func pushreg(tls *compilerContext, reg regid) {
 	var v1 bool
 	_ = v1
 	if v1 = reg == int32(sPRI) || reg == int32(sALT); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+11889, __ccgo_ts+11349, int32(666), uintptr(unsafe.Pointer(&__func__116)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+11897, __ccgo_ts+11357, int32(666), uintptr(unsafe.Pointer(&__func__116)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	switch reg {
 	case int32(sPRI):
-		stgwrite(tls, __ccgo_ts+12101)
+		stgwrite(tls, __ccgo_ts+12109)
 	case int32(sALT):
-		stgwrite(tls, __ccgo_ts+12112)
+		stgwrite(tls, __ccgo_ts+12120)
 		break
 	} /* switch */
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))
@@ -17240,7 +17254,7 @@ var __func__116 = [8]uint8{'p', 'u', 's', 'h', 'r', 'e', 'g'}
 //	 *  Push a constant value onto the stack
 //	 */
 func pushval(tls *compilerContext, val cell) {
-	stgwrite(tls, __ccgo_ts+12123)
+	stgwrite(tls, __ccgo_ts+12131)
 	outval(tls, val, int32(TRUE))
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
 }
@@ -17253,14 +17267,14 @@ func popreg(tls *compilerContext, reg regid) {
 	var v1 bool
 	_ = v1
 	if v1 = reg == int32(sPRI) || reg == int32(sALT); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+11889, __ccgo_ts+11349, int32(692), uintptr(unsafe.Pointer(&__func__117)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+11897, __ccgo_ts+11357, int32(692), uintptr(unsafe.Pointer(&__func__117)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	switch reg {
 	case int32(sPRI):
-		stgwrite(tls, __ccgo_ts+12132)
+		stgwrite(tls, __ccgo_ts+12140)
 	case int32(sALT):
-		stgwrite(tls, __ccgo_ts+12142)
+		stgwrite(tls, __ccgo_ts+12150)
 		break
 	} /* switch */
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))
@@ -17274,7 +17288,7 @@ var __func__117 = [7]uint8{'p', 'o', 'p', 'r', 'e', 'g'}
 //	 *  swap the top-of-stack with the value in primary register
 //	 */
 func swap1(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12152)
+	stgwrite(tls, __ccgo_ts+12160)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))
 }
 
@@ -17290,17 +17304,17 @@ func swap1(tls *compilerContext) {
 //	 * abstract machines to sift the case table with a binary search.
 //	 */
 func ffswitch(tls *compilerContext, label int32) {
-	stgwrite(tls, __ccgo_ts+12163)
+	stgwrite(tls, __ccgo_ts+12171)
 	outval(tls, label, int32(TRUE)) /* the label is the address of the case table */
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
 }
 
 func ffcase(tls *compilerContext, value cell, labelname uintptr, newtable int32) {
 	if newtable != 0 {
-		stgwrite(tls, __ccgo_ts+12172)
+		stgwrite(tls, __ccgo_ts+12180)
 		tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))
 	} /* if */
-	stgwrite(tls, __ccgo_ts+12182)
+	stgwrite(tls, __ccgo_ts+12190)
 	outval(tls, value, FALSE)
 	stgwrite(tls, __ccgo_ts+3077)
 	stgwrite(tls, labelname)
@@ -17321,11 +17335,11 @@ func ffcall(tls *compilerContext, sym uintptr, label uintptr, numargs int32) {
 	var _ /* symname at bp+0 */ [142]uint8
 	_, _ = v1, v4
 	if v1 = sym != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+11349, int32(750), uintptr(unsafe.Pointer(&__func__118)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+11357, int32(750), uintptr(unsafe.Pointer(&__func__118)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iFUNCTN); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+6744, __ccgo_ts+11349, int32(751), uintptr(unsafe.Pointer(&__func__118)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+6744, __ccgo_ts+11357, int32(751), uintptr(unsafe.Pointer(&__func__118)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if tls.state.sc_asmfile != 0 {
@@ -17334,7 +17348,7 @@ func ffcall(tls *compilerContext, sym uintptr, label uintptr, numargs int32) {
 	if int32((*symbol)(unsafe.Pointer(sym)).Fusage)&int32(uNATIVE) != 0 {
 		/* reserve a SYSREQ id if called for the first time */
 		if v1 = label == libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+12189, __ccgo_ts+11349, int32(756), uintptr(unsafe.Pointer(&__func__118)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+12197, __ccgo_ts+11357, int32(756), uintptr(unsafe.Pointer(&__func__118)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if tls.state.sc_status == int32(statWRITE) && int32((*symbol)(unsafe.Pointer(sym)).Fusage)&int32(uREAD) == 0 && (*symbol)(unsafe.Pointer(sym)).Faddr >= 0 {
@@ -17342,26 +17356,26 @@ func ffcall(tls *compilerContext, sym uintptr, label uintptr, numargs int32) {
 			tls.state.ntv_funcid = tls.state.ntv_funcid + 1
 			(*symbol)(unsafe.Pointer(sym)).Faddr = v4
 		}
-		stgwrite(tls, __ccgo_ts+12201)
+		stgwrite(tls, __ccgo_ts+12209)
 		outval(tls, (*symbol)(unsafe.Pointer(sym)).Faddr, FALSE)
 		if tls.state.sc_asmfile != 0 {
-			stgwrite(tls, __ccgo_ts+11596)
+			stgwrite(tls, __ccgo_ts+11604)
 			stgwrite(tls, bp)
 		} /* if */
-		stgwrite(tls, __ccgo_ts+12212)
+		stgwrite(tls, __ccgo_ts+12220)
 		outval(tls, libc.Int32FromUint64(libc.Uint64FromInt32(numargs+libc.Int32FromInt32(1))*uint64(4)), int32(TRUE))
 		tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4)))
 	} else {
 		/* normal function */
-		stgwrite(tls, __ccgo_ts+12221)
+		stgwrite(tls, __ccgo_ts+12229)
 		if label != libc.UintptrFromInt32(0) {
-			stgwrite(tls, __ccgo_ts+11739)
+			stgwrite(tls, __ccgo_ts+11747)
 			stgwrite(tls, label)
 		} else {
 			stgwrite(tls, sym+16)
 		} /* if */
 		if tls.state.sc_asmfile != 0 && (label != libc.UintptrFromInt32(0) || !(libc.BoolInt32(uint32(*(*uint8)(__ccgo_ptr(sym + 16)))|libc.Uint32FromInt32(32)-libc.Uint32FromUint8('a') < libc.Uint32FromInt32(26)) != 0) && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(sym + 16))) != int32('_') && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(sym + 16))) != libc.Int32FromUint8(tls.state.sc_ctrlchar)) {
-			stgwrite(tls, __ccgo_ts+11596)
+			stgwrite(tls, __ccgo_ts+11604)
 			stgwrite(tls, bp)
 		} /* if */
 		stgwrite(tls, __ccgo_ts+134)
@@ -17378,19 +17392,19 @@ var __func__118 = [7]uint8{'f', 'f', 'c', 'a', 'l', 'l'}
 //	 *  Global references: funcstatus  (referred to only)
 //	 */
 func ffret(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12228)
+	stgwrite(tls, __ccgo_ts+12236)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))
 }
 
 func ffabort(tls *compilerContext, reason int32) {
-	stgwrite(tls, __ccgo_ts+11441)
+	stgwrite(tls, __ccgo_ts+11449)
 	outval(tls, reason, int32(TRUE))
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
 }
 
 func ffbounds(tls *compilerContext, size cell) {
 	if tls.state.sc_debug&int32(sCHKBOUNDS) != 0 {
-		stgwrite(tls, __ccgo_ts+12235)
+		stgwrite(tls, __ccgo_ts+12243)
 		outval(tls, size, int32(TRUE))
 		tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
 	} /* if */
@@ -17402,7 +17416,7 @@ func ffbounds(tls *compilerContext, size cell) {
 //	 *  Jump to local label number (the number is converted to a name)
 //	 */
 func jumplabel(tls *compilerContext, number int32) {
-	stgwrite(tls, __ccgo_ts+12244)
+	stgwrite(tls, __ccgo_ts+12252)
 	outval(tls, number, int32(TRUE))
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
 }
@@ -17413,7 +17427,7 @@ func jumplabel(tls *compilerContext, number int32) {
 //	 *   Define storage (global and static variables)
 //	 */
 func defstorage(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12251)
+	stgwrite(tls, __ccgo_ts+12259)
 }
 
 // C documentation
@@ -17424,7 +17438,7 @@ func defstorage(tls *compilerContext) {
 //	 */
 func modstk(tls *compilerContext, delta int32) {
 	if delta != 0 {
-		stgwrite(tls, __ccgo_ts+12257)
+		stgwrite(tls, __ccgo_ts+12265)
 		outval(tls, delta, int32(TRUE))
 		tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
 	} /* if */
@@ -17436,13 +17450,13 @@ func modstk(tls *compilerContext, delta int32) {
 func setstk(tls *compilerContext, value cell) {
 	var v1 bool
 	_ = v1
-	stgwrite(tls, __ccgo_ts+12265) /* get FRM in PRI */
+	stgwrite(tls, __ccgo_ts+12273) /* get FRM in PRI */
 	if v1 = value <= 0; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+12275, __ccgo_ts+11349, int32(849), uintptr(unsafe.Pointer(&__func__119)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+12283, __ccgo_ts+11357, int32(849), uintptr(unsafe.Pointer(&__func__119)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* STK should always become <= FRM */
 	if value < 0 {
-		stgwrite(tls, __ccgo_ts+12284)
+		stgwrite(tls, __ccgo_ts+12292)
 		outval(tls, value, int32(TRUE)) /* add (negative) offset */
 		tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
 		// ??? write zeros in the space between STK and the value in PRI (the new stk)
@@ -17450,7 +17464,7 @@ func setstk(tls *compilerContext, value cell) {
 		//     zero PRI
 		//     need new FILL opcode that takes a variable size
 	} /* if */
-	stgwrite(tls, __ccgo_ts+11814) /* store in STK */
+	stgwrite(tls, __ccgo_ts+11822) /* store in STK */
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4)))
 }
 
@@ -17458,22 +17472,22 @@ var __func__119 = [7]uint8{'s', 'e', 't', 's', 't', 'k'}
 
 func modheap(tls *compilerContext, delta int32) {
 	if delta != 0 {
-		stgwrite(tls, __ccgo_ts+12292)
+		stgwrite(tls, __ccgo_ts+12300)
 		outval(tls, delta, int32(TRUE))
 		tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
 	} /* if */
 }
 
 func setheap_pri(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12292) /* ALT = HEA++ */
+	stgwrite(tls, __ccgo_ts+12300) /* ALT = HEA++ */
 	outval(tls, int32(4), int32(TRUE))
-	stgwrite(tls, __ccgo_ts+11959) /* store PRI (default value) at address ALT */
-	stgwrite(tls, __ccgo_ts+12079) /* move ALT to PRI: PRI contains the address */
+	stgwrite(tls, __ccgo_ts+11967) /* store PRI (default value) at address ALT */
+	stgwrite(tls, __ccgo_ts+12087) /* move ALT to PRI: PRI contains the address */
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
 }
 
 func setheap(tls *compilerContext, value cell) {
-	stgwrite(tls, __ccgo_ts+11936) /* load default value in PRI */
+	stgwrite(tls, __ccgo_ts+11944) /* load default value in PRI */
 	outval(tls, value, int32(TRUE))
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
 	setheap_pri(tls)
@@ -17486,7 +17500,7 @@ func setheap(tls *compilerContext, value cell) {
 //	 *  the primary register.
 //	 */
 func cell2addr(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12299)
+	stgwrite(tls, __ccgo_ts+12307)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
 }
 
@@ -17496,7 +17510,7 @@ func cell2addr(tls *compilerContext) {
 //	 *  Double or quadruple the alternate register.
 //	 */
 func cell2addr_alt(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12313)
+	stgwrite(tls, __ccgo_ts+12321)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
 }
 
@@ -17508,7 +17522,7 @@ func cell2addr_alt(tls *compilerContext) {
 //	 *  truncation).
 //	 */
 func addr2cell(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12327)
+	stgwrite(tls, __ccgo_ts+12335)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
 }
 
@@ -17531,7 +17545,7 @@ func char2addr(tls *compilerContext) {
 //	 * and on Little Endian computers they should toggle the address.
 //	 */
 func charalign(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12341)
+	stgwrite(tls, __ccgo_ts+12349)
 	outval(tls, libc.Int32FromInt32(sCHARBITS)/libc.Int32FromInt32(8), int32(TRUE))
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
 }
@@ -17543,7 +17557,7 @@ func charalign(tls *compilerContext) {
 //	 */
 func addconst(tls *compilerContext, value cell) {
 	if value != 0 {
-		stgwrite(tls, __ccgo_ts+12284)
+		stgwrite(tls, __ccgo_ts+12292)
 		outval(tls, value, int32(TRUE))
 		tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
 	} /* if */
@@ -17555,7 +17569,7 @@ func addconst(tls *compilerContext, value cell) {
 //	 *  signed multiply of primary and secundairy registers (result in primary)
 //	 */
 func os_mult(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12353)
+	stgwrite(tls, __ccgo_ts+12361)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))
 }
 
@@ -17566,7 +17580,7 @@ func os_mult(tls *compilerContext) {
 //	 *  primary; remainder in alternate)
 //	 */
 func os_div(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12360)
+	stgwrite(tls, __ccgo_ts+12368)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))
 }
 
@@ -17576,8 +17590,8 @@ func os_div(tls *compilerContext) {
 //	 *  modulus of (alternate % primary), result in primary (signed)
 //	 */
 func os_mod(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12360)
-	stgwrite(tls, __ccgo_ts+12079) /* move ALT to PRI */
+	stgwrite(tls, __ccgo_ts+12368)
+	stgwrite(tls, __ccgo_ts+12087) /* move ALT to PRI */
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))
 }
 
@@ -17587,7 +17601,7 @@ func os_mod(tls *compilerContext) {
 //	 *  Add primary and alternate registers (result in primary).
 //	 */
 func ob_add(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12371)
+	stgwrite(tls, __ccgo_ts+12379)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))
 }
 
@@ -17597,7 +17611,7 @@ func ob_add(tls *compilerContext) {
 //	 *  subtract primary register from alternate register (result in primary)
 //	 */
 func ob_sub(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12377)
+	stgwrite(tls, __ccgo_ts+12385)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))
 }
 
@@ -17610,8 +17624,8 @@ func ob_sub(tls *compilerContext) {
 //	 *  logical shift left is identical to arithmic shift left.
 //	 */
 func ob_sal(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12387)
-	stgwrite(tls, __ccgo_ts+12394)
+	stgwrite(tls, __ccgo_ts+12395)
+	stgwrite(tls, __ccgo_ts+12402)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))
 }
 
@@ -17622,8 +17636,8 @@ func ob_sal(tls *compilerContext) {
 //	 *  given in the primary register (result in primary).
 //	 */
 func os_sar(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12387)
-	stgwrite(tls, __ccgo_ts+12400)
+	stgwrite(tls, __ccgo_ts+12395)
+	stgwrite(tls, __ccgo_ts+12408)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))
 }
 
@@ -17634,8 +17648,8 @@ func os_sar(tls *compilerContext) {
 //	 *  number of bits given in the primary register (result in primary).
 //	 */
 func ou_sar(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12387)
-	stgwrite(tls, __ccgo_ts+12407)
+	stgwrite(tls, __ccgo_ts+12395)
+	stgwrite(tls, __ccgo_ts+12415)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))
 }
 
@@ -17645,7 +17659,7 @@ func ou_sar(tls *compilerContext) {
 //	 *  inclusive "or" of primary and alternate registers (result in primary)
 //	 */
 func ob_or(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12413)
+	stgwrite(tls, __ccgo_ts+12421)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))
 }
 
@@ -17655,7 +17669,7 @@ func ob_or(tls *compilerContext) {
 //	 *  "exclusive or" of primary and alternate registers (result in primary)
 //	 */
 func ob_xor(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12418)
+	stgwrite(tls, __ccgo_ts+12426)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))
 }
 
@@ -17665,7 +17679,7 @@ func ob_xor(tls *compilerContext) {
 //	 *  "and" of primary and secundairy registers (result in primary)
 //	 */
 func ob_and(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+11808)
+	stgwrite(tls, __ccgo_ts+11816)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))
 }
 
@@ -17675,7 +17689,7 @@ func ob_and(tls *compilerContext) {
 //	 *  test ALT==PRI; result in primary register (1 or 0).
 //	 */
 func ob_eq(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12424)
+	stgwrite(tls, __ccgo_ts+12432)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))
 }
 
@@ -17685,7 +17699,7 @@ func ob_eq(tls *compilerContext) {
 //	 *  test ALT!=PRI
 //	 */
 func ob_ne(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12429)
+	stgwrite(tls, __ccgo_ts+12437)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))
 }
 
@@ -17712,15 +17726,15 @@ func ob_ne(tls *compilerContext) {
 //	 * PRI can now serve as the "left" operand of the relational operator.
 //	 */
 func relop_prefix(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12101)
-	stgwrite(tls, __ccgo_ts+12079)
+	stgwrite(tls, __ccgo_ts+12109)
+	stgwrite(tls, __ccgo_ts+12087)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))
 }
 
 func relop_suffix(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12435)
-	stgwrite(tls, __ccgo_ts+11808)
-	stgwrite(tls, __ccgo_ts+12142)
+	stgwrite(tls, __ccgo_ts+12443)
+	stgwrite(tls, __ccgo_ts+11816)
+	stgwrite(tls, __ccgo_ts+12150)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4))
 }
 
@@ -17730,8 +17744,8 @@ func relop_suffix(tls *compilerContext) {
 //	 *  test ALT<PRI (signed)
 //	 */
 func os_lt(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12387)
-	stgwrite(tls, __ccgo_ts+12446)
+	stgwrite(tls, __ccgo_ts+12395)
+	stgwrite(tls, __ccgo_ts+12454)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))
 }
 
@@ -17741,8 +17755,8 @@ func os_lt(tls *compilerContext) {
 //	 *  test ALT<=PRI (signed)
 //	 */
 func os_le(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12387)
-	stgwrite(tls, __ccgo_ts+12454)
+	stgwrite(tls, __ccgo_ts+12395)
+	stgwrite(tls, __ccgo_ts+12462)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))
 }
 
@@ -17752,8 +17766,8 @@ func os_le(tls *compilerContext) {
 //	 *  test ALT>PRI (signed)
 //	 */
 func os_gt(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12387)
-	stgwrite(tls, __ccgo_ts+12461)
+	stgwrite(tls, __ccgo_ts+12395)
+	stgwrite(tls, __ccgo_ts+12469)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))
 }
 
@@ -17763,8 +17777,8 @@ func os_gt(tls *compilerContext) {
 //	 *  test ALT>=PRI (signed)
 //	 */
 func os_ge(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12387)
-	stgwrite(tls, __ccgo_ts+12469)
+	stgwrite(tls, __ccgo_ts+12395)
+	stgwrite(tls, __ccgo_ts+12477)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))
 }
 
@@ -17774,7 +17788,7 @@ func os_ge(tls *compilerContext) {
 //	 *  logical negation of primary register
 //	 */
 func lneg(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12476)
+	stgwrite(tls, __ccgo_ts+12484)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))
 }
 
@@ -17784,7 +17798,7 @@ func lneg(tls *compilerContext) {
 //	 *  two's complement primary register
 //	 */
 func neg(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12482)
+	stgwrite(tls, __ccgo_ts+12490)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))
 }
 
@@ -17794,7 +17808,7 @@ func neg(tls *compilerContext) {
 //	 *  one's complement of primary register
 //	 */
 func invert(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12488)
+	stgwrite(tls, __ccgo_ts+12496)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))
 }
 
@@ -17804,7 +17818,7 @@ func invert(tls *compilerContext) {
 //	 *  nop
 //	 */
 func nooperation(tls *compilerContext) {
-	stgwrite(tls, __ccgo_ts+12497)
+	stgwrite(tls, __ccgo_ts+12505)
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))
 }
 
@@ -17819,61 +17833,61 @@ func inc(tls *compilerContext, lval uintptr) {
 	sym = (*value)(unsafe.Pointer(lval)).Fsym
 	if libc.Int32FromUint8((*value)(unsafe.Pointer(lval)).Fident) == int32(iARRAYCELL) {
 		/* indirect increment, address already in PRI */
-		stgwrite(tls, __ccgo_ts+12503)
+		stgwrite(tls, __ccgo_ts+12511)
 		tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))
 	} else {
 		if libc.Int32FromUint8((*value)(unsafe.Pointer(lval)).Fident) == int32(iARRAYCHAR) {
 			/* indirect increment of single character, address already in PRI */
-			stgwrite(tls, __ccgo_ts+12101)
-			stgwrite(tls, __ccgo_ts+12112)
-			stgwrite(tls, __ccgo_ts+12090)                                                  /* copy address */
-			stgwrite(tls, __ccgo_ts+11843)                                                  /* read from PRI into PRI */
+			stgwrite(tls, __ccgo_ts+12109)
+			stgwrite(tls, __ccgo_ts+12120)
+			stgwrite(tls, __ccgo_ts+12098)                                                  /* copy address */
+			stgwrite(tls, __ccgo_ts+11851)                                                  /* read from PRI into PRI */
 			outval(tls, libc.Int32FromInt32(sCHARBITS)/libc.Int32FromInt32(8), int32(TRUE)) /* read one or two bytes */
-			stgwrite(tls, __ccgo_ts+12511)
-			stgwrite(tls, __ccgo_ts+11968)                                                  /* write PRI to ALT */
+			stgwrite(tls, __ccgo_ts+12519)
+			stgwrite(tls, __ccgo_ts+11976)                                                  /* write PRI to ALT */
 			outval(tls, libc.Int32FromInt32(sCHARBITS)/libc.Int32FromInt32(8), int32(TRUE)) /* write one or two bytes */
-			stgwrite(tls, __ccgo_ts+12142)
-			stgwrite(tls, __ccgo_ts+12132)
+			stgwrite(tls, __ccgo_ts+12150)
+			stgwrite(tls, __ccgo_ts+12140)
 			tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(8))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4)))
 		} else {
 			if libc.Int32FromUint8((*value)(unsafe.Pointer(lval)).Fident) == int32(iREFERENCE) {
 				if v1 = sym != libc.UintptrFromInt32(0); !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+11349, int32(1245), uintptr(unsafe.Pointer(&__func__120)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+11357, int32(1245), uintptr(unsafe.Pointer(&__func__120)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
-				stgwrite(tls, __ccgo_ts+12101)
+				stgwrite(tls, __ccgo_ts+12109)
 				/* load dereferenced value */
 				if v1 = libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass) == int32(sLOCAL); !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+4331, __ccgo_ts+11349, int32(1248), uintptr(unsafe.Pointer(&__func__120)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+4331, __ccgo_ts+11357, int32(1248), uintptr(unsafe.Pointer(&__func__120)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* global references don't exist in Pawn */
 				if libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass) == int32(sLOCAL) {
-					stgwrite(tls, __ccgo_ts+11852)
+					stgwrite(tls, __ccgo_ts+11860)
 				} else {
-					stgwrite(tls, __ccgo_ts+11865)
+					stgwrite(tls, __ccgo_ts+11873)
 				}
 				outval(tls, (*symbol)(unsafe.Pointer(sym)).Faddr, int32(TRUE))
 				/* increment */
-				stgwrite(tls, __ccgo_ts+12511)
+				stgwrite(tls, __ccgo_ts+12519)
 				/* store dereferenced value */
 				if libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass) == int32(sLOCAL) {
-					stgwrite(tls, __ccgo_ts+11977)
+					stgwrite(tls, __ccgo_ts+11985)
 				} else {
-					stgwrite(tls, __ccgo_ts+11990)
+					stgwrite(tls, __ccgo_ts+11998)
 				}
 				outval(tls, (*symbol)(unsafe.Pointer(sym)).Faddr, int32(TRUE))
-				stgwrite(tls, __ccgo_ts+12132)
+				stgwrite(tls, __ccgo_ts+12140)
 				tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(5))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4)))
 			} else {
 				/* local or global variable */
 				if v1 = sym != libc.UintptrFromInt32(0); !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+11349, int32(1266), uintptr(unsafe.Pointer(&__func__120)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+11357, int32(1266), uintptr(unsafe.Pointer(&__func__120)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				if libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass) == int32(sLOCAL) {
-					stgwrite(tls, __ccgo_ts+12521)
-				} else {
 					stgwrite(tls, __ccgo_ts+12529)
+				} else {
+					stgwrite(tls, __ccgo_ts+12537)
 				}
 				outval(tls, (*symbol)(unsafe.Pointer(sym)).Faddr, int32(TRUE))
 				tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
@@ -17897,61 +17911,61 @@ func dec(tls *compilerContext, lval uintptr) {
 	sym = (*value)(unsafe.Pointer(lval)).Fsym
 	if libc.Int32FromUint8((*value)(unsafe.Pointer(lval)).Fident) == int32(iARRAYCELL) {
 		/* indirect decrement, address already in PRI */
-		stgwrite(tls, __ccgo_ts+12535)
+		stgwrite(tls, __ccgo_ts+12543)
 		tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))
 	} else {
 		if libc.Int32FromUint8((*value)(unsafe.Pointer(lval)).Fident) == int32(iARRAYCHAR) {
 			/* indirect decrement of single character, address already in PRI */
-			stgwrite(tls, __ccgo_ts+12101)
-			stgwrite(tls, __ccgo_ts+12112)
-			stgwrite(tls, __ccgo_ts+12090)                                                  /* copy address */
-			stgwrite(tls, __ccgo_ts+11843)                                                  /* read from PRI into PRI */
+			stgwrite(tls, __ccgo_ts+12109)
+			stgwrite(tls, __ccgo_ts+12120)
+			stgwrite(tls, __ccgo_ts+12098)                                                  /* copy address */
+			stgwrite(tls, __ccgo_ts+11851)                                                  /* read from PRI into PRI */
 			outval(tls, libc.Int32FromInt32(sCHARBITS)/libc.Int32FromInt32(8), int32(TRUE)) /* read one or two bytes */
-			stgwrite(tls, __ccgo_ts+12543)
-			stgwrite(tls, __ccgo_ts+11968)                                                  /* write PRI to ALT */
+			stgwrite(tls, __ccgo_ts+12551)
+			stgwrite(tls, __ccgo_ts+11976)                                                  /* write PRI to ALT */
 			outval(tls, libc.Int32FromInt32(sCHARBITS)/libc.Int32FromInt32(8), int32(TRUE)) /* write one or two bytes */
-			stgwrite(tls, __ccgo_ts+12142)
-			stgwrite(tls, __ccgo_ts+12132)
+			stgwrite(tls, __ccgo_ts+12150)
+			stgwrite(tls, __ccgo_ts+12140)
 			tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(8))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4)))
 		} else {
 			if libc.Int32FromUint8((*value)(unsafe.Pointer(lval)).Fident) == int32(iREFERENCE) {
 				if v1 = sym != libc.UintptrFromInt32(0); !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+11349, int32(1303), uintptr(unsafe.Pointer(&__func__121)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+11357, int32(1303), uintptr(unsafe.Pointer(&__func__121)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
-				stgwrite(tls, __ccgo_ts+12101)
+				stgwrite(tls, __ccgo_ts+12109)
 				/* load dereferenced value */
 				if v1 = libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass) == int32(sLOCAL); !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+4331, __ccgo_ts+11349, int32(1306), uintptr(unsafe.Pointer(&__func__121)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+4331, __ccgo_ts+11357, int32(1306), uintptr(unsafe.Pointer(&__func__121)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* global references don't exist in Pawn */
 				if libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass) == int32(sLOCAL) {
-					stgwrite(tls, __ccgo_ts+11852)
+					stgwrite(tls, __ccgo_ts+11860)
 				} else {
-					stgwrite(tls, __ccgo_ts+11865)
+					stgwrite(tls, __ccgo_ts+11873)
 				}
 				outval(tls, (*symbol)(unsafe.Pointer(sym)).Faddr, int32(TRUE))
 				/* decrement */
-				stgwrite(tls, __ccgo_ts+12543)
+				stgwrite(tls, __ccgo_ts+12551)
 				/* store dereferenced value */
 				if libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass) == int32(sLOCAL) {
-					stgwrite(tls, __ccgo_ts+11977)
+					stgwrite(tls, __ccgo_ts+11985)
 				} else {
-					stgwrite(tls, __ccgo_ts+11990)
+					stgwrite(tls, __ccgo_ts+11998)
 				}
 				outval(tls, (*symbol)(unsafe.Pointer(sym)).Faddr, int32(TRUE))
-				stgwrite(tls, __ccgo_ts+12132)
+				stgwrite(tls, __ccgo_ts+12140)
 				tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(5))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4)))
 			} else {
 				/* local or global variable */
 				if v1 = sym != libc.UintptrFromInt32(0); !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+11349, int32(1324), uintptr(unsafe.Pointer(&__func__121)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+11357, int32(1324), uintptr(unsafe.Pointer(&__func__121)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				if libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass) == int32(sLOCAL) {
-					stgwrite(tls, __ccgo_ts+12553)
-				} else {
 					stgwrite(tls, __ccgo_ts+12561)
+				} else {
+					stgwrite(tls, __ccgo_ts+12569)
 				}
 				outval(tls, (*symbol)(unsafe.Pointer(sym)).Faddr, int32(TRUE))
 				tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
@@ -17968,7 +17982,7 @@ var __func__121 = [4]uint8{'d', 'e', 'c'}
 //	 *  Jumps to "label" if PRI != 0
 //	 */
 func jmp_ne0(tls *compilerContext, number int32) {
-	stgwrite(tls, __ccgo_ts+12567)
+	stgwrite(tls, __ccgo_ts+12575)
 	outval(tls, number, int32(TRUE))
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
 }
@@ -17979,7 +17993,7 @@ func jmp_ne0(tls *compilerContext, number int32) {
 //	 *  Jumps to "label" if PRI == 0
 //	 */
 func jmp_eq0(tls *compilerContext, number int32) {
-	stgwrite(tls, __ccgo_ts+12573)
+	stgwrite(tls, __ccgo_ts+12581)
 	outval(tls, number, int32(TRUE))
 	tls.state.code_idx = libc.Int32FromUint64(uint64(tls.state.code_idx) + (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4)))
 }
@@ -18096,7 +18110,7 @@ func error1(tls *compilerContext, number int32, va uintptr) (r int32) {
 		filename = tls.state.inpfname
 	} /* current file */
 	if v1 = filename != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+767, __ccgo_ts+18389, int32(127), uintptr(unsafe.Pointer(&__func__122)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+767, __ccgo_ts+18418, int32(127), uintptr(unsafe.Pointer(&__func__122)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	argptr = va
@@ -18121,7 +18135,7 @@ func error1(tls *compilerContext, number int32, va uintptr) (r int32) {
 	if number >= int32(100) && number < int32(200) || tls.state.errnum > int32(25) {
 		if libc.Xstrlen(tls.TLS, uintptr(unsafe.Pointer(&tls.state.errfname))) == uint64(0) {
 			argptr = va
-			pc_error(tls, 0, __ccgo_ts+18441, libc.UintptrFromInt32(0), 0, 0, argptr)
+			pc_error(tls, 0, __ccgo_ts+18470, libc.UintptrFromInt32(0), 0, 0, argptr)
 			_ = argptr
 		} /* if */
 		if tls.state.outf != libc.UintptrFromInt32(0) {
@@ -18343,7 +18357,7 @@ func hex2long(tls *compilerContext, s uintptr, n unsafe.Pointer) (r ucell) {
 		s = s + 1
 	} /* if */
 	if v1 = libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(s))) >= int32('0') && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(s))) <= int32('9') || libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(s))) >= int32('a') && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(s))) <= int32('f') || libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(s))) >= int32('A') && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(s))) <= int32('F'); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+18463, __ccgo_ts+18532, int32(73), uintptr(unsafe.Pointer(&__func__123)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+18492, __ccgo_ts+18561, int32(73), uintptr(unsafe.Pointer(&__func__123)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	for {
@@ -18434,7 +18448,7 @@ func write_encoded(tls *compilerContext, fbin uintptr, c uintptr, num int32) {
 	var _ /* code at bp+0 */ uint8
 	_, _, _, _, _, _ = index, p, t, v1, v2, v5
 	if v1 = fbin != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+18538, __ccgo_ts+18532, int32(205), uintptr(unsafe.Pointer(&__func__124)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+18567, __ccgo_ts+18561, int32(205), uintptr(unsafe.Pointer(&__func__124)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	for {
@@ -18470,7 +18484,7 @@ func write_encoded(tls *compilerContext, fbin uintptr, c uintptr, num int32) {
 			}
 			/* write high byte first, write continuation bits */
 			if v1 = index > 0; !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+18549, __ccgo_ts+18532, int32(225), uintptr(unsafe.Pointer(&__func__124)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+18578, __ccgo_ts+18561, int32(225), uintptr(unsafe.Pointer(&__func__124)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			for {
@@ -18490,7 +18504,7 @@ func write_encoded(tls *compilerContext, fbin uintptr, c uintptr, num int32) {
 			} /* while */
 			tls.state.bytes_in = libc.Int32FromUint64(uint64(tls.state.bytes_in) + libc.Uint64FromInt64(4))
 			if v1 = libc.Bool(int32(AMX_COMPACTMARGIN) > int32(2)); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+18557, __ccgo_ts+18532, int32(232), uintptr(unsafe.Pointer(&__func__124)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+18586, __ccgo_ts+18561, int32(232), uintptr(unsafe.Pointer(&__func__124)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			if tls.state.bytes_out-tls.state.bytes_in >= libc.Int32FromInt32(AMX_COMPACTMARGIN)-libc.Int32FromInt32(2) {
@@ -18498,7 +18512,7 @@ func write_encoded(tls *compilerContext, fbin uintptr, c uintptr, num int32) {
 			}
 		} else {
 			if v1 = libc.Uint64FromInt64(pc_lengthbin(tls, fbin))%uint64(4) == uint64(0); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+18577, __ccgo_ts+18532, int32(236), uintptr(unsafe.Pointer(&__func__124)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+18606, __ccgo_ts+18561, int32(236), uintptr(unsafe.Pointer(&__func__124)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			tls.state.writeerror = tls.state.writeerror | libc.BoolInt32(!(pc_writebin(tls, fbin, c, int32(4)) != 0))
@@ -18583,11 +18597,11 @@ func do_call(tls *compilerContext, fbin uintptr, params uintptr, _opcode cell) (
 			break
 		}
 		if v5 = libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(params))) != int32('\000'); !v5 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+18618, __ccgo_ts+18532, int32(298), uintptr(unsafe.Pointer(&__func__125)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+18647, __ccgo_ts+18561, int32(298), uintptr(unsafe.Pointer(&__func__125)))
 		}
 		_ = v5 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if v5 = i < int32(sNAMEMAX); !v5 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+18632, __ccgo_ts+18532, int32(299), uintptr(unsafe.Pointer(&__func__125)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+18661, __ccgo_ts+18561, int32(299), uintptr(unsafe.Pointer(&__func__125)))
 		}
 		_ = v5 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		(*(*[64]uint8)(__ccgo_ptr(bp + 4)))[i] = *(*uint8)(__ccgo_ptr(params))
@@ -18602,12 +18616,12 @@ func do_call(tls *compilerContext, fbin uintptr, params uintptr, _opcode cell) (
 		/* this is a label, not a function symbol */
 		i = libc.Int32FromUint32(hex2long(tls, bp+4+uintptr(2), nil))
 		if v5 = i >= 0 && i < tls.state.sc_labnum; !v5 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+18643, __ccgo_ts+18532, int32(307), uintptr(unsafe.Pointer(&__func__125)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+18672, __ccgo_ts+18561, int32(307), uintptr(unsafe.Pointer(&__func__125)))
 		}
 		_ = v5 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if fbin != libc.UintptrFromInt32(0) {
 			if v5 = tls.state.lbltab != libc.UintptrFromInt32(0); !v5 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+18663, __ccgo_ts+18532, int32(309), uintptr(unsafe.Pointer(&__func__125)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+18692, __ccgo_ts+18561, int32(309), uintptr(unsafe.Pointer(&__func__125)))
 			}
 			_ = v5 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			*(*ucell)(__ccgo_ptr(bp + 68)) = libc.Uint32FromInt32(*(*cell)(__ccgo_ptr(tls.state.lbltab + uintptr(i)*4)))
@@ -18618,15 +18632,15 @@ func do_call(tls *compilerContext, fbin uintptr, params uintptr, _opcode cell) (
 		 */
 		sym = findglb(tls, bp+4)
 		if v5 = sym != libc.UintptrFromInt32(0); !v5 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+18532, int32(317), uintptr(unsafe.Pointer(&__func__125)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+18561, int32(317), uintptr(unsafe.Pointer(&__func__125)))
 		}
 		_ = v5 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if v5 = libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iFUNCTN) || libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iREFFUNC); !v5 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+10860, __ccgo_ts+18532, int32(318), uintptr(unsafe.Pointer(&__func__125)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+10868, __ccgo_ts+18561, int32(318), uintptr(unsafe.Pointer(&__func__125)))
 		}
 		_ = v5 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if v5 = libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass) == sGLOBAL; !v5 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+4291, __ccgo_ts+18532, int32(319), uintptr(unsafe.Pointer(&__func__125)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+4291, __ccgo_ts+18561, int32(319), uintptr(unsafe.Pointer(&__func__125)))
 		}
 		_ = v5 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		*(*ucell)(__ccgo_ptr(bp + 68)) = libc.Uint32FromInt32((*symbol)(unsafe.Pointer(sym)).Faddr)
@@ -18650,12 +18664,12 @@ func do_jump(tls *compilerContext, fbin uintptr, params uintptr, _opcode cell) (
 	_, _ = i, v1
 	i = libc.Int32FromUint32(hex2long(tls, params, nil))
 	if v1 = i >= 0 && i < tls.state.sc_labnum; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+18643, __ccgo_ts+18532, int32(336), uintptr(unsafe.Pointer(&__func__126)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+18672, __ccgo_ts+18561, int32(336), uintptr(unsafe.Pointer(&__func__126)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if fbin != libc.UintptrFromInt32(0) {
 		if v1 = tls.state.lbltab != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+18663, __ccgo_ts+18532, int32(339), uintptr(unsafe.Pointer(&__func__126)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+18692, __ccgo_ts+18561, int32(339), uintptr(unsafe.Pointer(&__func__126)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		*(*ucell)(__ccgo_ptr(bp + 4)) = libc.Uint32FromInt32(*(*cell)(__ccgo_ptr(tls.state.lbltab + uintptr(i)*4)))
@@ -18677,12 +18691,12 @@ func do_switch(tls *compilerContext, fbin uintptr, params uintptr, _opcode cell)
 	_, _ = i, v1
 	i = libc.Int32FromUint32(hex2long(tls, params, nil))
 	if v1 = i >= 0 && i < tls.state.sc_labnum; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+18643, __ccgo_ts+18532, int32(353), uintptr(unsafe.Pointer(&__func__127)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+18672, __ccgo_ts+18561, int32(353), uintptr(unsafe.Pointer(&__func__127)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if fbin != libc.UintptrFromInt32(0) {
 		if v1 = tls.state.lbltab != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+18663, __ccgo_ts+18532, int32(356), uintptr(unsafe.Pointer(&__func__127)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+18692, __ccgo_ts+18561, int32(356), uintptr(unsafe.Pointer(&__func__127)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		*(*ucell)(__ccgo_ptr(bp + 4)) = libc.Uint32FromInt32(*(*cell)(__ccgo_ptr(tls.state.lbltab + uintptr(i)*4)))
@@ -18705,12 +18719,12 @@ func do_case(tls *compilerContext, fbin uintptr, params uintptr, opcode cell) (r
 	*(*ucell)(__ccgo_ptr(bp + 4)) = hex2long(tls, params, unsafe.Pointer(&params))
 	i = libc.Int32FromUint32(hex2long(tls, params, nil))
 	if v1 = i >= 0 && i < tls.state.sc_labnum; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+18643, __ccgo_ts+18532, int32(374), uintptr(unsafe.Pointer(&__func__128)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+18672, __ccgo_ts+18561, int32(374), uintptr(unsafe.Pointer(&__func__128)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if fbin != libc.UintptrFromInt32(0) {
 		if v1 = tls.state.lbltab != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+18663, __ccgo_ts+18532, int32(377), uintptr(unsafe.Pointer(&__func__128)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+18692, __ccgo_ts+18561, int32(377), uintptr(unsafe.Pointer(&__func__128)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		*(*ucell)(__ccgo_ptr(bp)) = libc.Uint32FromInt32(*(*cell)(__ccgo_ptr(tls.state.lbltab + uintptr(i)*4)))
@@ -18726,42 +18740,42 @@ var opcodelist = [138]OPCODE{
 	0: {},
 	1: {
 		Fopcode:  int32(78),
-		Fname:    __ccgo_ts + 18676,
+		Fname:    __ccgo_ts + 18705,
 		Fsegment: int32(sIN_CSEG),
 	},
 	2: {
 		Fopcode:  int32(87),
-		Fname:    __ccgo_ts + 18680,
+		Fname:    __ccgo_ts + 18709,
 		Fsegment: int32(sIN_CSEG),
 	},
 	3: {
 		Fopcode:  int32(14),
-		Fname:    __ccgo_ts + 18686,
+		Fname:    __ccgo_ts + 18715,
 		Fsegment: int32(sIN_CSEG),
 	},
 	4: {
 		Fopcode:  int32(13),
-		Fname:    __ccgo_ts + 18695,
+		Fname:    __ccgo_ts + 18724,
 		Fsegment: int32(sIN_CSEG),
 	},
 	5: {
 		Fopcode:  int32(30),
-		Fname:    __ccgo_ts + 18704,
+		Fname:    __ccgo_ts + 18733,
 		Fsegment: int32(sIN_CSEG),
 	},
 	6: {
 		Fopcode:  int32(29),
-		Fname:    __ccgo_ts + 18714,
+		Fname:    __ccgo_ts + 18743,
 		Fsegment: int32(sIN_CSEG),
 	},
 	7: {
 		Fopcode:  int32(81),
-		Fname:    __ccgo_ts + 18724,
+		Fname:    __ccgo_ts + 18753,
 		Fsegment: int32(sIN_CSEG),
 	},
 	8: {
 		Fopcode:  int32(121),
-		Fname:    __ccgo_ts + 18728,
+		Fname:    __ccgo_ts + 18757,
 		Fsegment: int32(sIN_CSEG),
 	},
 	9: {
@@ -18771,12 +18785,12 @@ var opcodelist = [138]OPCODE{
 	},
 	10: {
 		Fopcode:  int32(49),
-		Fname:    __ccgo_ts + 18735,
+		Fname:    __ccgo_ts + 18764,
 		Fsegment: int32(sIN_CSEG),
 	},
 	11: {
 		Fopcode:  int32(50),
-		Fname:    __ccgo_ts + 18740,
+		Fname:    __ccgo_ts + 18769,
 		Fsegment: int32(sIN_CSEG),
 	},
 	12: {
@@ -18785,555 +18799,555 @@ var opcodelist = [138]OPCODE{
 	},
 	13: {
 		Fopcode:  int32(130),
-		Fname:    __ccgo_ts + 18749,
+		Fname:    __ccgo_ts + 18778,
 		Fsegment: int32(sIN_CSEG),
 	},
 	14: {
 		Fopcode:  int32(118),
-		Fname:    __ccgo_ts + 18757,
+		Fname:    __ccgo_ts + 18786,
 		Fsegment: int32(sIN_CSEG),
 	},
 	15: {
-		Fname: __ccgo_ts + 18762,
+		Fname: __ccgo_ts + 18791,
 	},
 	16: {
 		Fopcode:  int32(12),
-		Fname:    __ccgo_ts + 18767,
+		Fname:    __ccgo_ts + 18796,
 		Fsegment: int32(sIN_CSEG),
 	},
 	17: {
 		Fopcode:  int32(11),
-		Fname:    __ccgo_ts + 18777,
+		Fname:    __ccgo_ts + 18806,
 		Fsegment: int32(sIN_CSEG),
 	},
 	18: {
-		Fname: __ccgo_ts + 18787,
+		Fname: __ccgo_ts + 18816,
 	},
 	19: {
 		Fopcode:  int32(114),
-		Fname:    __ccgo_ts + 18792,
+		Fname:    __ccgo_ts + 18821,
 		Fsegment: int32(sIN_CSEG),
 	},
 	20: {
 		Fopcode:  int32(113),
-		Fname:    __ccgo_ts + 18796,
+		Fname:    __ccgo_ts + 18825,
 		Fsegment: int32(sIN_CSEG),
 	},
 	21: {
 		Fopcode:  int32(116),
-		Fname:    __ccgo_ts + 18804,
+		Fname:    __ccgo_ts + 18833,
 		Fsegment: int32(sIN_CSEG),
 	},
 	22: {
 		Fopcode:  int32(112),
-		Fname:    __ccgo_ts + 18810,
+		Fname:    __ccgo_ts + 18839,
 		Fsegment: int32(sIN_CSEG),
 	},
 	23: {
 		Fopcode:  int32(115),
-		Fname:    __ccgo_ts + 18818,
+		Fname:    __ccgo_ts + 18847,
 		Fsegment: int32(sIN_CSEG),
 	},
 	24: {
-		Fname:    __ccgo_ts + 18824,
+		Fname:    __ccgo_ts + 18853,
 		Fsegment: int32(sIN_DSEG),
 	},
 	25: {
 		Fopcode:  int32(95),
-		Fname:    __ccgo_ts + 18829,
+		Fname:    __ccgo_ts + 18858,
 		Fsegment: int32(sIN_CSEG),
 	},
 	26: {
 		Fopcode:  int32(106),
-		Fname:    __ccgo_ts + 18832,
+		Fname:    __ccgo_ts + 18861,
 		Fsegment: int32(sIN_CSEG),
 	},
 	27: {
 		Fopcode:  int32(105),
-		Fname:    __ccgo_ts + 18841,
+		Fname:    __ccgo_ts + 18870,
 		Fsegment: int32(sIN_CSEG),
 	},
 	28: {
 		Fopcode:  int32(119),
-		Fname:    __ccgo_ts + 18850,
+		Fname:    __ccgo_ts + 18879,
 		Fsegment: int32(sIN_CSEG),
 	},
 	29: {
 		Fopcode:  int32(100),
-		Fname:    __ccgo_ts + 18855,
+		Fname:    __ccgo_ts + 18884,
 		Fsegment: int32(sIN_CSEG),
 	},
 	30: {
 		Fopcode:  int32(99),
-		Fname:    __ccgo_ts + 18859,
+		Fname:    __ccgo_ts + 18888,
 		Fsegment: int32(sIN_CSEG),
 	},
 	31: {
 		Fopcode:  int32(120),
-		Fname:    __ccgo_ts + 18864,
+		Fname:    __ccgo_ts + 18893,
 		Fsegment: int32(sIN_CSEG),
 	},
 	32: {
 		Fopcode:  int32(45),
-		Fname:    __ccgo_ts + 18869,
+		Fname:    __ccgo_ts + 18898,
 		Fsegment: int32(sIN_CSEG),
 	},
 	33: {
 		Fopcode:  int32(27),
-		Fname:    __ccgo_ts + 18874,
+		Fname:    __ccgo_ts + 18903,
 		Fsegment: int32(sIN_CSEG),
 	},
 	34: {
 		Fopcode:  int32(28),
-		Fname:    __ccgo_ts + 18882,
+		Fname:    __ccgo_ts + 18911,
 		Fsegment: int32(sIN_CSEG),
 	},
 	35: {
 		Fopcode:  int32(109),
-		Fname:    __ccgo_ts + 18892,
+		Fname:    __ccgo_ts + 18921,
 		Fsegment: int32(sIN_CSEG),
 	},
 	36: {
 		Fopcode:  int32(108),
-		Fname:    __ccgo_ts + 18896,
+		Fname:    __ccgo_ts + 18925,
 		Fsegment: int32(sIN_CSEG),
 	},
 	37: {
 		Fopcode:  int32(111),
-		Fname:    __ccgo_ts + 18904,
+		Fname:    __ccgo_ts + 18933,
 		Fsegment: int32(sIN_CSEG),
 	},
 	38: {
 		Fopcode:  int32(107),
-		Fname:    __ccgo_ts + 18910,
+		Fname:    __ccgo_ts + 18939,
 		Fsegment: int32(sIN_CSEG),
 	},
 	39: {
 		Fopcode:  int32(110),
-		Fname:    __ccgo_ts + 18918,
+		Fname:    __ccgo_ts + 18947,
 		Fsegment: int32(sIN_CSEG),
 	},
 	40: {
 		Fopcode:  int32(86),
-		Fname:    __ccgo_ts + 18924,
+		Fname:    __ccgo_ts + 18953,
 		Fsegment: int32(sIN_CSEG),
 	},
 	41: {
 		Fopcode:  int32(55),
-		Fname:    __ccgo_ts + 18931,
+		Fname:    __ccgo_ts + 18960,
 		Fsegment: int32(sIN_CSEG),
 	},
 	42: {
 		Fopcode:  int32(60),
-		Fname:    __ccgo_ts + 18935,
+		Fname:    __ccgo_ts + 18964,
 		Fsegment: int32(sIN_CSEG),
 	},
 	43: {
 		Fopcode:  int32(59),
-		Fname:    __ccgo_ts + 18940,
+		Fname:    __ccgo_ts + 18969,
 		Fsegment: int32(sIN_CSEG),
 	},
 	44: {
 		Fopcode:  int32(58),
-		Fname:    __ccgo_ts + 18946,
+		Fname:    __ccgo_ts + 18975,
 		Fsegment: int32(sIN_CSEG),
 	},
 	45: {
 		Fopcode:  int32(57),
-		Fname:    __ccgo_ts + 18951,
+		Fname:    __ccgo_ts + 18980,
 		Fsegment: int32(sIN_CSEG),
 	},
 	46: {
 		Fopcode:  int32(56),
-		Fname:    __ccgo_ts + 18957,
+		Fname:    __ccgo_ts + 18986,
 		Fsegment: int32(sIN_CSEG),
 	},
 	47: {
 		Fopcode:  int32(54),
-		Fname:    __ccgo_ts + 18962,
+		Fname:    __ccgo_ts + 18991,
 		Fsegment: int32(sIN_CSEG),
 	},
 	48: {
 		Fopcode:  int32(52),
-		Fname:    __ccgo_ts + 18966,
+		Fname:    __ccgo_ts + 18995,
 		Fsegment: int32(sIN_CSEG),
 	},
 	49: {
 		Fopcode:  int32(64),
-		Fname:    __ccgo_ts + 18971,
+		Fname:    __ccgo_ts + 19000,
 		Fsegment: int32(sIN_CSEG),
 	},
 	50: {
 		Fopcode:  int32(63),
-		Fname:    __ccgo_ts + 18977,
+		Fname:    __ccgo_ts + 19006,
 		Fsegment: int32(sIN_CSEG),
 	},
 	51: {
 		Fopcode:  int32(62),
-		Fname:    __ccgo_ts + 18984,
+		Fname:    __ccgo_ts + 19013,
 		Fsegment: int32(sIN_CSEG),
 	},
 	52: {
 		Fopcode:  int32(61),
-		Fname:    __ccgo_ts + 18990,
+		Fname:    __ccgo_ts + 19019,
 		Fsegment: int32(sIN_CSEG),
 	},
 	53: {
 		Fopcode:  int32(51),
-		Fname:    __ccgo_ts + 18997,
+		Fname:    __ccgo_ts + 19026,
 		Fsegment: int32(sIN_CSEG),
 	},
 	54: {
 		Fopcode:  int32(128),
-		Fname:    __ccgo_ts + 19002,
+		Fname:    __ccgo_ts + 19031,
 		Fsegment: int32(sIN_CSEG),
 	},
 	55: {
 		Fopcode:  int32(53),
-		Fname:    __ccgo_ts + 19011,
+		Fname:    __ccgo_ts + 19040,
 		Fsegment: int32(sIN_CSEG),
 	},
 	56: {
 		Fopcode:  int32(31),
-		Fname:    __ccgo_ts + 19016,
+		Fname:    __ccgo_ts + 19045,
 		Fsegment: int32(sIN_CSEG),
 	},
 	57: {
 		Fopcode:  int32(98),
-		Fname:    __ccgo_ts + 19022,
+		Fname:    __ccgo_ts + 19051,
 		Fsegment: int32(sIN_CSEG),
 	},
 	58: {
 		Fopcode:  int32(97),
-		Fname:    __ccgo_ts + 19026,
+		Fname:    __ccgo_ts + 19055,
 		Fsegment: int32(sIN_CSEG),
 	},
 	59: {
 		Fopcode:  int32(25),
-		Fname:    __ccgo_ts + 19031,
+		Fname:    __ccgo_ts + 19060,
 		Fsegment: int32(sIN_CSEG),
 	},
 	60: {
 		Fopcode:  int32(26),
-		Fname:    __ccgo_ts + 19036,
+		Fname:    __ccgo_ts + 19065,
 		Fsegment: int32(sIN_CSEG),
 	},
 	61: {
 		Fopcode:  int32(2),
-		Fname:    __ccgo_ts + 19043,
+		Fname:    __ccgo_ts + 19072,
 		Fsegment: int32(sIN_CSEG),
 	},
 	62: {
 		Fopcode:  int32(9),
-		Fname:    __ccgo_ts + 19052,
+		Fname:    __ccgo_ts + 19081,
 		Fsegment: int32(sIN_CSEG),
 	},
 	63: {
 		Fopcode:  int32(1),
-		Fname:    __ccgo_ts + 19059,
+		Fname:    __ccgo_ts + 19088,
 		Fsegment: int32(sIN_CSEG),
 	},
 	64: {
 		Fopcode:  int32(4),
-		Fname:    __ccgo_ts + 19068,
+		Fname:    __ccgo_ts + 19097,
 		Fsegment: int32(sIN_CSEG),
 	},
 	65: {
 		Fopcode:  int32(3),
-		Fname:    __ccgo_ts + 19079,
+		Fname:    __ccgo_ts + 19108,
 		Fsegment: int32(sIN_CSEG),
 	},
 	66: {
 		Fopcode:  int32(10),
-		Fname:    __ccgo_ts + 19090,
+		Fname:    __ccgo_ts + 19119,
 		Fsegment: int32(sIN_CSEG),
 	},
 	67: {
 		Fopcode:  int32(6),
-		Fname:    __ccgo_ts + 19097,
+		Fname:    __ccgo_ts + 19126,
 		Fsegment: int32(sIN_CSEG),
 	},
 	68: {
 		Fopcode:  int32(5),
-		Fname:    __ccgo_ts + 19106,
+		Fname:    __ccgo_ts + 19135,
 		Fsegment: int32(sIN_CSEG),
 	},
 	69: {
 		Fopcode:  int32(8),
-		Fname:    __ccgo_ts + 19115,
+		Fname:    __ccgo_ts + 19144,
 		Fsegment: int32(sIN_CSEG),
 	},
 	70: {
 		Fopcode:  int32(7),
-		Fname:    __ccgo_ts + 19126,
+		Fname:    __ccgo_ts + 19155,
 		Fsegment: int32(sIN_CSEG),
 	},
 	71: {
 		Fopcode:  int32(34),
-		Fname:    __ccgo_ts + 19137,
+		Fname:    __ccgo_ts + 19166,
 		Fsegment: int32(sIN_CSEG),
 	},
 	72: {
 		Fopcode:  int32(33),
-		Fname:    __ccgo_ts + 19146,
+		Fname:    __ccgo_ts + 19175,
 		Fsegment: int32(sIN_CSEG),
 	},
 	73: {
 		Fopcode:  int32(117),
-		Fname:    __ccgo_ts + 19155,
+		Fname:    __ccgo_ts + 19184,
 		Fsegment: int32(sIN_CSEG),
 	},
 	74: {
 		Fopcode:  int32(85),
-		Fname:    __ccgo_ts + 19160,
+		Fname:    __ccgo_ts + 19189,
 		Fsegment: int32(sIN_CSEG),
 	},
 	75: {
 		Fopcode:  int32(96),
-		Fname:    __ccgo_ts + 19164,
+		Fname:    __ccgo_ts + 19193,
 		Fsegment: int32(sIN_CSEG),
 	},
 	76: {
 		Fopcode:  int32(134),
-		Fname:    __ccgo_ts + 19168,
+		Fname:    __ccgo_ts + 19197,
 		Fsegment: int32(sIN_CSEG),
 	},
 	77: {
 		Fopcode:  int32(84),
-		Fname:    __ccgo_ts + 19172,
+		Fname:    __ccgo_ts + 19201,
 		Fsegment: int32(sIN_CSEG),
 	},
 	78: {
 		Fopcode:  int32(82),
-		Fname:    __ccgo_ts + 19176,
+		Fname:    __ccgo_ts + 19205,
 		Fsegment: int32(sIN_CSEG),
 	},
 	79: {
 		Fopcode:  int32(43),
-		Fname:    __ccgo_ts + 19179,
+		Fname:    __ccgo_ts + 19208,
 		Fsegment: int32(sIN_CSEG),
 	},
 	80: {
 		Fopcode:  int32(42),
-		Fname:    __ccgo_ts + 19187,
+		Fname:    __ccgo_ts + 19216,
 		Fsegment: int32(sIN_CSEG),
 	},
 	81: {
 		Fopcode:  int32(46),
-		Fname:    __ccgo_ts + 19195,
+		Fname:    __ccgo_ts + 19224,
 		Fsegment: int32(sIN_CSEG),
 	},
 	82: {
 		Fopcode:  int32(40),
-		Fname:    __ccgo_ts + 19200,
+		Fname:    __ccgo_ts + 19229,
 		Fsegment: int32(sIN_CSEG),
 	},
 	83: {
 		Fopcode:  int32(37),
-		Fname:    __ccgo_ts + 19205,
+		Fname:    __ccgo_ts + 19234,
 		Fsegment: int32(sIN_CSEG),
 	},
 	84: {
 		Fopcode:  int32(39),
-		Fname:    __ccgo_ts + 19214,
+		Fname:    __ccgo_ts + 19243,
 		Fsegment: int32(sIN_CSEG),
 	},
 	85: {
 		Fopcode:  int32(36),
-		Fname:    __ccgo_ts + 19221,
+		Fname:    __ccgo_ts + 19250,
 		Fsegment: int32(sIN_CSEG),
 	},
 	86: {
 		Fopcode:  int32(38),
-		Fname:    __ccgo_ts + 19230,
+		Fname:    __ccgo_ts + 19259,
 		Fsegment: int32(sIN_CSEG),
 	},
 	87: {
 		Fopcode:  int32(41),
-		Fname:    __ccgo_ts + 19237,
+		Fname:    __ccgo_ts + 19266,
 		Fsegment: int32(sIN_CSEG),
 	},
 	88: {
 		Fopcode:  int32(133),
-		Fname:    __ccgo_ts + 19244,
+		Fname:    __ccgo_ts + 19273,
 		Fsegment: int32(sIN_CSEG),
 	},
 	89: {
 		Fopcode:  int32(47),
-		Fname:    __ccgo_ts + 19253,
+		Fname:    __ccgo_ts + 19282,
 		Fsegment: int32(sIN_CSEG),
 	},
 	90: {
 		Fopcode:  int32(48),
-		Fname:    __ccgo_ts + 19257,
+		Fname:    __ccgo_ts + 19286,
 		Fsegment: int32(sIN_CSEG),
 	},
 	91: {
 		Fopcode:  int32(32),
-		Fname:    __ccgo_ts + 19262,
+		Fname:    __ccgo_ts + 19291,
 		Fsegment: int32(sIN_CSEG),
 	},
 	92: {
 		Fopcode:  int32(73),
-		Fname:    __ccgo_ts + 19268,
+		Fname:    __ccgo_ts + 19297,
 		Fsegment: int32(sIN_CSEG),
 	},
 	93: {
 		Fopcode:  int32(74),
-		Fname:    __ccgo_ts + 19273,
+		Fname:    __ccgo_ts + 19302,
 		Fsegment: int32(sIN_CSEG),
 	},
 	94: {
 		Fopcode:  int32(104),
-		Fname:    __ccgo_ts + 19282,
+		Fname:    __ccgo_ts + 19311,
 		Fsegment: int32(sIN_CSEG),
 	},
 	95: {
 		Fopcode:  int32(103),
-		Fname:    __ccgo_ts + 19287,
+		Fname:    __ccgo_ts + 19316,
 		Fsegment: int32(sIN_CSEG),
 	},
 	96: {
 		Fopcode:  int32(65),
-		Fname:    __ccgo_ts + 19293,
+		Fname:    __ccgo_ts + 19322,
 		Fsegment: int32(sIN_CSEG),
 	},
 	97: {
 		Fopcode:  int32(69),
-		Fname:    __ccgo_ts + 19297,
+		Fname:    __ccgo_ts + 19326,
 		Fsegment: int32(sIN_CSEG),
 	},
 	98: {
 		Fopcode:  int32(68),
-		Fname:    __ccgo_ts + 19307,
+		Fname:    __ccgo_ts + 19336,
 		Fsegment: int32(sIN_CSEG),
 	},
 	99: {
 		Fopcode:  int32(66),
-		Fname:    __ccgo_ts + 19317,
+		Fname:    __ccgo_ts + 19346,
 		Fsegment: int32(sIN_CSEG),
 	},
 	100: {
 		Fopcode:  int32(71),
-		Fname:    __ccgo_ts + 19321,
+		Fname:    __ccgo_ts + 19350,
 		Fsegment: int32(sIN_CSEG),
 	},
 	101: {
 		Fopcode:  int32(70),
-		Fname:    __ccgo_ts + 19331,
+		Fname:    __ccgo_ts + 19360,
 		Fsegment: int32(sIN_CSEG),
 	},
 	102: {
 		Fopcode:  int32(94),
-		Fname:    __ccgo_ts + 19341,
+		Fname:    __ccgo_ts + 19370,
 		Fsegment: int32(sIN_CSEG),
 	},
 	103: {
 		Fopcode:  int32(93),
-		Fname:    __ccgo_ts + 19350,
+		Fname:    __ccgo_ts + 19379,
 		Fsegment: int32(sIN_CSEG),
 	},
 	104: {
 		Fopcode:  int32(102),
-		Fname:    __ccgo_ts + 19359,
+		Fname:    __ccgo_ts + 19388,
 		Fsegment: int32(sIN_CSEG),
 	},
 	105: {
 		Fopcode:  int32(101),
-		Fname:    __ccgo_ts + 19364,
+		Fname:    __ccgo_ts + 19393,
 		Fsegment: int32(sIN_CSEG),
 	},
 	106: {
 		Fopcode:  int32(72),
-		Fname:    __ccgo_ts + 19370,
+		Fname:    __ccgo_ts + 19399,
 		Fsegment: int32(sIN_CSEG),
 	},
 	107: {
 		Fopcode:  int32(88),
-		Fname:    __ccgo_ts + 19375,
+		Fname:    __ccgo_ts + 19404,
 		Fsegment: int32(sIN_CSEG),
 	},
 	108: {
 		Fopcode:  int32(20),
-		Fname:    __ccgo_ts + 19382,
+		Fname:    __ccgo_ts + 19411,
 		Fsegment: int32(sIN_CSEG),
 	},
 	109: {
 		Fopcode:  int32(19),
-		Fname:    __ccgo_ts + 19391,
+		Fname:    __ccgo_ts + 19420,
 		Fsegment: int32(sIN_CSEG),
 	},
 	110: {
 		Fopcode:  int32(22),
-		Fname:    __ccgo_ts + 19400,
+		Fname:    __ccgo_ts + 19429,
 		Fsegment: int32(sIN_CSEG),
 	},
 	111: {
 		Fopcode:  int32(21),
-		Fname:    __ccgo_ts + 19411,
+		Fname:    __ccgo_ts + 19440,
 		Fsegment: int32(sIN_CSEG),
 	},
 	112: {
 		Fopcode:  int32(67),
-		Fname:    __ccgo_ts + 19422,
+		Fname:    __ccgo_ts + 19451,
 		Fsegment: int32(sIN_CSEG),
 	},
 	113: {
 		Fopcode:  int32(44),
-		Fname:    __ccgo_ts + 19427,
+		Fname:    __ccgo_ts + 19456,
 		Fsegment: int32(sIN_CSEG),
 	},
 	114: {
-		Fname: __ccgo_ts + 19433,
+		Fname: __ccgo_ts + 19462,
 	},
 	115: {
 		Fopcode:  int32(16),
-		Fname:    __ccgo_ts + 19441,
+		Fname:    __ccgo_ts + 19470,
 		Fsegment: int32(sIN_CSEG),
 	},
 	116: {
 		Fopcode:  int32(23),
-		Fname:    __ccgo_ts + 19450,
+		Fname:    __ccgo_ts + 19479,
 		Fsegment: int32(sIN_CSEG),
 	},
 	117: {
 		Fopcode:  int32(15),
-		Fname:    __ccgo_ts + 19457,
+		Fname:    __ccgo_ts + 19486,
 		Fsegment: int32(sIN_CSEG),
 	},
 	118: {
 		Fopcode:  int32(18),
-		Fname:    __ccgo_ts + 19466,
+		Fname:    __ccgo_ts + 19495,
 		Fsegment: int32(sIN_CSEG),
 	},
 	119: {
 		Fopcode:  int32(17),
-		Fname:    __ccgo_ts + 19477,
+		Fname:    __ccgo_ts + 19506,
 		Fsegment: int32(sIN_CSEG),
 	},
 	120: {
 		Fopcode:  int32(24),
-		Fname:    __ccgo_ts + 19488,
+		Fname:    __ccgo_ts + 19517,
 		Fsegment: int32(sIN_CSEG),
 	},
 	121: {
 		Fopcode:  int32(79),
-		Fname:    __ccgo_ts + 19495,
+		Fname:    __ccgo_ts + 19524,
 		Fsegment: int32(sIN_CSEG),
 	},
 	122: {
 		Fopcode:  int32(80),
-		Fname:    __ccgo_ts + 19499,
+		Fname:    __ccgo_ts + 19528,
 		Fsegment: int32(sIN_CSEG),
 	},
 	123: {
 		Fopcode:  int32(132),
-		Fname:    __ccgo_ts + 19507,
+		Fname:    __ccgo_ts + 19536,
 		Fsegment: int32(sIN_CSEG),
 	},
 	124: {
 		Fopcode:  int32(131),
-		Fname:    __ccgo_ts + 19516,
+		Fname:    __ccgo_ts + 19545,
 		Fsegment: int32(sIN_CSEG),
 	},
 	125: {
@@ -19343,62 +19357,62 @@ var opcodelist = [138]OPCODE{
 	},
 	126: {
 		Fopcode:  int32(123),
-		Fname:    __ccgo_ts + 19525,
+		Fname:    __ccgo_ts + 19554,
 		Fsegment: int32(sIN_CSEG),
 	},
 	127: {
 		Fopcode:  int32(135),
-		Fname:    __ccgo_ts + 19534,
+		Fname:    __ccgo_ts + 19563,
 		Fsegment: int32(sIN_CSEG),
 	},
 	128: {
 		Fopcode:  int32(122),
-		Fname:    __ccgo_ts + 19543,
+		Fname:    __ccgo_ts + 19572,
 		Fsegment: int32(sIN_CSEG),
 	},
 	129: {
 		Fopcode:  int32(76),
-		Fname:    __ccgo_ts + 19554,
+		Fname:    __ccgo_ts + 19583,
 		Fsegment: int32(sIN_CSEG),
 	},
 	130: {
 		Fopcode:  int32(77),
-		Fname:    __ccgo_ts + 19559,
+		Fname:    __ccgo_ts + 19588,
 		Fsegment: int32(sIN_CSEG),
 	},
 	131: {
 		Fopcode:  int32(75),
-		Fname:    __ccgo_ts + 19568,
+		Fname:    __ccgo_ts + 19597,
 		Fsegment: int32(sIN_CSEG),
 	},
 	132: {
 		Fopcode:  int32(35),
-		Fname:    __ccgo_ts + 19573,
+		Fname:    __ccgo_ts + 19602,
 		Fsegment: int32(sIN_CSEG),
 	},
 	133: {
 		Fopcode:  int32(83),
-		Fname:    __ccgo_ts + 19578,
+		Fname:    __ccgo_ts + 19607,
 		Fsegment: int32(sIN_CSEG),
 	},
 	134: {
 		Fopcode:  int32(91),
-		Fname:    __ccgo_ts + 19582,
+		Fname:    __ccgo_ts + 19611,
 		Fsegment: int32(sIN_CSEG),
 	},
 	135: {
 		Fopcode:  int32(90),
-		Fname:    __ccgo_ts + 19587,
+		Fname:    __ccgo_ts + 19616,
 		Fsegment: int32(sIN_CSEG),
 	},
 	136: {
 		Fopcode:  int32(89),
-		Fname:    __ccgo_ts + 19596,
+		Fname:    __ccgo_ts + 19625,
 		Fsegment: int32(sIN_CSEG),
 	},
 	137: {
 		Fopcode:  int32(92),
-		Fname:    __ccgo_ts + 19605,
+		Fname:    __ccgo_ts + 19634,
 		Fsegment: int32(sIN_CSEG),
 	},
 }
@@ -19566,7 +19580,7 @@ func findopcode(tls *compilerContext, instr uintptr, maxlen int32) (r int32) {
 	for low < high {
 		mid = (low + high) / int32(2)
 		if v1 = opcodelist[mid].Fname != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+19612, __ccgo_ts+18532, int32(551), uintptr(unsafe.Pointer(&__func__129)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+19641, __ccgo_ts+18561, int32(551), uintptr(unsafe.Pointer(&__func__129)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		cmp = libc.Xstrcasecmp(tls.TLS, bp, opcodelist[mid].Fname)
@@ -19577,7 +19591,7 @@ func findopcode(tls *compilerContext, instr uintptr, maxlen int32) (r int32) {
 		}
 	} /* while */
 	if v1 = low == high; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+19639, __ccgo_ts+18532, int32(559), uintptr(unsafe.Pointer(&__func__129)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+19668, __ccgo_ts+18561, int32(559), uintptr(unsafe.Pointer(&__func__129)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if libc.Xstrcasecmp(tls.TLS, bp, opcodelist[low].Fname) == 0 {
@@ -19608,7 +19622,7 @@ func assembleImage(tls *compilerContext, fout uintptr, fin uintptr) (r int32) {
 	 * for a non-existant opcode)
 	 */
 	if v2 = opcodelist[int32(1)].Fname != libc.UintptrFromInt32(0); !v2 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+19661, __ccgo_ts+18532, int32(597), uintptr(unsafe.Pointer(&__func__130)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+19690, __ccgo_ts+18561, int32(597), uintptr(unsafe.Pointer(&__func__130)))
 	}
 	_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	i = int32(2)
@@ -19617,11 +19631,11 @@ func assembleImage(tls *compilerContext, fout uintptr, fin uintptr) (r int32) {
 			break
 		}
 		if v2 = opcodelist[i].Fname != libc.UintptrFromInt32(0); !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+19686, __ccgo_ts+18532, int32(599), uintptr(unsafe.Pointer(&__func__130)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+19715, __ccgo_ts+18561, int32(599), uintptr(unsafe.Pointer(&__func__130)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if v2 = libc.Xstrcasecmp(tls.TLS, opcodelist[i].Fname, opcodelist[i-int32(1)].Fname) > 0; !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+19711, __ccgo_ts+18532, int32(600), uintptr(unsafe.Pointer(&__func__130)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+19740, __ccgo_ts+18561, int32(600), uintptr(unsafe.Pointer(&__func__130)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		goto _3
@@ -19655,7 +19669,7 @@ func assembleImage(tls *compilerContext, fout uintptr, fin uintptr) (r int32) {
 			}
 			if libc.Xstrcmp(tls.TLS, sym+16, __ccgo_ts+4687) == 0 {
 				if v2 = libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass) == sGLOBAL; !v2 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+4291, __ccgo_ts+18532, int32(619), uintptr(unsafe.Pointer(&__func__130)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+4291, __ccgo_ts+18561, int32(619), uintptr(unsafe.Pointer(&__func__130)))
 				}
 				_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				mainaddr = (*symbol)(unsafe.Pointer(sym)).Faddr
@@ -19671,12 +19685,12 @@ func assembleImage(tls *compilerContext, fout uintptr, fin uintptr) (r int32) {
 		} /* if */
 		if match != 0 {
 			if v2 = sym != libc.UintptrFromInt32(0); !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+18532, int32(628), uintptr(unsafe.Pointer(&__func__130)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+18561, int32(628), uintptr(unsafe.Pointer(&__func__130)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			if int32((*symbol)(unsafe.Pointer(sym)).Fusage)&int32(uNATIVE2) == 0 || !(lookup_alias(tls, bp+322, sym+16) != 0) {
 				if v2 = libc.Xstrlen(tls.TLS, sym+16) <= uint64(sNAMEMAX); !v2 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+19762, __ccgo_ts+18532, int32(630), uintptr(unsafe.Pointer(&__func__130)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+19791, __ccgo_ts+18561, int32(630), uintptr(unsafe.Pointer(&__func__130)))
 				}
 				_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				libc.Xstrcpy(tls.TLS, bp+322, sym+16)
@@ -19689,7 +19703,7 @@ func assembleImage(tls *compilerContext, fout uintptr, fin uintptr) (r int32) {
 		sym = (*symbol)(unsafe.Pointer(sym)).Fnext
 	} /* for */
 	if v2 = numnatives == tls.state.ntv_funcid; !v2 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+19790, __ccgo_ts+18532, int32(636), uintptr(unsafe.Pointer(&__func__130)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+19819, __ccgo_ts+18561, int32(636), uintptr(unsafe.Pointer(&__func__130)))
 	}
 	_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	/* count number of libraries */
@@ -19702,7 +19716,7 @@ func assembleImage(tls *compilerContext, fout uintptr, fin uintptr) (r int32) {
 			}
 			if (*constvalue)(unsafe.Pointer(constptr)).Fvalue > 0 {
 				if v2 = libc.Xstrlen(tls.TLS, constptr+8) > uint64(0); !v2 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+19813, __ccgo_ts+18532, int32(643), uintptr(unsafe.Pointer(&__func__130)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+19842, __ccgo_ts+18561, int32(643), uintptr(unsafe.Pointer(&__func__130)))
 				}
 				_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				numlibraries = numlibraries + 1
@@ -19723,7 +19737,7 @@ func assembleImage(tls *compilerContext, fout uintptr, fin uintptr) (r int32) {
 		}
 		if libc.Uint64FromInt32((*constvalue)(unsafe.Pointer(constptr)).Fvalue)&uint64(0x80000000) != uint64(0) {
 			if v2 = libc.Xstrlen(tls.TLS, constptr+8) > uint64(0); !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+19813, __ccgo_ts+18532, int32(654), uintptr(unsafe.Pointer(&__func__130)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+19842, __ccgo_ts+18561, int32(654), uintptr(unsafe.Pointer(&__func__130)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			numtags = numtags + 1
@@ -19740,7 +19754,7 @@ func assembleImage(tls *compilerContext, fout uintptr, fin uintptr) (r int32) {
 	 * => and thereby the stack top is aligned too
 	 */
 	if v2 = tls.state.sc_dataalign != 0; !v2 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+11631, __ccgo_ts+18532, int32(665), uintptr(unsafe.Pointer(&__func__130)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+11639, __ccgo_ts+18561, int32(665), uintptr(unsafe.Pointer(&__func__130)))
 	}
 	_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	padding = libc.Int32FromUint64(libc.Uint64FromInt32(tls.state.sc_dataalign) - (libc.Uint64FromInt64(56)+libc.Uint64FromInt64(nametablesize))%libc.Uint64FromInt32(tls.state.sc_dataalign))
@@ -19797,7 +19811,7 @@ func assembleImage(tls *compilerContext, fout uintptr, fin uintptr) (r int32) {
 		}
 		if libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iFUNCTN) && int32((*symbol)(unsafe.Pointer(sym)).Fusage)&int32(uPUBLIC2) != 0 && int32((*symbol)(unsafe.Pointer(sym)).Fusage)&int32(uDEFINE2) != 0 {
 			if v2 = libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass) == sGLOBAL; !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+4291, __ccgo_ts+18532, int32(706), uintptr(unsafe.Pointer(&__func__130)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+4291, __ccgo_ts+18561, int32(706), uintptr(unsafe.Pointer(&__func__130)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			(*(*AMX_FUNCSTUBNT)(__ccgo_ptr(bp + 56))).Faddress = libc.Uint32FromInt32((*symbol)(unsafe.Pointer(sym)).Faddr)
@@ -19838,7 +19852,7 @@ func assembleImage(tls *compilerContext, fout uintptr, fin uintptr) (r int32) {
 			}
 			if libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iFUNCTN) && int32((*symbol)(unsafe.Pointer(sym)).Fusage)&int32(uNATIVE2) != 0 && int32((*symbol)(unsafe.Pointer(sym)).Fusage)&int32(uREAD2) != 0 && (*symbol)(unsafe.Pointer(sym)).Faddr >= 0 {
 				if v2 = (*symbol)(unsafe.Pointer(sym)).Faddr < numnatives; !v2 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+19838, __ccgo_ts+18532, int32(742), uintptr(unsafe.Pointer(&__func__130)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+19867, __ccgo_ts+18561, int32(742), uintptr(unsafe.Pointer(&__func__130)))
 				}
 				_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				*(*uintptr)(__ccgo_ptr(nativelist + uintptr((*symbol)(unsafe.Pointer(sym)).Faddr)*8)) = sym
@@ -19856,18 +19870,18 @@ func assembleImage(tls *compilerContext, fout uintptr, fin uintptr) (r int32) {
 			}
 			sym = *(*uintptr)(__ccgo_ptr(nativelist + uintptr(i)*8))
 			if v2 = sym != libc.UintptrFromInt32(0); !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+18532, int32(750), uintptr(unsafe.Pointer(&__func__130)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+3434, __ccgo_ts+18561, int32(750), uintptr(unsafe.Pointer(&__func__130)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			if !(lookup_alias(tls, bp+386, sym+16) != 0) {
 				if v2 = libc.Xstrlen(tls.TLS, sym+16) <= uint64(sNAMEMAX); !v2 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+19762, __ccgo_ts+18532, int32(752), uintptr(unsafe.Pointer(&__func__130)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+19791, __ccgo_ts+18561, int32(752), uintptr(unsafe.Pointer(&__func__130)))
 				}
 				_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				libc.Xstrcpy(tls.TLS, bp+386, sym+16)
 			} /* if */
 			if v2 = libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass) == sGLOBAL; !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+4291, __ccgo_ts+18532, int32(755), uintptr(unsafe.Pointer(&__func__130)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+4291, __ccgo_ts+18561, int32(755), uintptr(unsafe.Pointer(&__func__130)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			(*(*AMX_FUNCSTUBNT)(__ccgo_ptr(bp + 56))).Faddress = uint32(0)
@@ -19895,7 +19909,7 @@ func assembleImage(tls *compilerContext, fout uintptr, fin uintptr) (r int32) {
 			}
 			if (*constvalue)(unsafe.Pointer(constptr)).Fvalue > 0 {
 				if v2 = libc.Xstrlen(tls.TLS, constptr+8) > uint64(0); !v2 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+19813, __ccgo_ts+18532, int32(777), uintptr(unsafe.Pointer(&__func__130)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+19842, __ccgo_ts+18561, int32(777), uintptr(unsafe.Pointer(&__func__130)))
 				}
 				_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				(*(*AMX_FUNCSTUBNT)(__ccgo_ptr(bp + 56))).Faddress = uint32(0)
@@ -19922,11 +19936,11 @@ func assembleImage(tls *compilerContext, fout uintptr, fin uintptr) (r int32) {
 		}
 		if (libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iVARIABLE) || libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iARRAY) || libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iREFARRAY)) && int32((*symbol)(unsafe.Pointer(sym)).Fusage)&int32(uPUBLIC2) != 0 && int32((*symbol)(unsafe.Pointer(sym)).Fusage)&(libc.Int32FromInt32(uREAD2)|libc.Int32FromInt32(uWRITTEN2)) != 0 {
 			if v2 = int32((*symbol)(unsafe.Pointer(sym)).Fusage)&int32(uDEFINE2) != 0; !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+19861, __ccgo_ts+18532, int32(799), uintptr(unsafe.Pointer(&__func__130)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+19890, __ccgo_ts+18561, int32(799), uintptr(unsafe.Pointer(&__func__130)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			if v2 = libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass) == sGLOBAL; !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+4291, __ccgo_ts+18532, int32(800), uintptr(unsafe.Pointer(&__func__130)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+4291, __ccgo_ts+18561, int32(800), uintptr(unsafe.Pointer(&__func__130)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			(*(*AMX_FUNCSTUBNT)(__ccgo_ptr(bp + 56))).Faddress = libc.Uint32FromInt32((*symbol)(unsafe.Pointer(sym)).Faddr)
@@ -19952,7 +19966,7 @@ func assembleImage(tls *compilerContext, fout uintptr, fin uintptr) (r int32) {
 		}
 		if libc.Uint64FromInt32((*constvalue)(unsafe.Pointer(constptr)).Fvalue)&uint64(0x80000000) != uint64(0) {
 			if v2 = libc.Xstrlen(tls.TLS, constptr+8) > uint64(0); !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+19813, __ccgo_ts+18532, int32(820), uintptr(unsafe.Pointer(&__func__130)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+19842, __ccgo_ts+18561, int32(820), uintptr(unsafe.Pointer(&__func__130)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			(*(*AMX_FUNCSTUBNT)(__ccgo_ptr(bp + 56))).Faddress = uint32(libc.Uint64FromInt32((*constvalue)(unsafe.Pointer(constptr)).Fvalue) & ^libc.Uint64FromUint64(0x80000000))
@@ -19971,7 +19985,7 @@ func assembleImage(tls *compilerContext, fout uintptr, fin uintptr) (r int32) {
 	} /* for */
 	/* write the "maximum name length" field in the name table */
 	if v2 = nameofs == int64((*(*AMX_HEADER)(__ccgo_ptr(bp))).Fnametable)+nametablesize; !v2 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+19887, __ccgo_ts+18532, int32(837), uintptr(unsafe.Pointer(&__func__130)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+19916, __ccgo_ts+18561, int32(837), uintptr(unsafe.Pointer(&__func__130)))
 	}
 	_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	pc_resetbin(tls, fout, int64((*(*AMX_HEADER)(__ccgo_ptr(bp))).Fnametable))
@@ -20003,7 +20017,7 @@ func assembleImage(tls *compilerContext, fout uintptr, fin uintptr) (r int32) {
 			if libc.Xtolower(tls.TLS, libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(instr)))) == int32('l') && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(instr + libc.UintptrFromInt32(1)))) == int32('.') {
 				lindex = libc.Int32FromUint32(hex2long(tls, instr+uintptr(2), nil))
 				if v2 = lindex >= 0 && lindex < tls.state.sc_labnum; !v2 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+19924, __ccgo_ts+18532, int32(868), uintptr(unsafe.Pointer(&__func__130)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+19953, __ccgo_ts+18561, int32(868), uintptr(unsafe.Pointer(&__func__130)))
 				}
 				_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				*(*cell)(__ccgo_ptr(tls.state.lbltab + uintptr(lindex)*4)) = tls.state.codeindex
@@ -20029,7 +20043,7 @@ func assembleImage(tls *compilerContext, fout uintptr, fin uintptr) (r int32) {
 					params = params + 1
 				}
 				if v2 = params > instr; !v2 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+19954, __ccgo_ts+18532, int32(876), uintptr(unsafe.Pointer(&__func__130)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+19983, __ccgo_ts+18561, int32(876), uintptr(unsafe.Pointer(&__func__130)))
 				}
 				_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				i = findopcode(tls, instr, int32(int64(params)-int64(instr)))
@@ -20081,12 +20095,12 @@ func assembleImage(tls *compilerContext, fout uintptr, fin uintptr) (r int32) {
 				params = params + 1
 			}
 			if v2 = params > instr; !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+19954, __ccgo_ts+18532, int32(905), uintptr(unsafe.Pointer(&__func__130)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+19983, __ccgo_ts+18561, int32(905), uintptr(unsafe.Pointer(&__func__130)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			i = findopcode(tls, instr, int32(int64(params)-int64(instr)))
 			if v2 = opcodelist[i].Fname != libc.UintptrFromInt32(0); !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+19686, __ccgo_ts+18532, int32(907), uintptr(unsafe.Pointer(&__func__130)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+19715, __ccgo_ts+18561, int32(907), uintptr(unsafe.Pointer(&__func__130)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			if opcodelist[i].Fsegment == pass {
@@ -20112,7 +20126,7 @@ func assembleImage(tls *compilerContext, fout uintptr, fin uintptr) (r int32) {
 		appendDebugInfo(tls, fout)
 	} /* optionally append debug file */
 	if tls.state.writeerror != 0 {
-		error1(tls, int32(101), libc.VaList(bp+464, __ccgo_ts+19967))
+		error1(tls, int32(101), libc.VaList(bp+464, __ccgo_ts+19996))
 	}
 	/* adjust the header */
 	size = (*(*AMX_HEADER)(__ccgo_ptr(bp))).Fcod /* save, the value in the header may be swapped */
@@ -20179,592 +20193,592 @@ type SEQUENCE = struct {
 
 var sequences_cmp = [119]SEQUENCE{
 	0: {
-		Ffind:     __ccgo_ts + 20147,
-		Freplace:  __ccgo_ts + 20193,
+		Ffind:     __ccgo_ts + 20176,
+		Freplace:  __ccgo_ts + 20222,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	1: {
-		Ffind:     __ccgo_ts + 20222,
-		Freplace:  __ccgo_ts + 20266,
+		Ffind:     __ccgo_ts + 20251,
+		Freplace:  __ccgo_ts + 20295,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	2: {
-		Ffind:     __ccgo_ts + 20293,
-		Freplace:  __ccgo_ts + 20337,
+		Ffind:     __ccgo_ts + 20322,
+		Freplace:  __ccgo_ts + 20366,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	3: {
-		Ffind:     __ccgo_ts + 20364,
-		Freplace:  __ccgo_ts + 20406,
+		Ffind:     __ccgo_ts + 20393,
+		Freplace:  __ccgo_ts + 20435,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	4: {
-		Ffind:     __ccgo_ts + 20431,
-		Freplace:  __ccgo_ts + 20475,
+		Ffind:     __ccgo_ts + 20460,
+		Freplace:  __ccgo_ts + 20504,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	5: {
-		Ffind:     __ccgo_ts + 20502,
-		Freplace:  __ccgo_ts + 20544,
+		Ffind:     __ccgo_ts + 20531,
+		Freplace:  __ccgo_ts + 20573,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	6: {
-		Ffind:     __ccgo_ts + 20569,
-		Freplace:  __ccgo_ts + 20614,
+		Ffind:     __ccgo_ts + 20598,
+		Freplace:  __ccgo_ts + 20643,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	7: {
-		Ffind:     __ccgo_ts + 20642,
-		Freplace:  __ccgo_ts + 20685,
+		Ffind:     __ccgo_ts + 20671,
+		Freplace:  __ccgo_ts + 20714,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	8: {
-		Ffind:     __ccgo_ts + 20711,
-		Freplace:  __ccgo_ts + 20756,
+		Ffind:     __ccgo_ts + 20740,
+		Freplace:  __ccgo_ts + 20785,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	9: {
-		Ffind:     __ccgo_ts + 20784,
-		Freplace:  __ccgo_ts + 20827,
+		Ffind:     __ccgo_ts + 20813,
+		Freplace:  __ccgo_ts + 20856,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	10: {
-		Ffind:     __ccgo_ts + 20853,
-		Freplace:  __ccgo_ts + 20896,
+		Ffind:     __ccgo_ts + 20882,
+		Freplace:  __ccgo_ts + 20925,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	11: {
-		Ffind:     __ccgo_ts + 20922,
-		Freplace:  __ccgo_ts + 20961,
+		Ffind:     __ccgo_ts + 20951,
+		Freplace:  __ccgo_ts + 20990,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	12: {
-		Ffind:     __ccgo_ts + 20983,
-		Freplace:  __ccgo_ts + 21024,
+		Ffind:     __ccgo_ts + 21012,
+		Freplace:  __ccgo_ts + 21053,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	13: {
-		Ffind:     __ccgo_ts + 21039,
-		Freplace:  __ccgo_ts + 21078,
+		Ffind:     __ccgo_ts + 21068,
+		Freplace:  __ccgo_ts + 21107,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	14: {
-		Ffind:     __ccgo_ts + 21091,
-		Freplace:  __ccgo_ts + 21131,
+		Ffind:     __ccgo_ts + 21120,
+		Freplace:  __ccgo_ts + 21160,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	15: {
-		Ffind:     __ccgo_ts + 21145,
-		Freplace:  __ccgo_ts + 21184,
+		Ffind:     __ccgo_ts + 21174,
+		Freplace:  __ccgo_ts + 21213,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(5))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4))),
 	},
 	16: {
-		Ffind:     __ccgo_ts + 21209,
-		Freplace:  __ccgo_ts + 21248,
+		Ffind:     __ccgo_ts + 21238,
+		Freplace:  __ccgo_ts + 21277,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(5))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4))),
 	},
 	17: {
-		Ffind:     __ccgo_ts + 21273,
-		Freplace:  __ccgo_ts + 21311,
+		Ffind:     __ccgo_ts + 21302,
+		Freplace:  __ccgo_ts + 21340,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(5))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4))),
 	},
 	18: {
-		Ffind:     __ccgo_ts + 21335,
-		Freplace:  __ccgo_ts + 21373,
+		Ffind:     __ccgo_ts + 21364,
+		Freplace:  __ccgo_ts + 21402,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(5))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4))),
 	},
 	19: {
-		Ffind:     __ccgo_ts + 21397,
-		Freplace:  __ccgo_ts + 21438,
+		Ffind:     __ccgo_ts + 21426,
+		Freplace:  __ccgo_ts + 21467,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(5))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4))),
 	},
 	20: {
-		Ffind:     __ccgo_ts + 21465,
-		Freplace:  __ccgo_ts + 21506,
+		Ffind:     __ccgo_ts + 21494,
+		Freplace:  __ccgo_ts + 21535,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(5))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4))),
 	},
 	21: {
-		Ffind:     __ccgo_ts + 21533,
-		Freplace:  __ccgo_ts + 21573,
+		Ffind:     __ccgo_ts + 21562,
+		Freplace:  __ccgo_ts + 21602,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(5))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4))),
 	},
 	22: {
-		Ffind:     __ccgo_ts + 21599,
-		Freplace:  __ccgo_ts + 21639,
+		Ffind:     __ccgo_ts + 21628,
+		Freplace:  __ccgo_ts + 21668,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(5))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4))),
 	},
 	23: {
-		Ffind:     __ccgo_ts + 21665,
-		Freplace:  __ccgo_ts + 21691,
+		Ffind:     __ccgo_ts + 21694,
+		Freplace:  __ccgo_ts + 21720,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	24: {
-		Ffind:     __ccgo_ts + 21707,
-		Freplace:  __ccgo_ts + 21733,
+		Ffind:     __ccgo_ts + 21736,
+		Freplace:  __ccgo_ts + 21762,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	25: {
-		Ffind:     __ccgo_ts + 21749,
-		Freplace:  __ccgo_ts + 21774,
+		Ffind:     __ccgo_ts + 21778,
+		Freplace:  __ccgo_ts + 21803,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	26: {
-		Ffind:     __ccgo_ts + 21791,
-		Freplace:  __ccgo_ts + 21816,
+		Ffind:     __ccgo_ts + 21820,
+		Freplace:  __ccgo_ts + 21845,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	27: {
-		Ffind:     __ccgo_ts + 21833,
-		Freplace:  __ccgo_ts + 21851,
+		Ffind:     __ccgo_ts + 21862,
+		Freplace:  __ccgo_ts + 21880,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4))),
 	},
 	28: {
-		Ffind:     __ccgo_ts + 21864,
-		Freplace:  __ccgo_ts + 21882,
+		Ffind:     __ccgo_ts + 21893,
+		Freplace:  __ccgo_ts + 21911,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4))),
 	},
 	29: {
-		Ffind:     __ccgo_ts + 21895,
-		Freplace:  __ccgo_ts + 21912,
-		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4))),
-	},
-	30: {
 		Ffind:     __ccgo_ts + 21924,
 		Freplace:  __ccgo_ts + 21941,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4))),
 	},
-	31: {
+	30: {
 		Ffind:     __ccgo_ts + 21953,
-		Freplace:  __ccgo_ts + 20193,
+		Freplace:  __ccgo_ts + 21970,
+		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4))),
+	},
+	31: {
+		Ffind:     __ccgo_ts + 21982,
+		Freplace:  __ccgo_ts + 20222,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	32: {
-		Ffind:     __ccgo_ts + 21987,
-		Freplace:  __ccgo_ts + 20337,
+		Ffind:     __ccgo_ts + 22016,
+		Freplace:  __ccgo_ts + 20366,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	33: {
-		Ffind:     __ccgo_ts + 22019,
-		Freplace:  __ccgo_ts + 20756,
+		Ffind:     __ccgo_ts + 22048,
+		Freplace:  __ccgo_ts + 20785,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	34: {
-		Ffind:     __ccgo_ts + 22052,
-		Freplace:  __ccgo_ts + 20266,
+		Ffind:     __ccgo_ts + 22081,
+		Freplace:  __ccgo_ts + 20295,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	35: {
-		Ffind:     __ccgo_ts + 22084,
-		Freplace:  __ccgo_ts + 20406,
+		Ffind:     __ccgo_ts + 22113,
+		Freplace:  __ccgo_ts + 20435,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	36: {
-		Ffind:     __ccgo_ts + 22114,
-		Freplace:  __ccgo_ts + 20827,
+		Ffind:     __ccgo_ts + 22143,
+		Freplace:  __ccgo_ts + 20856,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	37: {
-		Ffind:     __ccgo_ts + 22145,
-		Freplace:  __ccgo_ts + 20614,
+		Ffind:     __ccgo_ts + 22174,
+		Freplace:  __ccgo_ts + 20643,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	38: {
-		Ffind:     __ccgo_ts + 22178,
-		Freplace:  __ccgo_ts + 20685,
+		Ffind:     __ccgo_ts + 22207,
+		Freplace:  __ccgo_ts + 20714,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	39: {
-		Ffind:     __ccgo_ts + 22209,
-		Freplace:  __ccgo_ts + 22286,
+		Ffind:     __ccgo_ts + 22238,
+		Freplace:  __ccgo_ts + 22315,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(8))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4))),
 	},
 	40: {
-		Ffind:     __ccgo_ts + 22328,
-		Freplace:  __ccgo_ts + 22406,
+		Ffind:     __ccgo_ts + 22357,
+		Freplace:  __ccgo_ts + 22435,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(8))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4))),
 	},
 	41: {
-		Ffind:     __ccgo_ts + 22449,
-		Freplace:  __ccgo_ts + 22516,
+		Ffind:     __ccgo_ts + 22478,
+		Freplace:  __ccgo_ts + 22545,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(7))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	42: {
-		Ffind:     __ccgo_ts + 22548,
-		Freplace:  __ccgo_ts + 22616,
+		Ffind:     __ccgo_ts + 22577,
+		Freplace:  __ccgo_ts + 22645,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(7))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	43: {
-		Ffind:     __ccgo_ts + 22649,
-		Freplace:  __ccgo_ts + 22727,
+		Ffind:     __ccgo_ts + 22678,
+		Freplace:  __ccgo_ts + 22756,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(8))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4))),
 	},
 	44: {
-		Ffind:     __ccgo_ts + 22774,
-		Freplace:  __ccgo_ts + 22853,
+		Ffind:     __ccgo_ts + 22803,
+		Freplace:  __ccgo_ts + 22882,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(8))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4))),
 	},
 	45: {
-		Ffind:     __ccgo_ts + 22901,
-		Freplace:  __ccgo_ts + 22969,
+		Ffind:     __ccgo_ts + 22930,
+		Freplace:  __ccgo_ts + 22998,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(7))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4))),
 	},
 	46: {
-		Ffind:     __ccgo_ts + 23006,
-		Freplace:  __ccgo_ts + 23075,
+		Ffind:     __ccgo_ts + 23035,
+		Freplace:  __ccgo_ts + 23104,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(7))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4))),
 	},
 	47: {
-		Ffind:     __ccgo_ts + 23113,
-		Freplace:  __ccgo_ts + 23183,
+		Ffind:     __ccgo_ts + 23142,
+		Freplace:  __ccgo_ts + 23212,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(7))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4))),
 	},
 	48: {
-		Ffind:     __ccgo_ts + 23228,
-		Freplace:  __ccgo_ts + 23299,
+		Ffind:     __ccgo_ts + 23257,
+		Freplace:  __ccgo_ts + 23328,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(7))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4))),
 	},
 	49: {
-		Ffind:     __ccgo_ts + 23345,
-		Freplace:  __ccgo_ts + 23405,
+		Ffind:     __ccgo_ts + 23374,
+		Freplace:  __ccgo_ts + 23434,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(6))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	50: {
-		Ffind:     __ccgo_ts + 23440,
-		Freplace:  __ccgo_ts + 23501,
+		Ffind:     __ccgo_ts + 23469,
+		Freplace:  __ccgo_ts + 23530,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(6))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	51: {
-		Ffind:     __ccgo_ts + 23537,
-		Freplace:  __ccgo_ts + 23608,
+		Ffind:     __ccgo_ts + 23566,
+		Freplace:  __ccgo_ts + 23637,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(7))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4))),
 	},
 	52: {
-		Ffind:     __ccgo_ts + 23658,
-		Freplace:  __ccgo_ts + 23730,
+		Ffind:     __ccgo_ts + 23687,
+		Freplace:  __ccgo_ts + 23759,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(7))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4))),
 	},
 	53: {
-		Ffind:     __ccgo_ts + 23781,
-		Freplace:  __ccgo_ts + 23842,
+		Ffind:     __ccgo_ts + 23810,
+		Freplace:  __ccgo_ts + 23871,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(6))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4))),
 	},
 	54: {
-		Ffind:     __ccgo_ts + 23882,
-		Freplace:  __ccgo_ts + 23944,
+		Ffind:     __ccgo_ts + 23911,
+		Freplace:  __ccgo_ts + 23973,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(6))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4))),
 	},
 	55: {
-		Ffind:     __ccgo_ts + 23985,
-		Freplace:  __ccgo_ts + 24016,
+		Ffind:     __ccgo_ts + 24014,
+		Freplace:  __ccgo_ts + 24045,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4))),
 	},
 	56: {
-		Ffind:     __ccgo_ts + 24030,
-		Freplace:  __ccgo_ts + 24055,
+		Ffind:     __ccgo_ts + 24059,
+		Freplace:  __ccgo_ts + 24084,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4))),
 	},
 	57: {
-		Ffind:     __ccgo_ts + 24072,
-		Freplace:  __ccgo_ts + 24104,
+		Ffind:     __ccgo_ts + 24101,
+		Freplace:  __ccgo_ts + 24133,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	58: {
-		Ffind:     __ccgo_ts + 24123,
-		Freplace:  __ccgo_ts + 24149,
+		Ffind:     __ccgo_ts + 24152,
+		Freplace:  __ccgo_ts + 24178,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	59: {
-		Ffind:     __ccgo_ts + 24171,
-		Freplace:  __ccgo_ts + 24225,
+		Ffind:     __ccgo_ts + 24200,
+		Freplace:  __ccgo_ts + 24254,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(5))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4))),
 	},
 	60: {
-		Ffind:     __ccgo_ts + 24262,
-		Freplace:  __ccgo_ts + 24317,
+		Ffind:     __ccgo_ts + 24291,
+		Freplace:  __ccgo_ts + 24346,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(5))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4))),
 	},
 	61: {
-		Ffind:     __ccgo_ts + 24355,
-		Freplace:  __ccgo_ts + 24410,
+		Ffind:     __ccgo_ts + 24384,
+		Freplace:  __ccgo_ts + 24439,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	62: {
-		Ffind:     __ccgo_ts + 24439,
-		Freplace:  __ccgo_ts + 24490,
+		Ffind:     __ccgo_ts + 24468,
+		Freplace:  __ccgo_ts + 24519,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	63: {
-		Ffind:     __ccgo_ts + 24518,
-		Freplace:  __ccgo_ts + 24550,
+		Ffind:     __ccgo_ts + 24547,
+		Freplace:  __ccgo_ts + 24579,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	64: {
-		Ffind:     __ccgo_ts + 24574,
-		Freplace:  __ccgo_ts + 24604,
+		Ffind:     __ccgo_ts + 24603,
+		Freplace:  __ccgo_ts + 24633,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	65: {
-		Ffind:     __ccgo_ts + 24626,
-		Freplace:  __ccgo_ts + 24657,
+		Ffind:     __ccgo_ts + 24655,
+		Freplace:  __ccgo_ts + 24686,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	66: {
-		Ffind:     __ccgo_ts + 24680,
-		Freplace:  __ccgo_ts + 24707,
+		Ffind:     __ccgo_ts + 24709,
+		Freplace:  __ccgo_ts + 24736,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4))),
 	},
 	67: {
-		Ffind:     __ccgo_ts + 24726,
-		Freplace:  __ccgo_ts + 24751,
+		Ffind:     __ccgo_ts + 24755,
+		Freplace:  __ccgo_ts + 24780,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4))),
 	},
 	68: {
-		Ffind:     __ccgo_ts + 24768,
-		Freplace:  __ccgo_ts + 24786,
+		Ffind:     __ccgo_ts + 24797,
+		Freplace:  __ccgo_ts + 24815,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4))),
 	},
 	69: {
-		Ffind:     __ccgo_ts + 24796,
-		Freplace:  __ccgo_ts + 24841,
+		Ffind:     __ccgo_ts + 24825,
+		Freplace:  __ccgo_ts + 24870,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	70: {
-		Ffind:     __ccgo_ts + 24862,
-		Freplace:  __ccgo_ts + 24907,
+		Ffind:     __ccgo_ts + 24891,
+		Freplace:  __ccgo_ts + 24936,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	71: {
-		Ffind:     __ccgo_ts + 24928,
-		Freplace:  __ccgo_ts + 24972,
+		Ffind:     __ccgo_ts + 24957,
+		Freplace:  __ccgo_ts + 25001,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	72: {
-		Ffind:     __ccgo_ts + 24991,
-		Freplace:  __ccgo_ts + 25035,
+		Ffind:     __ccgo_ts + 25020,
+		Freplace:  __ccgo_ts + 25064,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	73: {
-		Ffind:     __ccgo_ts + 25054,
-		Freplace:  __ccgo_ts + 25098,
+		Ffind:     __ccgo_ts + 25083,
+		Freplace:  __ccgo_ts + 25127,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	74: {
-		Ffind:     __ccgo_ts + 25117,
-		Freplace:  __ccgo_ts + 25161,
+		Ffind:     __ccgo_ts + 25146,
+		Freplace:  __ccgo_ts + 25190,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	75: {
-		Ffind:     __ccgo_ts + 25180,
-		Freplace:  __ccgo_ts + 25223,
+		Ffind:     __ccgo_ts + 25209,
+		Freplace:  __ccgo_ts + 25252,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	76: {
-		Ffind:     __ccgo_ts + 25240,
-		Freplace:  __ccgo_ts + 25283,
+		Ffind:     __ccgo_ts + 25269,
+		Freplace:  __ccgo_ts + 25312,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(4))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	77: {
-		Ffind:     __ccgo_ts + 25300,
-		Freplace:  __ccgo_ts + 25330,
+		Ffind:     __ccgo_ts + 25329,
+		Freplace:  __ccgo_ts + 25359,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	78: {
-		Ffind:     __ccgo_ts + 25347,
-		Freplace:  __ccgo_ts + 25375,
+		Ffind:     __ccgo_ts + 25376,
+		Freplace:  __ccgo_ts + 25404,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	79: {
-		Ffind:     __ccgo_ts + 25390,
-		Freplace:  __ccgo_ts + 25419,
+		Ffind:     __ccgo_ts + 25419,
+		Freplace:  __ccgo_ts + 25448,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	80: {
-		Ffind:    __ccgo_ts + 25436,
-		Freplace: __ccgo_ts + 25461,
+		Ffind:    __ccgo_ts + 25465,
+		Freplace: __ccgo_ts + 25490,
 	},
 	81: {
-		Ffind:     __ccgo_ts + 25477,
-		Freplace:  __ccgo_ts + 25505,
+		Ffind:     __ccgo_ts + 25506,
+		Freplace:  __ccgo_ts + 25534,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	82: {
-		Ffind:     __ccgo_ts + 25524,
-		Freplace:  __ccgo_ts + 25543,
+		Ffind:     __ccgo_ts + 25553,
+		Freplace:  __ccgo_ts + 25572,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4))),
 	},
 	83: {
-		Ffind:     __ccgo_ts + 25553,
-		Freplace:  __ccgo_ts + 25571,
+		Ffind:     __ccgo_ts + 25582,
+		Freplace:  __ccgo_ts + 25600,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	84: {
-		Ffind:     __ccgo_ts + 25581,
-		Freplace:  __ccgo_ts + 25599,
+		Ffind:     __ccgo_ts + 25610,
+		Freplace:  __ccgo_ts + 25628,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	85: {
-		Ffind:     __ccgo_ts + 25610,
-		Freplace:  __ccgo_ts + 25629,
+		Ffind:     __ccgo_ts + 25639,
+		Freplace:  __ccgo_ts + 25658,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	86: {
-		Ffind:     __ccgo_ts + 25640,
-		Freplace:  __ccgo_ts + 25657,
+		Ffind:     __ccgo_ts + 25669,
+		Freplace:  __ccgo_ts + 25686,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	87: {
-		Ffind:     __ccgo_ts + 25670,
-		Freplace:  __ccgo_ts + 25706,
+		Ffind:     __ccgo_ts + 25699,
+		Freplace:  __ccgo_ts + 25735,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	88: {
-		Ffind:     __ccgo_ts + 25731,
-		Freplace:  __ccgo_ts + 25765,
+		Ffind:     __ccgo_ts + 25760,
+		Freplace:  __ccgo_ts + 25794,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(3))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4))),
 	},
 	89: {
-		Ffind:     __ccgo_ts + 25788,
-		Freplace:  __ccgo_ts + 25807,
+		Ffind:     __ccgo_ts + 25817,
+		Freplace:  __ccgo_ts + 25836,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	90: {
-		Ffind:     __ccgo_ts + 25820,
-		Freplace:  __ccgo_ts + 25832,
+		Ffind:     __ccgo_ts + 25849,
+		Freplace:  __ccgo_ts + 25861,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	91: {
-		Ffind:     __ccgo_ts + 25841,
-		Freplace:  __ccgo_ts + 25852,
+		Ffind:     __ccgo_ts + 25870,
+		Freplace:  __ccgo_ts + 25881,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	92: {
-		Ffind:     __ccgo_ts + 25860,
-		Freplace:  __ccgo_ts + 25852,
+		Ffind:     __ccgo_ts + 25889,
+		Freplace:  __ccgo_ts + 25881,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	93: {
-		Ffind:     __ccgo_ts + 25873,
-		Freplace:  __ccgo_ts + 25832,
+		Ffind:     __ccgo_ts + 25902,
+		Freplace:  __ccgo_ts + 25861,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	94: {
-		Ffind:     __ccgo_ts + 25885,
-		Freplace:  __ccgo_ts + 25899,
+		Ffind:     __ccgo_ts + 25914,
+		Freplace:  __ccgo_ts + 25928,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	95: {
-		Ffind:     __ccgo_ts + 25908,
-		Freplace:  __ccgo_ts + 25921,
+		Ffind:     __ccgo_ts + 25937,
+		Freplace:  __ccgo_ts + 25950,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	96: {
-		Ffind:     __ccgo_ts + 25931,
-		Freplace:  __ccgo_ts + 25945,
+		Ffind:     __ccgo_ts + 25960,
+		Freplace:  __ccgo_ts + 25974,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	97: {
-		Ffind:     __ccgo_ts + 25954,
-		Freplace:  __ccgo_ts + 25967,
+		Ffind:     __ccgo_ts + 25983,
+		Freplace:  __ccgo_ts + 25996,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	98: {
-		Ffind:     __ccgo_ts + 25977,
-		Freplace:  __ccgo_ts + 25992,
+		Ffind:     __ccgo_ts + 26006,
+		Freplace:  __ccgo_ts + 26021,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	99: {
-		Ffind:     __ccgo_ts + 26002,
-		Freplace:  __ccgo_ts + 26016,
+		Ffind:     __ccgo_ts + 26031,
+		Freplace:  __ccgo_ts + 26045,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	100: {
-		Ffind:     __ccgo_ts + 26027,
-		Freplace:  __ccgo_ts + 26042,
+		Ffind:     __ccgo_ts + 26056,
+		Freplace:  __ccgo_ts + 26071,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	101: {
-		Ffind:     __ccgo_ts + 26052,
-		Freplace:  __ccgo_ts + 26066,
+		Ffind:     __ccgo_ts + 26081,
+		Freplace:  __ccgo_ts + 26095,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	102: {
-		Ffind:     __ccgo_ts + 26077,
-		Freplace:  __ccgo_ts + 26094,
+		Ffind:     __ccgo_ts + 26106,
+		Freplace:  __ccgo_ts + 26123,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	103: {
-		Ffind:     __ccgo_ts + 26103,
-		Freplace:  __ccgo_ts + 26121,
+		Ffind:     __ccgo_ts + 26132,
+		Freplace:  __ccgo_ts + 26150,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	104: {
-		Ffind:     __ccgo_ts + 26129,
-		Freplace:  __ccgo_ts + 26155,
+		Ffind:     __ccgo_ts + 26158,
+		Freplace:  __ccgo_ts + 26184,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	105: {
-		Ffind:     __ccgo_ts + 26169,
-		Freplace:  __ccgo_ts + 26155,
+		Ffind:     __ccgo_ts + 26198,
+		Freplace:  __ccgo_ts + 26184,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	106: {
-		Ffind:     __ccgo_ts + 26195,
-		Freplace:  __ccgo_ts + 26225,
+		Ffind:     __ccgo_ts + 26224,
+		Freplace:  __ccgo_ts + 26254,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	107: {
-		Ffind:     __ccgo_ts + 26241,
-		Freplace:  __ccgo_ts + 26225,
+		Ffind:     __ccgo_ts + 26270,
+		Freplace:  __ccgo_ts + 26254,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	108: {
-		Ffind:     __ccgo_ts + 26271,
-		Freplace:  __ccgo_ts + 26297,
+		Ffind:     __ccgo_ts + 26300,
+		Freplace:  __ccgo_ts + 26326,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	109: {
-		Ffind:     __ccgo_ts + 26311,
-		Freplace:  __ccgo_ts + 26297,
+		Ffind:     __ccgo_ts + 26340,
+		Freplace:  __ccgo_ts + 26326,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	110: {
-		Ffind:     __ccgo_ts + 26337,
-		Freplace:  __ccgo_ts + 26367,
+		Ffind:     __ccgo_ts + 26366,
+		Freplace:  __ccgo_ts + 26396,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	111: {
-		Ffind:     __ccgo_ts + 26383,
-		Freplace:  __ccgo_ts + 26367,
+		Ffind:     __ccgo_ts + 26412,
+		Freplace:  __ccgo_ts + 26396,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	112: {
-		Ffind:     __ccgo_ts + 26413,
-		Freplace:  __ccgo_ts + 26444,
+		Ffind:     __ccgo_ts + 26442,
+		Freplace:  __ccgo_ts + 26473,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	113: {
-		Ffind:     __ccgo_ts + 26459,
-		Freplace:  __ccgo_ts + 26492,
+		Ffind:     __ccgo_ts + 26488,
+		Freplace:  __ccgo_ts + 26521,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	114: {
-		Ffind:     __ccgo_ts + 26509,
-		Freplace:  __ccgo_ts + 26444,
+		Ffind:     __ccgo_ts + 26538,
+		Freplace:  __ccgo_ts + 26473,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	115: {
-		Ffind:     __ccgo_ts + 26537,
-		Freplace:  __ccgo_ts + 26492,
+		Ffind:     __ccgo_ts + 26566,
+		Freplace:  __ccgo_ts + 26521,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(2))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4))),
 	},
 	116: {
-		Ffind:     __ccgo_ts + 26567,
-		Freplace:  __ccgo_ts + 26580,
+		Ffind:     __ccgo_ts + 26596,
+		Freplace:  __ccgo_ts + 26609,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4))),
 	},
 	117: {
-		Ffind:     __ccgo_ts + 26590,
-		Freplace:  __ccgo_ts + 26603,
+		Ffind:     __ccgo_ts + 26619,
+		Freplace:  __ccgo_ts + 26632,
 		Fsavesize: libc.Int32FromUint64(libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) - (libc.Uint64FromInt32(libc.Int32FromInt32(1))*libc.Uint64FromInt64(4) + libc.Uint64FromInt32(libc.Int32FromInt32(0))*libc.Uint64FromInt64(4))),
 	},
 	118: {},
@@ -20781,14 +20795,14 @@ func grow_stgbuffer(tls *compilerContext, requiredsize int32) {
 	_, _, _ = clear, p, v1
 	clear = libc.BoolInt32(tls.state.stgbuf == libc.UintptrFromInt32(0)) /* if previously none, empty buffer explicitly */
 	if v1 = tls.state.stgmax < requiredsize; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+26613, __ccgo_ts+26633, int32(77), uintptr(unsafe.Pointer(&__func__132)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+26642, __ccgo_ts+26662, int32(77), uintptr(unsafe.Pointer(&__func__132)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	/* if the staging buffer (holding intermediate code for one line) grows
 	 * over a few kBytes, there is probably a run-away expression
 	 */
 	if requiredsize > int32(sSTG_MAX) {
-		error1(tls, int32(102), libc.VaList(bp+8, __ccgo_ts+26639))
+		error1(tls, int32(102), libc.VaList(bp+8, __ccgo_ts+26668))
 	} /* staging buffer overflow (fatal error) */
 	tls.state.stgmax = requiredsize + int32(sSTG_GROW)
 	if tls.state.stgbuf != libc.UintptrFromInt32(0) {
@@ -20797,7 +20811,7 @@ func grow_stgbuffer(tls *compilerContext, requiredsize int32) {
 		p = libc.Xmalloc(tls.TLS, libc.Uint64FromInt32(tls.state.stgmax)*uint64(1))
 	}
 	if p == libc.UintptrFromInt32(0) {
-		error1(tls, int32(102), libc.VaList(bp+8, __ccgo_ts+26639))
+		error1(tls, int32(102), libc.VaList(bp+8, __ccgo_ts+26668))
 	} /* staging buffer overflow (fatal error) */
 	tls.state.stgbuf = p
 	if clear != 0 {
@@ -21065,7 +21079,7 @@ func stgset(tls *compilerContext, onoff int32) {
 	tls.state.staging = onoff
 	if tls.state.staging != 0 {
 		if v1 = tls.state.stgidx == 0; !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+3380, __ccgo_ts+26633, int32(320), uintptr(unsafe.Pointer(&__func__133)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+3380, __ccgo_ts+26662, int32(320), uintptr(unsafe.Pointer(&__func__133)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		tls.state.stgidx = 0
@@ -21150,16 +21164,16 @@ func matchsequence(tls *compilerContext, start uintptr, end uintptr, _pattern ui
 		; /* new "symbol" */
 		*(*uintptr)(__ccgo_ptr(bp)) = *(*uintptr)(__ccgo_ptr(bp)) + 1
 		if v8 = libc.BoolInt32(uint32(*(*uint8)(__ccgo_ptr(*(*uintptr)(__ccgo_ptr(bp)))))-uint32('0') < uint32(10)) != 0; !v8 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+26654, __ccgo_ts+26633, int32(379), uintptr(unsafe.Pointer(&__func__134)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+26683, __ccgo_ts+26662, int32(379), uintptr(unsafe.Pointer(&__func__134)))
 		}
 		_ = v8 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		var1 = libc.Xatoi(tls.TLS, *(*uintptr)(__ccgo_ptr(bp))) - int32(1)
 		if v8 = var1 >= 0 && var1 < int32(MAX_OPT_VARS); !v8 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+26672, __ccgo_ts+26633, int32(381), uintptr(unsafe.Pointer(&__func__134)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+26701, __ccgo_ts+26662, int32(381), uintptr(unsafe.Pointer(&__func__134)))
 		}
 		_ = v8 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if v8 = libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(start))) == int32('-') || alphanum(tls, *(*uint8)(__ccgo_ptr(start))) != 0; !v8 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+26699, __ccgo_ts+26633, int32(382), uintptr(unsafe.Pointer(&__func__134)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+26728, __ccgo_ts+26662, int32(382), uintptr(unsafe.Pointer(&__func__134)))
 		}
 		_ = v8 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		i = 0
@@ -21168,7 +21182,7 @@ func matchsequence(tls *compilerContext, start uintptr, end uintptr, _pattern ui
 				break
 			}
 			if v8 = i <= int32(sNAMEMAX); !v8 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+26731, __ccgo_ts+26633, int32(384), uintptr(unsafe.Pointer(&__func__134)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+26760, __ccgo_ts+26662, int32(384), uintptr(unsafe.Pointer(&__func__134)))
 			}
 			_ = v8 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			(*(*[64]uint8)(__ccgo_ptr(bp + 8)))[i] = *(*uint8)(__ccgo_ptr(start))
@@ -21224,7 +21238,7 @@ func matchsequence(tls *compilerContext, start uintptr, end uintptr, _pattern ui
 			return FALSE
 		}
 		if v8 = libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(start + libc.UintptrFromInt32(1)))) == int32('\000'); !v8 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+26744, __ccgo_ts+26633, int32(417), uintptr(unsafe.Pointer(&__func__134)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+26773, __ccgo_ts+26662, int32(417), uintptr(unsafe.Pointer(&__func__134)))
 		}
 		_ = v8 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		start = start + uintptr(2) /* skip '\n' and '\0' */
@@ -21262,7 +21276,7 @@ func replacesequence(tls *compilerContext, pattern uintptr, symbols uintptr, rep
 	 * line endings and startings ('\t' to start a line and '\n\0' to end one)
 	 */
 	if v1 = repl_length != nil; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+26761, __ccgo_ts+26633, int32(446), uintptr(unsafe.Pointer(&__func__135)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+26790, __ccgo_ts+26662, int32(446), uintptr(unsafe.Pointer(&__func__135)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	*(*int32)(repl_length) = 0
@@ -21272,16 +21286,16 @@ func replacesequence(tls *compilerContext, pattern uintptr, symbols uintptr, rep
 		case int32('%'):
 			lptr = lptr + 1 /* skip '%' */
 			if v1 = libc.BoolInt32(uint32(*(*uint8)(__ccgo_ptr(lptr)))-uint32('0') < uint32(10)) != 0; !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+26779, __ccgo_ts+26633, int32(453), uintptr(unsafe.Pointer(&__func__135)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+26808, __ccgo_ts+26662, int32(453), uintptr(unsafe.Pointer(&__func__135)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			var1 = libc.Xatoi(tls.TLS, lptr) - int32(1)
 			if v1 = var1 >= 0 && var1 < int32(MAX_OPT_VARS); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+26672, __ccgo_ts+26633, int32(455), uintptr(unsafe.Pointer(&__func__135)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+26701, __ccgo_ts+26662, int32(455), uintptr(unsafe.Pointer(&__func__135)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			if v1 = libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(symbols + uintptr(var1)*64))) != int32('\000'); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+26794, __ccgo_ts+26633, int32(456), uintptr(unsafe.Pointer(&__func__135)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+26823, __ccgo_ts+26662, int32(456), uintptr(unsafe.Pointer(&__func__135)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* variable should be defined */
 			v5 = repl_length
@@ -21306,7 +21320,7 @@ func replacesequence(tls *compilerContext, pattern uintptr, symbols uintptr, rep
 	*(*uint8)(__ccgo_ptr(v6)) = uint8('\t') /* the "replace" patterns do not have tabs */
 	for *(*uint8)(__ccgo_ptr(pattern)) != 0 {
 		if v1 = int32(int64(ptr)-int64(buffer)) < *(*int32)(repl_length); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+26816, __ccgo_ts+26633, int32(476), uintptr(unsafe.Pointer(&__func__135)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+26845, __ccgo_ts+26662, int32(476), uintptr(unsafe.Pointer(&__func__135)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		switch libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(pattern))) {
@@ -21314,16 +21328,16 @@ func replacesequence(tls *compilerContext, pattern uintptr, symbols uintptr, rep
 			/* write out the symbol */
 			pattern = pattern + 1
 			if v1 = libc.BoolInt32(uint32(*(*uint8)(__ccgo_ptr(pattern)))-uint32('0') < uint32(10)) != 0; !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+26654, __ccgo_ts+26633, int32(481), uintptr(unsafe.Pointer(&__func__135)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+26683, __ccgo_ts+26662, int32(481), uintptr(unsafe.Pointer(&__func__135)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			var1 = libc.Xatoi(tls.TLS, pattern) - int32(1)
 			if v1 = var1 >= 0 && var1 < int32(MAX_OPT_VARS); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+26672, __ccgo_ts+26633, int32(483), uintptr(unsafe.Pointer(&__func__135)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+26701, __ccgo_ts+26662, int32(483), uintptr(unsafe.Pointer(&__func__135)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			if v1 = libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(symbols + uintptr(var1)*64))) != int32('\000'); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+26794, __ccgo_ts+26633, int32(484), uintptr(unsafe.Pointer(&__func__135)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+26823, __ccgo_ts+26662, int32(484), uintptr(unsafe.Pointer(&__func__135)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* variable should be defined */
 			libc.Xstrcpy(tls.TLS, ptr, symbols+uintptr(var1)*64)
@@ -21349,7 +21363,7 @@ func replacesequence(tls *compilerContext, pattern uintptr, symbols uintptr, rep
 		pattern = pattern + 1
 	} /* while */
 	if v1 = int32(int64(ptr)-int64(buffer)) == *(*int32)(repl_length); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+26847, __ccgo_ts+26633, int32(501), uintptr(unsafe.Pointer(&__func__135)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+26876, __ccgo_ts+26662, int32(501), uintptr(unsafe.Pointer(&__func__135)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	return buffer
@@ -21391,7 +21405,7 @@ func stgopt(tls *compilerContext, start uintptr, end uintptr) {
 	_, _, _, _, _, _, _ = debut, match_length, matches, repl_length, replace, seq, v1
 	debut = start
 	if v1 = tls.state.sequences != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+26879, __ccgo_ts+26633, int32(533), uintptr(unsafe.Pointer(&__func__136)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+26908, __ccgo_ts+26662, int32(533), uintptr(unsafe.Pointer(&__func__136)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	/* do not match anything if debug-level is maximum */
@@ -21403,7 +21417,7 @@ func stgopt(tls *compilerContext, start uintptr, end uintptr) {
 				seq = 0
 				for (*(*SEQUENCE)(__ccgo_ptr(tls.state.sequences + uintptr(seq)*24))).Ffind != libc.UintptrFromInt32(0) {
 					if v1 = seq >= 0; !v1 {
-						libc.X__assert_fail(tls.TLS, __ccgo_ts+26895, __ccgo_ts+26633, int32(542), uintptr(unsafe.Pointer(&__func__136)))
+						libc.X__assert_fail(tls.TLS, __ccgo_ts+26924, __ccgo_ts+26662, int32(542), uintptr(unsafe.Pointer(&__func__136)))
 					}
 					_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 					if matchsequence(tls, start, end, (*(*SEQUENCE)(__ccgo_ptr(tls.state.sequences + uintptr(seq)*24))).Ffind, bp, unsafe.Pointer(&match_length)) != 0 {
@@ -21417,7 +21431,7 @@ func stgopt(tls *compilerContext, start uintptr, end uintptr) {
 						 * are meant to replace.
 						 */
 						if v1 = match_length >= repl_length; !v1 {
-							libc.X__assert_fail(tls.TLS, __ccgo_ts+26902, __ccgo_ts+26633, int32(553), uintptr(unsafe.Pointer(&__func__136)))
+							libc.X__assert_fail(tls.TLS, __ccgo_ts+26931, __ccgo_ts+26662, int32(553), uintptr(unsafe.Pointer(&__func__136)))
 						}
 						_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 						if match_length >= repl_length {
@@ -21430,7 +21444,7 @@ func stgopt(tls *compilerContext, start uintptr, end uintptr) {
 						} else {
 							/* actually, we should never get here (match_length<repl_length) */
 							if v1 = libc.Bool(0 != 0); !v1 {
-								libc.X__assert_fail(tls.TLS, __ccgo_ts+8933, __ccgo_ts+26633, int32(563), uintptr(unsafe.Pointer(&__func__136)))
+								libc.X__assert_fail(tls.TLS, __ccgo_ts+8941, __ccgo_ts+26662, int32(563), uintptr(unsafe.Pointer(&__func__136)))
 							}
 							_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 							seq = seq + 1
@@ -21440,7 +21454,7 @@ func stgopt(tls *compilerContext, start uintptr, end uintptr) {
 					} /* if */
 				} /* while */
 				if v1 = (*(*SEQUENCE)(__ccgo_ptr(tls.state.sequences + uintptr(seq)*24))).Ffind == libc.UintptrFromInt32(0); !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+26928, __ccgo_ts+26633, int32(570), uintptr(unsafe.Pointer(&__func__136)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+26957, __ccgo_ts+26662, int32(570), uintptr(unsafe.Pointer(&__func__136)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				start = start + uintptr(libc.Xstrlen(tls.TLS, start)+uint64(1)) /* to next string */
@@ -21543,7 +21557,7 @@ func find_automaton(tls *compilerContext, name uintptr, last unsafe.Pointer) (r 
 	var v1 bool
 	_, _ = ptr, v1
 	if v1 = last != nil; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27003, __ccgo_ts+27014, int32(76), uintptr(unsafe.Pointer(&__func__141)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27032, __ccgo_ts+27043, int32(76), uintptr(unsafe.Pointer(&__func__141)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	*(*int32)(last) = 0
@@ -21568,13 +21582,13 @@ func automaton_add(tls *compilerContext, name uintptr) (r uintptr) {
 	var v1 bool
 	_, _, _ = last, ptr, v1
 	if v1 = libc.Xstrlen(tls.TLS, name) < uint64(64); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27024, __ccgo_ts+27014, int32(94), uintptr(unsafe.Pointer(&__func__142)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27053, __ccgo_ts+27043, int32(94), uintptr(unsafe.Pointer(&__func__142)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	ptr = find_automaton(tls, name, unsafe.Pointer(&last))
 	if ptr == libc.UintptrFromInt32(0) {
 		if v1 = last+int32(1) <= int32(SHRT_MAX2); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+27055, __ccgo_ts+27014, int32(97), uintptr(unsafe.Pointer(&__func__142)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+27084, __ccgo_ts+27043, int32(97), uintptr(unsafe.Pointer(&__func__142)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		ptr = append_constval(tls, uintptr(unsafe.Pointer(&tls.state.sc_automaton_tab)), name, libc.Int32FromInt32(0), int16(last+libc.Int32FromInt32(1)))
@@ -21614,7 +21628,7 @@ func find_state(tls *compilerContext, name uintptr, fsa int32, last unsafe.Point
 	var v1 bool
 	_, _ = ptr, v1
 	if v1 = last != nil; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27003, __ccgo_ts+27014, int32(124), uintptr(unsafe.Pointer(&__func__143)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27032, __ccgo_ts+27043, int32(124), uintptr(unsafe.Pointer(&__func__143)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	*(*int32)(last) = 0
@@ -21641,13 +21655,13 @@ func state_add(tls *compilerContext, name uintptr, fsa int32) (r uintptr) {
 	var v1 bool
 	_, _, _ = last, ptr, v1
 	if v1 = libc.Xstrlen(tls.TLS, name) < uint64(64); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27024, __ccgo_ts+27014, int32(144), uintptr(unsafe.Pointer(&__func__144)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27053, __ccgo_ts+27043, int32(144), uintptr(unsafe.Pointer(&__func__144)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	ptr = find_state(tls, name, fsa, unsafe.Pointer(&last))
 	if ptr == libc.UintptrFromInt32(0) {
 		if v1 = fsa <= int32(SHRT_MAX2); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+27074, __ccgo_ts+27014, int32(147), uintptr(unsafe.Pointer(&__func__144)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+27103, __ccgo_ts+27043, int32(147), uintptr(unsafe.Pointer(&__func__144)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		ptr = append_constval(tls, uintptr(unsafe.Pointer(&tls.state.sc_state_tab)), name, last+libc.Int32FromInt32(1), int16(fsa))
@@ -21685,27 +21699,27 @@ func state_buildlist(tls *compilerContext, list uintptr, listsize uintptr, count
 	var v1 bool
 	_, _ = idx, v1
 	if v1 = list != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27090, __ccgo_ts+27014, int32(171), uintptr(unsafe.Pointer(&__func__145)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27119, __ccgo_ts+27043, int32(171), uintptr(unsafe.Pointer(&__func__145)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = listsize != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27101, __ccgo_ts+27014, int32(172), uintptr(unsafe.Pointer(&__func__145)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27130, __ccgo_ts+27043, int32(172), uintptr(unsafe.Pointer(&__func__145)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = *(*int32)(__ccgo_ptr(listsize)) >= 0; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27116, __ccgo_ts+27014, int32(173), uintptr(unsafe.Pointer(&__func__145)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27145, __ccgo_ts+27043, int32(173), uintptr(unsafe.Pointer(&__func__145)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = count != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27129, __ccgo_ts+27014, int32(174), uintptr(unsafe.Pointer(&__func__145)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27158, __ccgo_ts+27043, int32(174), uintptr(unsafe.Pointer(&__func__145)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = *(*int32)(__ccgo_ptr(count)) >= 0; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27141, __ccgo_ts+27014, int32(175), uintptr(unsafe.Pointer(&__func__145)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27170, __ccgo_ts+27043, int32(175), uintptr(unsafe.Pointer(&__func__145)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = *(*int32)(__ccgo_ptr(count)) <= *(*int32)(__ccgo_ptr(listsize)); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27151, __ccgo_ts+27014, int32(176), uintptr(unsafe.Pointer(&__func__145)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27180, __ccgo_ts+27043, int32(176), uintptr(unsafe.Pointer(&__func__145)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if *(*int32)(__ccgo_ptr(count)) == *(*int32)(__ccgo_ptr(listsize)) {
@@ -21745,11 +21759,11 @@ func state_findlist(tls *compilerContext, list uintptr, count int32, fsa int32, 
 	var v1 bool
 	_, _, _ = i, ptr, v1
 	if v1 = count > 0; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27169, __ccgo_ts+27014, int32(202), uintptr(unsafe.Pointer(&__func__146)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27198, __ccgo_ts+27043, int32(202), uintptr(unsafe.Pointer(&__func__146)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = last != nil; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27003, __ccgo_ts+27014, int32(203), uintptr(unsafe.Pointer(&__func__146)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27032, __ccgo_ts+27043, int32(203), uintptr(unsafe.Pointer(&__func__146)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	*(*int32)(last) = 0
@@ -21787,7 +21801,7 @@ func state_getlist_ptr(tls *compilerContext, listid int32) (r uintptr) {
 	var v1 bool
 	_, _ = ptr, v1
 	if v1 = listid > 0; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+11526, __ccgo_ts+27014, int32(225), uintptr(unsafe.Pointer(&__func__147)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+11534, __ccgo_ts+27043, int32(225), uintptr(unsafe.Pointer(&__func__147)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	ptr = tls.state.statelist_tab.Fnext
@@ -21812,11 +21826,11 @@ func state_addlist(tls *compilerContext, list uintptr, count int32, fsa int32) (
 	var v1 bool
 	_, _, _, _ = last, ptr, v1, v3
 	if v1 = list != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27090, __ccgo_ts+27014, int32(236), uintptr(unsafe.Pointer(&__func__148)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27119, __ccgo_ts+27043, int32(236), uintptr(unsafe.Pointer(&__func__148)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = count > 0; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27169, __ccgo_ts+27014, int32(237), uintptr(unsafe.Pointer(&__func__148)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27198, __ccgo_ts+27043, int32(237), uintptr(unsafe.Pointer(&__func__148)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	ptr = state_findlist(tls, list, count, fsa, unsafe.Pointer(&last))
@@ -21840,7 +21854,7 @@ func state_addlist(tls *compilerContext, list uintptr, count int32, fsa int32) (
 		tls.state.statelist_tab.Fnext = ptr
 	} /* if */
 	if v1 = ptr != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+4796, __ccgo_ts+27014, int32(253), uintptr(unsafe.Pointer(&__func__148)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+4796, __ccgo_ts+27043, int32(253), uintptr(unsafe.Pointer(&__func__148)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	return (*statelist)(unsafe.Pointer(ptr)).Flistid
@@ -21858,7 +21872,7 @@ func state_deletetable(tls *compilerContext) {
 		tls.state.statelist_tab.Fnext = (*statelist)(unsafe.Pointer(ptr)).Fnext
 		/* then delete */
 		if v1 = (*statelist)(unsafe.Pointer(ptr)).Fstates != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+27177, __ccgo_ts+27014, int32(266), uintptr(unsafe.Pointer(&__func__149)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+27206, __ccgo_ts+27043, int32(266), uintptr(unsafe.Pointer(&__func__149)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		libc.Xfree(tls.TLS, (*statelist)(unsafe.Pointer(ptr)).Fstates)
@@ -21921,11 +21935,11 @@ func state_listitem(tls *compilerContext, listid int32, index int32) (r int32) {
 	_, _ = ptr, v1
 	ptr = state_getlist_ptr(tls, listid)
 	if v1 = ptr != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+4796, __ccgo_ts+27014, int32(305), uintptr(unsafe.Pointer(&__func__150)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+4796, __ccgo_ts+27043, int32(305), uintptr(unsafe.Pointer(&__func__150)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = index >= 0 && index < (*statelist)(unsafe.Pointer(ptr)).Fnumstates; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27195, __ccgo_ts+27014, int32(306), uintptr(unsafe.Pointer(&__func__150)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27224, __ccgo_ts+27043, int32(306), uintptr(unsafe.Pointer(&__func__150)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	return *(*int32)(__ccgo_ptr((*statelist)(unsafe.Pointer(ptr)).Fstates + uintptr(index)*4))
@@ -21947,7 +21961,7 @@ func state_conflict(tls *compilerContext, root uintptr) {
 	var v1 bool
 	_, _, _, _, _, _, _, _ = psrc, ptgt, s, srcptr, sym, t, tgtptr, v1
 	if v1 = root != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+9353, __ccgo_ts+27014, int32(321), uintptr(unsafe.Pointer(&__func__151)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+9361, __ccgo_ts+27043, int32(321), uintptr(unsafe.Pointer(&__func__151)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	sym = (*symbol)(unsafe.Pointer(root)).Fnext
@@ -21971,7 +21985,7 @@ func state_conflict(tls *compilerContext, root uintptr) {
 			} /* state list id -1 is a special case */
 			psrc = state_getlist_ptr(tls, int32((*constvalue)(unsafe.Pointer(srcptr)).Findex))
 			if v1 = psrc != libc.UintptrFromInt32(0); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+27228, __ccgo_ts+27014, int32(331), uintptr(unsafe.Pointer(&__func__151)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+27257, __ccgo_ts+27043, int32(331), uintptr(unsafe.Pointer(&__func__151)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			tgtptr = (*constvalue)(unsafe.Pointer(srcptr)).Fnext
@@ -21984,7 +21998,7 @@ func state_conflict(tls *compilerContext, root uintptr) {
 				} /* state list id -1 is a special case */
 				ptgt = state_getlist_ptr(tls, int32((*constvalue)(unsafe.Pointer(tgtptr)).Findex))
 				if v1 = ptgt != libc.UintptrFromInt32(0); !v1 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+27239, __ccgo_ts+27014, int32(336), uintptr(unsafe.Pointer(&__func__151)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+27268, __ccgo_ts+27043, int32(336), uintptr(unsafe.Pointer(&__func__151)))
 				}
 				_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 				if (*statelist)(unsafe.Pointer(psrc)).Ffsa != (*statelist)(unsafe.Pointer(ptgt)).Ffsa && libc.Xstrcmp(tls.TLS, sym+16, __ccgo_ts+4692) != 0 {
@@ -22056,15 +22070,15 @@ func insert_stringpair(tls *compilerContext, root uintptr, first uintptr, second
 	var v1 bool
 	_, _, _, _ = cur, pred, v1, v4
 	if v1 = root != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+9353, __ccgo_ts+27250, int32(51), uintptr(unsafe.Pointer(&__func__152)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+9361, __ccgo_ts+27279, int32(51), uintptr(unsafe.Pointer(&__func__152)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = first != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27259, __ccgo_ts+27250, int32(52), uintptr(unsafe.Pointer(&__func__152)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27288, __ccgo_ts+27279, int32(52), uintptr(unsafe.Pointer(&__func__152)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = second != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27271, __ccgo_ts+27250, int32(53), uintptr(unsafe.Pointer(&__func__152)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27300, __ccgo_ts+27279, int32(53), uintptr(unsafe.Pointer(&__func__152)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	/* create a new node, and check whether all is okay */
@@ -22110,18 +22124,18 @@ func delete_stringpairtable(tls *compilerContext, root uintptr) {
 	var v1 bool
 	_, _, _ = cur, next, v1
 	if v1 = root != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+9353, __ccgo_ts+27250, int32(80), uintptr(unsafe.Pointer(&__func__153)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+9361, __ccgo_ts+27279, int32(80), uintptr(unsafe.Pointer(&__func__153)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	cur = (*stringpair)(unsafe.Pointer(root)).Fnext
 	for cur != libc.UintptrFromInt32(0) {
 		next = (*stringpair)(unsafe.Pointer(cur)).Fnext
 		if v1 = (*stringpair)(unsafe.Pointer(cur)).Ffirst != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+27284, __ccgo_ts+27250, int32(84), uintptr(unsafe.Pointer(&__func__153)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+27313, __ccgo_ts+27279, int32(84), uintptr(unsafe.Pointer(&__func__153)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if v1 = (*stringpair)(unsafe.Pointer(cur)).Fsecond != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+27301, __ccgo_ts+27250, int32(85), uintptr(unsafe.Pointer(&__func__153)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+27330, __ccgo_ts+27279, int32(85), uintptr(unsafe.Pointer(&__func__153)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		libc.Xfree(tls.TLS, (*stringpair)(unsafe.Pointer(cur)).Ffirst)
@@ -22140,11 +22154,11 @@ func find_stringpair(tls *compilerContext, cur uintptr, first uintptr, matchleng
 	_, _ = result, v1
 	result = 0
 	if v1 = matchlength > 0; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27319, __ccgo_ts+27250, int32(98), uintptr(unsafe.Pointer(&__func__154)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27348, __ccgo_ts+27279, int32(98), uintptr(unsafe.Pointer(&__func__154)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0) /* the function cannot handle zero-length comparison */
 	if v1 = first != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27259, __ccgo_ts+27250, int32(99), uintptr(unsafe.Pointer(&__func__154)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27288, __ccgo_ts+27279, int32(99), uintptr(unsafe.Pointer(&__func__154)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	for cur != libc.UintptrFromInt32(0) && result <= 0 {
@@ -22167,7 +22181,7 @@ func delete_stringpair(tls *compilerContext, root uintptr, item uintptr) (r int3
 	var v1 bool
 	_, _ = cur, v1
 	if v1 = root != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+9353, __ccgo_ts+27250, int32(116), uintptr(unsafe.Pointer(&__func__155)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+9361, __ccgo_ts+27279, int32(116), uintptr(unsafe.Pointer(&__func__155)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	cur = root
@@ -22175,11 +22189,11 @@ func delete_stringpair(tls *compilerContext, root uintptr, item uintptr) (r int3
 		if (*stringpair)(unsafe.Pointer(cur)).Fnext == item {
 			(*stringpair)(unsafe.Pointer(cur)).Fnext = (*stringpair)(unsafe.Pointer(item)).Fnext /* unlink from list */
 			if v1 = (*stringpair)(unsafe.Pointer(item)).Ffirst != libc.UintptrFromInt32(0); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+27333, __ccgo_ts+27250, int32(121), uintptr(unsafe.Pointer(&__func__155)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+27362, __ccgo_ts+27279, int32(121), uintptr(unsafe.Pointer(&__func__155)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			if v1 = (*stringpair)(unsafe.Pointer(item)).Fsecond != libc.UintptrFromInt32(0); !v1 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+27351, __ccgo_ts+27250, int32(122), uintptr(unsafe.Pointer(&__func__155)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+27380, __ccgo_ts+27279, int32(122), uintptr(unsafe.Pointer(&__func__155)))
 			}
 			_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			libc.Xfree(tls.TLS, (*stringpair)(unsafe.Pointer(item)).Ffirst)
@@ -22202,7 +22216,7 @@ func insert_string(tls *compilerContext, root uintptr, string1 uintptr) (r uintp
 	var v1 bool
 	_, _, _ = cur, v1, v2
 	if v1 = string1 != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27370, __ccgo_ts+27250, int32(138), uintptr(unsafe.Pointer(&__func__156)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27399, __ccgo_ts+27279, int32(138), uintptr(unsafe.Pointer(&__func__156)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	v2 = libc.Xmalloc(tls.TLS, uint64(16))
@@ -22217,7 +22231,7 @@ func insert_string(tls *compilerContext, root uintptr, string1 uintptr) (r uintp
 	} /* insufficient memory (fatal error) */
 	/* insert as "last" */
 	if v1 = root != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+9353, __ccgo_ts+27250, int32(144), uintptr(unsafe.Pointer(&__func__156)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+9361, __ccgo_ts+27279, int32(144), uintptr(unsafe.Pointer(&__func__156)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	for (*stringlist)(unsafe.Pointer(root)).Fnext != libc.UintptrFromInt32(0) {
@@ -22236,7 +22250,7 @@ func get_string(tls *compilerContext, root uintptr, index int32) (r uintptr) {
 	var v2 int32
 	_, _, _ = cur, v1, v2
 	if v1 = root != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+9353, __ccgo_ts+27250, int32(156), uintptr(unsafe.Pointer(&__func__157)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+9361, __ccgo_ts+27279, int32(156), uintptr(unsafe.Pointer(&__func__157)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	cur = (*stringlist)(unsafe.Pointer(root)).Fnext
@@ -22252,7 +22266,7 @@ func get_string(tls *compilerContext, root uintptr, index int32) (r uintptr) {
 	}
 	if cur != libc.UintptrFromInt32(0) {
 		if v1 = (*stringlist)(unsafe.Pointer(cur)).Fline != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+27383, __ccgo_ts+27250, int32(161), uintptr(unsafe.Pointer(&__func__157)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+27412, __ccgo_ts+27279, int32(161), uintptr(unsafe.Pointer(&__func__157)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		return (*stringlist)(unsafe.Pointer(cur)).Fline
@@ -22267,7 +22281,7 @@ func delete_string(tls *compilerContext, root uintptr, index int32) (r int32) {
 	var v1 bool
 	_, _, _ = cur, item, v1
 	if v1 = root != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+9353, __ccgo_ts+27250, int32(171), uintptr(unsafe.Pointer(&__func__158)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+9361, __ccgo_ts+27279, int32(171), uintptr(unsafe.Pointer(&__func__158)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	cur = root
@@ -22286,7 +22300,7 @@ func delete_string(tls *compilerContext, root uintptr, index int32) (r int32) {
 		item = (*stringlist)(unsafe.Pointer(cur)).Fnext
 		(*stringlist)(unsafe.Pointer(cur)).Fnext = (*stringlist)(unsafe.Pointer(item)).Fnext /* unlink from list */
 		if v1 = (*stringlist)(unsafe.Pointer(item)).Fline != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+27399, __ccgo_ts+27250, int32(177), uintptr(unsafe.Pointer(&__func__158)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+27428, __ccgo_ts+27279, int32(177), uintptr(unsafe.Pointer(&__func__158)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		libc.Xfree(tls.TLS, (*stringlist)(unsafe.Pointer(item)).Fline)
@@ -22303,14 +22317,14 @@ func delete_stringtable(tls *compilerContext, root uintptr) {
 	var v1 bool
 	_, _, _ = cur, next, v1
 	if v1 = root != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+9353, __ccgo_ts+27250, int32(189), uintptr(unsafe.Pointer(&__func__159)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+9361, __ccgo_ts+27279, int32(189), uintptr(unsafe.Pointer(&__func__159)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	cur = (*stringlist)(unsafe.Pointer(root)).Fnext
 	for cur != libc.UintptrFromInt32(0) {
 		next = (*stringlist)(unsafe.Pointer(cur)).Fnext
 		if v1 = (*stringlist)(unsafe.Pointer(cur)).Fline != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+27383, __ccgo_ts+27250, int32(193), uintptr(unsafe.Pointer(&__func__159)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+27412, __ccgo_ts+27279, int32(193), uintptr(unsafe.Pointer(&__func__159)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		libc.Xfree(tls.TLS, (*stringlist)(unsafe.Pointer(cur)).Fline)
@@ -22331,19 +22345,19 @@ func insert_alias(tls *compilerContext, name uintptr, alias uintptr) (r uintptr)
 	var v1 bool
 	_, _, _ = cur, v1, v5
 	if v1 = name != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+4351, __ccgo_ts+27250, int32(209), uintptr(unsafe.Pointer(&__func__160)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+4351, __ccgo_ts+27279, int32(209), uintptr(unsafe.Pointer(&__func__160)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = libc.Xstrlen(tls.TLS, name) <= uint64(sNAMEMAX); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+6559, __ccgo_ts+27250, int32(210), uintptr(unsafe.Pointer(&__func__160)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+6559, __ccgo_ts+27279, int32(210), uintptr(unsafe.Pointer(&__func__160)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = alias != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27416, __ccgo_ts+27250, int32(211), uintptr(unsafe.Pointer(&__func__160)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27445, __ccgo_ts+27279, int32(211), uintptr(unsafe.Pointer(&__func__160)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = libc.Xstrlen(tls.TLS, alias) <= uint64(sNAMEMAX); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27428, __ccgo_ts+27250, int32(212), uintptr(unsafe.Pointer(&__func__160)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27457, __ccgo_ts+27279, int32(212), uintptr(unsafe.Pointer(&__func__160)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	v5 = insert_stringpair(tls, uintptr(unsafe.Pointer(&tls.state.alias_tab)), name, alias, libc.Int32FromUint64(libc.Xstrlen(tls.TLS, name)))
@@ -22363,7 +22377,7 @@ func lookup_alias(tls *compilerContext, target uintptr, name uintptr) (r int32) 
 	cur = find_stringpair(tls, tls.state.alias_tab.Fnext, name, libc.Int32FromUint64(libc.Xstrlen(tls.TLS, name)))
 	if cur != libc.UintptrFromInt32(0) {
 		if v1 = libc.Xstrlen(tls.TLS, (*stringpair)(unsafe.Pointer(cur)).Fsecond) <= uint64(sNAMEMAX); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+27452, __ccgo_ts+27250, int32(222), uintptr(unsafe.Pointer(&__func__161)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+27481, __ccgo_ts+27279, int32(222), uintptr(unsafe.Pointer(&__func__161)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		libc.Xstrcpy(tls.TLS, target, (*stringpair)(unsafe.Pointer(cur)).Fsecond)
@@ -22394,7 +22408,7 @@ func delete_pathtable(tls *compilerContext) {
 	_ = v1
 	delete_stringtable(tls, uintptr(unsafe.Pointer(&tls.state.includepaths)))
 	if v1 = tls.state.includepaths.Fnext == libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27482, __ccgo_ts+27250, int32(249), uintptr(unsafe.Pointer(&__func__162)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27511, __ccgo_ts+27279, int32(249), uintptr(unsafe.Pointer(&__func__162)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 }
@@ -22411,11 +22425,11 @@ func adjustindex(tls *compilerContext, c uint8) {
 	var v1 bool
 	_, _ = cur, v1
 	if v1 = libc.Int32FromUint8(c) >= int32('A') && libc.Int32FromUint8(c) <= int32('Z') || libc.Int32FromUint8(c) >= int32('a') && libc.Int32FromUint8(c) <= int32('z') || libc.Int32FromUint8(c) == int32('_') || libc.Int32FromUint8(c) == int32('@'); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27506, __ccgo_ts+27250, int32(262), uintptr(unsafe.Pointer(&__func__163)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27535, __ccgo_ts+27279, int32(262), uintptr(unsafe.Pointer(&__func__163)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = libc.Bool(libc.Bool(libc.Bool(int32('@') < int32('A')) && libc.Bool(int32('A') < int32('_'))) && libc.Bool(int32('_') < int32('z'))); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27571, __ccgo_ts+27250, int32(263), uintptr(unsafe.Pointer(&__func__163)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27600, __ccgo_ts+27279, int32(263), uintptr(unsafe.Pointer(&__func__163)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	cur = tls.state.substpair.Fnext
@@ -22439,11 +22453,11 @@ func insert_subst(tls *compilerContext, pattern uintptr, substitution uintptr, p
 	var v1 bool
 	_, _, _ = cur, v1, v3
 	if v1 = pattern != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27609, __ccgo_ts+27250, int32(274), uintptr(unsafe.Pointer(&__func__164)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27638, __ccgo_ts+27279, int32(274), uintptr(unsafe.Pointer(&__func__164)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = substitution != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27623, __ccgo_ts+27250, int32(275), uintptr(unsafe.Pointer(&__func__164)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27652, __ccgo_ts+27279, int32(275), uintptr(unsafe.Pointer(&__func__164)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	v3 = insert_stringpair(tls, uintptr(unsafe.Pointer(&tls.state.substpair)), pattern, substitution, prefixlen)
@@ -22454,7 +22468,7 @@ func insert_subst(tls *compilerContext, pattern uintptr, substitution uintptr, p
 	adjustindex(tls, *(*uint8)(__ccgo_ptr(pattern)))
 	if tls.state.pc_deprecate != libc.UintptrFromInt32(0) {
 		if v1 = cur != libc.UintptrFromInt32(0); !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+27642, __ccgo_ts+27250, int32(281), uintptr(unsafe.Pointer(&__func__164)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+27671, __ccgo_ts+27279, int32(281), uintptr(unsafe.Pointer(&__func__164)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		v3 = cur + 28
@@ -22485,15 +22499,15 @@ func find_subst(tls *compilerContext, name uintptr, length int32) (r uintptr) {
 	var v1 bool
 	_, _, _, _, _ = item, msg, rem, v1, v4
 	if v1 = name != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+4351, __ccgo_ts+27250, int32(305), uintptr(unsafe.Pointer(&__func__165)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+4351, __ccgo_ts+27279, int32(305), uintptr(unsafe.Pointer(&__func__165)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = length > 0; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27654, __ccgo_ts+27250, int32(306), uintptr(unsafe.Pointer(&__func__165)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27683, __ccgo_ts+27279, int32(306), uintptr(unsafe.Pointer(&__func__165)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(name))) >= int32('A') && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(name))) <= int32('Z') || libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(name))) >= int32('a') && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(name))) <= int32('z') || libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(name))) == int32('_') || libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(name))) == int32('@'); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27663, __ccgo_ts+27250, int32(307), uintptr(unsafe.Pointer(&__func__165)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27692, __ccgo_ts+27279, int32(307), uintptr(unsafe.Pointer(&__func__165)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	item = tls.state.substindex[libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(name)))-int32('@')]
@@ -22529,15 +22543,15 @@ func delete_subst(tls *compilerContext, name uintptr, length int32) (r int32) {
 	var v1 bool
 	_, _ = item, v1
 	if v1 = name != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+4351, __ccgo_ts+27250, int32(333), uintptr(unsafe.Pointer(&__func__166)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+4351, __ccgo_ts+27279, int32(333), uintptr(unsafe.Pointer(&__func__166)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = length > 0; !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27654, __ccgo_ts+27250, int32(334), uintptr(unsafe.Pointer(&__func__166)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27683, __ccgo_ts+27279, int32(334), uintptr(unsafe.Pointer(&__func__166)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if v1 = libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(name))) >= int32('A') && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(name))) <= int32('Z') || libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(name))) >= int32('a') && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(name))) <= int32('z') || libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(name))) == int32('_') || libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(name))) == int32('@'); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27663, __ccgo_ts+27250, int32(335), uintptr(unsafe.Pointer(&__func__166)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27692, __ccgo_ts+27279, int32(335), uintptr(unsafe.Pointer(&__func__166)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	item = tls.state.substindex[libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(name)))-int32('@')]
@@ -22588,7 +22602,7 @@ func delete_sourcefiletable(tls *compilerContext) {
 	_ = v1
 	delete_stringtable(tls, uintptr(unsafe.Pointer(&tls.state.sourcefiles)))
 	if v1 = tls.state.sourcefiles.Fnext == libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27752, __ccgo_ts+27250, int32(373), uintptr(unsafe.Pointer(&__func__167)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27781, __ccgo_ts+27279, int32(373), uintptr(unsafe.Pointer(&__func__167)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 }
@@ -22615,7 +22629,7 @@ func delete_inputfiletable(tls *compilerContext) {
 	_ = v1
 	delete_stringtable(tls, uintptr(unsafe.Pointer(&tls.state.inputfiles)))
 	if v1 = tls.state.inputfiles.Fnext == libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27775, __ccgo_ts+27250, int32(395), uintptr(unsafe.Pointer(&__func__168)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27804, __ccgo_ts+27279, int32(395), uintptr(unsafe.Pointer(&__func__168)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 }
@@ -22643,7 +22657,7 @@ func delete_docstringtable(tls *compilerContext) {
 	_ = v1
 	delete_stringtable(tls, uintptr(unsafe.Pointer(&tls.state.docstrings)))
 	if v1 = tls.state.docstrings.Fnext == libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27797, __ccgo_ts+27250, int32(421), uintptr(unsafe.Pointer(&__func__169)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27826, __ccgo_ts+27279, int32(421), uintptr(unsafe.Pointer(&__func__169)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 }
@@ -22667,7 +22681,7 @@ func delete_autolisttable(tls *compilerContext) {
 	_ = v1
 	delete_stringtable(tls, uintptr(unsafe.Pointer(&tls.state.autolist)))
 	if v1 = tls.state.autolist.Fnext == libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27819, __ccgo_ts+27250, int32(442), uintptr(unsafe.Pointer(&__func__170)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+27848, __ccgo_ts+27279, int32(442), uintptr(unsafe.Pointer(&__func__170)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 }
@@ -22748,16 +22762,16 @@ func insert_dbgsymbol(tls *compilerContext, sym uintptr) {
 		funcdisplayname(tls, bp+254, sym+16)
 		/* address tag:name codestart codeend ident vclass [tag:dim ...] */
 		if libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iFUNCTN) {
-			libc.Xsprintf(tls.TLS, bp, __ccgo_ts+27897, libc.VaList(bp+408, (*symbol)(unsafe.Pointer(sym)).Faddr, (*symbol)(unsafe.Pointer(sym)).Ftag, bp+254, (*symbol)(unsafe.Pointer(sym)).Faddr, (*symbol)(unsafe.Pointer(sym)).Fcodeaddr, libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident), libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass)))
+			libc.Xsprintf(tls.TLS, bp, __ccgo_ts+27926, libc.VaList(bp+408, (*symbol)(unsafe.Pointer(sym)).Faddr, (*symbol)(unsafe.Pointer(sym)).Ftag, bp+254, (*symbol)(unsafe.Pointer(sym)).Faddr, (*symbol)(unsafe.Pointer(sym)).Fcodeaddr, libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident), libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass)))
 		} else {
-			libc.Xsprintf(tls.TLS, bp, __ccgo_ts+27897, libc.VaList(bp+408, (*symbol)(unsafe.Pointer(sym)).Faddr, (*symbol)(unsafe.Pointer(sym)).Ftag, bp+254, (*symbol)(unsafe.Pointer(sym)).Fcodeaddr, tls.state.code_idx, libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident), libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass)))
+			libc.Xsprintf(tls.TLS, bp, __ccgo_ts+27926, libc.VaList(bp+408, (*symbol)(unsafe.Pointer(sym)).Faddr, (*symbol)(unsafe.Pointer(sym)).Ftag, bp+254, (*symbol)(unsafe.Pointer(sym)).Fcodeaddr, tls.state.code_idx, libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident), libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fvclass)))
 		}
 		if libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iARRAY) || libc.Int32FromUint8((*symbol)(unsafe.Pointer(sym)).Fident) == int32(iREFARRAY) {
 			count = int32((*(*struct {
 				Flength cell
 				Flevel  int16
 			})(unsafe.Pointer(sym + 120))).Flevel)
-			libc.Xstrcat(tls.TLS, bp, __ccgo_ts+27926)
+			libc.Xstrcat(tls.TLS, bp, __ccgo_ts+27955)
 			sub = sym
 			for {
 				if !(sub != libc.UintptrFromInt32(0)) {
@@ -22769,10 +22783,10 @@ func insert_dbgsymbol(tls *compilerContext, sym uintptr) {
 					Flength cell
 					Flevel  int16
 				})(unsafe.Pointer(sub + 120))).Flevel) == v2; !v3 {
-					libc.X__assert_fail(tls.TLS, __ccgo_ts+27930, __ccgo_ts+27250, int32(562), uintptr(unsafe.Pointer(&__func__172)))
+					libc.X__assert_fail(tls.TLS, __ccgo_ts+27959, __ccgo_ts+27279, int32(562), uintptr(unsafe.Pointer(&__func__172)))
 				}
 				_ = v3 || libc.Bool(libc.Int32FromInt32(0) != 0)
-				libc.Xsprintf(tls.TLS, bp+uintptr(libc.Xstrlen(tls.TLS, bp)), __ccgo_ts+27960, libc.VaList(bp+408, *(*int32)(unsafe.Pointer(&(*symbol)(unsafe.Pointer(sub)).Fx)), (*(*struct {
+				libc.Xsprintf(tls.TLS, bp+uintptr(libc.Xstrlen(tls.TLS, bp)), __ccgo_ts+27989, libc.VaList(bp+408, *(*int32)(unsafe.Pointer(&(*symbol)(unsafe.Pointer(sub)).Fx)), (*(*struct {
 					Flength cell
 					Flevel  int16
 				})(unsafe.Pointer(sub + 120))).Flength))
@@ -22781,7 +22795,7 @@ func insert_dbgsymbol(tls *compilerContext, sym uintptr) {
 				;
 				sub = finddepend(tls, sub)
 			} /* for */
-			libc.Xstrcat(tls.TLS, bp, __ccgo_ts+27967)
+			libc.Xstrcat(tls.TLS, bp, __ccgo_ts+27996)
 		} /* if */
 		appendDebugSymbol(tls, bp)
 	} /* if */
@@ -22824,7 +22838,7 @@ func cp_readline(tls *compilerContext, fp uintptr, string1 unsafe.Pointer, size 
 	_, _, _, _, _ = c, count, v1, v2, v3
 	count = uint64(0)
 	if v1 = size > uint64(1); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+27991, __ccgo_ts+27998, int32(89), uintptr(unsafe.Pointer(&__func__174)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+28020, __ccgo_ts+28027, int32(89), uintptr(unsafe.Pointer(&__func__174)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	for {
@@ -22892,7 +22906,7 @@ func cp_path(tls *compilerContext, root uintptr, directory uintptr) (r int32) {
 	}
 	if add_slash1 != 0 {
 		if v3 = len1 == uint64(0) || libc.Int32FromUint8(tls.state.cprootpath[len1]) == int32('\000'); !v3 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+28007, __ccgo_ts+27998, int32(129), uintptr(unsafe.Pointer(&__func__175)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+28036, __ccgo_ts+28027, int32(129), uintptr(unsafe.Pointer(&__func__175)))
 		}
 		_ = v3 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		tls.state.cprootpath[len1] = uint8('/')
@@ -22903,7 +22917,7 @@ func cp_path(tls *compilerContext, root uintptr, directory uintptr) (r int32) {
 	}
 	if add_slash2 != 0 {
 		if v3 = libc.Int32FromUint8(tls.state.cprootpath[len1+libc.Uint64FromInt32(add_slash1)+len2]) == int32('\000'); !v3 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+28041, __ccgo_ts+27998, int32(136), uintptr(unsafe.Pointer(&__func__175)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+28070, __ccgo_ts+28027, int32(136), uintptr(unsafe.Pointer(&__func__175)))
 		}
 		_ = v3 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		tls.state.cprootpath[len1+libc.Uint64FromInt32(add_slash1)+len2] = uint8('/')
@@ -22964,7 +22978,7 @@ func cp_set(tls *compilerContext, name uintptr) (r int32) {
 	} /* if */
 	/* try to open the file as-is */
 	if libc.Xstrchr(tls.TLS, name, int32('/')) != libc.UintptrFromInt32(0) {
-		fp = libc.Xfopen(tls.TLS, name, __ccgo_ts+28080)
+		fp = libc.Xfopen(tls.TLS, name, __ccgo_ts+28109)
 	}
 	if fp == libc.UintptrFromInt32(0) {
 		/* try opening the file in the "root path" for codepages */
@@ -22972,12 +22986,12 @@ func cp_set(tls *compilerContext, name uintptr) (r int32) {
 			return 0
 		}
 		if v2 = libc.Xstrlen(tls.TLS, name)+libc.Xstrlen(tls.TLS, uintptr(unsafe.Pointer(&tls.state.cprootpath))) < uint64(PATH_MAX); !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+28083, __ccgo_ts+27998, int32(182), uintptr(unsafe.Pointer(&__func__176)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+28112, __ccgo_ts+28027, int32(182), uintptr(unsafe.Pointer(&__func__176)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		libc.Xstrcpy(tls.TLS, bp, uintptr(unsafe.Pointer(&tls.state.cprootpath)))
 		libc.Xstrcat(tls.TLS, bp, name)
-		fp = libc.Xfopen(tls.TLS, bp, __ccgo_ts+28080)
+		fp = libc.Xfopen(tls.TLS, bp, __ccgo_ts+28109)
 	} /* if */
 	if fp == libc.UintptrFromInt32(0) {
 		/* try opening the file in the "root path" for codepages, with a ".txt" extension */
@@ -22985,11 +22999,11 @@ func cp_set(tls *compilerContext, name uintptr) (r int32) {
 			return 0
 		}
 		if v2 = libc.Xstrlen(tls.TLS, bp)+uint64(4) < uint64(PATH_MAX); !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+28125, __ccgo_ts+27998, int32(191), uintptr(unsafe.Pointer(&__func__176)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+28154, __ccgo_ts+28027, int32(191), uintptr(unsafe.Pointer(&__func__176)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
-		libc.Xstrcat(tls.TLS, bp, __ccgo_ts+28154)
-		fp = libc.Xfopen(tls.TLS, bp, __ccgo_ts+28080)
+		libc.Xstrcat(tls.TLS, bp, __ccgo_ts+28183)
+		fp = libc.Xfopen(tls.TLS, bp, __ccgo_ts+28109)
 	} /* if */
 	if fp == libc.UintptrFromInt32(0) {
 		/* try opening the file in the "root path" for codepages, with "cp" prefixed before the name */
@@ -22997,13 +23011,13 @@ func cp_set(tls *compilerContext, name uintptr) (r int32) {
 			return 0
 		}
 		if v2 = uint64(2)+libc.Xstrlen(tls.TLS, name)+libc.Xstrlen(tls.TLS, uintptr(unsafe.Pointer(&tls.state.cprootpath))) < uint64(PATH_MAX); !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+28159, __ccgo_ts+27998, int32(199), uintptr(unsafe.Pointer(&__func__176)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+28188, __ccgo_ts+28027, int32(199), uintptr(unsafe.Pointer(&__func__176)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		libc.Xstrcpy(tls.TLS, bp, uintptr(unsafe.Pointer(&tls.state.cprootpath)))
-		libc.Xstrcat(tls.TLS, bp, __ccgo_ts+28203)
+		libc.Xstrcat(tls.TLS, bp, __ccgo_ts+28232)
 		libc.Xstrcat(tls.TLS, bp, name)
-		fp = libc.Xfopen(tls.TLS, bp, __ccgo_ts+28080)
+		fp = libc.Xfopen(tls.TLS, bp, __ccgo_ts+28109)
 	} /* if */
 	if fp == libc.UintptrFromInt32(0) {
 		/* try opening the file in the "root path" for codepages, with "cp" prefixed an ".txt" appended */
@@ -23011,11 +23025,11 @@ func cp_set(tls *compilerContext, name uintptr) (r int32) {
 			return 0
 		}
 		if v2 = libc.Xstrlen(tls.TLS, bp)+uint64(4) < uint64(PATH_MAX); !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+28125, __ccgo_ts+27998, int32(209), uintptr(unsafe.Pointer(&__func__176)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+28154, __ccgo_ts+28027, int32(209), uintptr(unsafe.Pointer(&__func__176)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
-		libc.Xstrcat(tls.TLS, bp, __ccgo_ts+28154)
-		fp = libc.Xfopen(tls.TLS, bp, __ccgo_ts+28080)
+		libc.Xstrcat(tls.TLS, bp, __ccgo_ts+28183)
+		fp = libc.Xfopen(tls.TLS, bp, __ccgo_ts+28109)
 	} /* if */
 	if fp == libc.UintptrFromInt32(0) {
 		return FALSE
@@ -23033,7 +23047,7 @@ func cp_set(tls *compilerContext, name uintptr) (r int32) {
 		*(*uint32)(__ccgo_ptr(bp + 4096)) = *(*uint32)(__ccgo_ptr(bp + 4096)) + 1
 	} /* special code meaning "not found" */
 	if v2 = tls.state.wordtablesize == uint32(0) && tls.state.wordtabletop == uint32(0) && tls.state.wordtable == libc.UintptrFromInt32(0) || tls.state.wordtablesize > uint32(0) && tls.state.wordtable != libc.UintptrFromInt32(0); !v2 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+28206, __ccgo_ts+27998, int32(219), uintptr(unsafe.Pointer(&__func__176)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+28235, __ccgo_ts+28027, int32(219), uintptr(unsafe.Pointer(&__func__176)))
 	}
 	_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	if tls.state.wordtable != libc.UintptrFromInt32(0) {
@@ -23063,7 +23077,7 @@ func cp_set(tls *compilerContext, name uintptr) (r int32) {
 		if libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(ptr))) != int32('\000') {
 			/* content on line */
 			*(*uint32)(__ccgo_ptr(bp + 4100)) = uint32(0xfffe)
-			num = libc.Xsscanf(tls.TLS, ptr, __ccgo_ts+28299, libc.VaList(bp+4112, bp+4096, bp+4100))
+			num = libc.Xsscanf(tls.TLS, ptr, __ccgo_ts+28328, libc.VaList(bp+4112, bp+4096, bp+4100))
 			/* if sscanf() returns 1 and the index is in range 0..255, then the
 			 * code is a DBCS lead byte; if sscanf() returns 2 and index>=256, this
 			 * is a double byte pair (lead byte + follower)
@@ -23092,7 +23106,7 @@ func cp_set(tls *compilerContext, name uintptr) (r int32) {
 						/* insert at sorted position */
 						pos = libc.Int32FromUint32(tls.state.wordtabletop)
 						if v2 = tls.state.wordtable != libc.UintptrFromInt32(0); !v2 {
-							libc.X__assert_fail(tls.TLS, __ccgo_ts+28305, __ccgo_ts+27998, int32(263), uintptr(unsafe.Pointer(&__func__176)))
+							libc.X__assert_fail(tls.TLS, __ccgo_ts+28334, __ccgo_ts+28027, int32(263), uintptr(unsafe.Pointer(&__func__176)))
 						}
 						_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 						for pos > 0 && uint32((*(*wordpair)(__ccgo_ptr(tls.state.wordtable + uintptr(pos-int32(1))*8))).Findex) > *(*uint32)(__ccgo_ptr(bp + 4096)) {
@@ -23127,7 +23141,7 @@ func cp_translate(tls *compilerContext, string1 uintptr, endptr uintptr) (r cell
 		index = libc.Uint16FromInt32(libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(string1 - libc.UintptrFromInt32(1))))<<libc.Int32FromInt32(8) | libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(string1))))
 		string1 = string1 + 1
 		if v2 = tls.state.wordtabletop > uint32(0); !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+28321, __ccgo_ts+27998, int32(290), uintptr(unsafe.Pointer(&__func__177)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+28350, __ccgo_ts+28027, int32(290), uintptr(unsafe.Pointer(&__func__177)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		low = 0
@@ -23135,7 +23149,7 @@ func cp_translate(tls *compilerContext, string1 uintptr, endptr uintptr) (r cell
 		for low < high {
 			mid = (low + high) / int32(2)
 			if v2 = low <= mid && mid < high; !v2 {
-				libc.X__assert_fail(tls.TLS, __ccgo_ts+28336, __ccgo_ts+27998, int32(295), uintptr(unsafe.Pointer(&__func__177)))
+				libc.X__assert_fail(tls.TLS, __ccgo_ts+28365, __ccgo_ts+28027, int32(295), uintptr(unsafe.Pointer(&__func__177)))
 			}
 			_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 			if libc.Int32FromUint16(index) > libc.Int32FromUint16((*(*wordpair)(__ccgo_ptr(tls.state.wordtable + uintptr(mid)*8))).Findex) {
@@ -23145,7 +23159,7 @@ func cp_translate(tls *compilerContext, string1 uintptr, endptr uintptr) (r cell
 			}
 		} /* while */
 		if v2 = low == high; !v2 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+19639, __ccgo_ts+27998, int32(301), uintptr(unsafe.Pointer(&__func__177)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+19668, __ccgo_ts+28027, int32(301), uintptr(unsafe.Pointer(&__func__177)))
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		if libc.Int32FromUint16((*(*wordpair)(__ccgo_ptr(tls.state.wordtable + uintptr(low)*8))).Findex) == libc.Int32FromUint16(index) {
@@ -23307,9 +23321,9 @@ func pc_error(tls *compilerContext, number int32, message uintptr, filename uint
 		}
 		pre = tls.state.prefix1[idx]
 		if firstline >= 0 {
-			pc_printf(tls, __ccgo_ts+18397, libc.VaList(bp+8, filename, firstline, lastline, pre, number))
+			pc_printf(tls, __ccgo_ts+18426, libc.VaList(bp+8, filename, firstline, lastline, pre, number))
 		} else {
-			pc_printf(tls, __ccgo_ts+18422, libc.VaList(bp+8, filename, lastline, pre, number))
+			pc_printf(tls, __ccgo_ts+18451, libc.VaList(bp+8, filename, lastline, pre, number))
 		}
 	} /* if */
 	writeDiagnostic(tls, message, argptr)
@@ -23535,7 +23549,7 @@ func FindTaggedInHashTable(tls *compilerContext, ht uintptr, name uintptr, fnumb
 	bucket = hash & (*HashTable)(unsafe.Pointer(ht)).Fbucketmask
 	he = *(*uintptr)(__ccgo_ptr((*HashTable)(unsafe.Pointer(ht)).Fbuckets + uintptr(bucket)*8))
 	if v1 = cmptag != libc.UintptrFromInt32(0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+28464, __ccgo_ts+28477, int32(112), uintptr(unsafe.Pointer(&__func__184)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+28493, __ccgo_ts+28506, int32(112), uintptr(unsafe.Pointer(&__func__184)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	for he != libc.UintptrFromInt32(0) {
@@ -23623,7 +23637,7 @@ func AddToHashTable(tls *compilerContext, ht uintptr, sym uintptr) {
 	hep = (*HashTable)(unsafe.Pointer(ht)).Fbuckets + uintptr(bucket)*8
 	for *(*uintptr)(__ccgo_ptr(hep)) != 0 {
 		if v1 = (*HashEntry)(unsafe.Pointer(*(*uintptr)(__ccgo_ptr(hep)))).Fsym != sym; !v1 {
-			libc.X__assert_fail(tls.TLS, __ccgo_ts+28490, __ccgo_ts+28477, int32(193), uintptr(unsafe.Pointer(&__func__185)))
+			libc.X__assert_fail(tls.TLS, __ccgo_ts+28519, __ccgo_ts+28506, int32(193), uintptr(unsafe.Pointer(&__func__185)))
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		hep = *(*uintptr)(__ccgo_ptr(hep)) + 8
@@ -23662,7 +23676,7 @@ func RemoveFromHashTable(tls *compilerContext, ht uintptr, sym uintptr) {
 		he = *(*uintptr)(__ccgo_ptr(hep))
 	}
 	if v1 = libc.Bool(0 != 0); !v1 {
-		libc.X__assert_fail(tls.TLS, __ccgo_ts+8933, __ccgo_ts+28477, int32(227), uintptr(unsafe.Pointer(&__func__186)))
+		libc.X__assert_fail(tls.TLS, __ccgo_ts+8941, __ccgo_ts+28506, int32(227), uintptr(unsafe.Pointer(&__func__186)))
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 }
@@ -23712,7 +23726,7 @@ func __ccgo_ptr(p uintptr) unsafe.Pointer {
 
 var __ccgo_ts = (*reflect.StringHeader)(unsafe.Pointer(&__ccgo_ts1)).Data
 
-var __ccgo_ts1 = "\"%m/%d/%Y\"\x00\"%H:%M:%S\"\x00__DATE__\x00__TIME__\x00\"%s\"\x00__FILE__\x00__BINARY__\x00.lst\x00.asm\x00.amx\x00get_sourcefile(0)!=NULL\x00sc1.c\x00/tmp/pawn.XXXXXX\x00#file \x00\n\x00true\x00false\x00#pragma ctrlchar 0x%02x\n#pragma pack %s\n#pragma semicolon %s\n#pragma tabsize %d\n\x00default.inc\x00wb\x00binf!=NULL\x00Note: estimated max. usage: unknown, due to recursion\n\x00Note: estimated max. stack usage is %ld cells %ld bytes, limit %ld bytes\n\x00Header size:       %8ld bytes\n\x00Code size:         %8ld bytes\n\x00Data size:         %8ld bytes\n\x00Stack/heap size:   %8ld bytes\x00 | estimated max. usage\x00: unknown, due to recursion\n\x00=%ld cells (%ld bytes)\n\x00Total requirements:%8ld bytes\n\x00jmpcode!=0 || loctab.next==NULL\x00s\x00\x00\n%d Error%s.\n\x00\n%d Warning%s.\n\x00\nDone.\n\x00strchr(name,':')==NULL\x00extension!=NULL && (*extension=='\\0' || *extension=='.')\x00filename!=NULL\x00.xml\x00strlen(rname)==0\x00strlen(name)<_MAX_PATH\x00strlen(ptr)<_MAX_PATH\x00.p\x00r\x00size<INT_MAX\x00 \t\r\n\x00option table\x00pawn.cfg\x00include\x00codepage\x00Usage:   pawncc <filename> [filename...] [options]\n\n\x00Options:\n\x00         -A<num>   alignment in bytes of the data segment and the stack\n\x00         -a        output assembler code\n\x00         -C[+/-]   compact encoding for output file (default=%c)\n\x00         -c<name>  codepage name or number; e.g. 1252 for Windows Latin-1\n\x00         -d0       no symbolic information, no run-time checks\n\x00         -d1       [default] run-time checks, no symbolic information\n\x00         -d2       full debug information and dynamic checking\n\x00         -d3       full debug information, dynamic checking, no optimization\n\x00         -e<name>  set name of error file (quiet compile)\n\x00         -i<name>  path for include files\n\x00         -l        create list file (preprocess only)\n\x00         -o<name>  set base name of (P-code) output file\n\x00         -p<name>  set name of \"prefix\" file\n\x00         -r[name]  write cross reference report to console or to specified file\n\x00         -S<num>   stack/heap size in cells (default=%d)\n\x00         -s<num>   skip lines from the input file\n\x00         -sui[+/-] show stack usage info\n\x00         -t<num>   TAB indent size (in character positions, default=%d)\n\x00         -v<num>   verbosity level; 0=quiet, 1=normal, 2=verbose (default=%d)\n\x00         -w<num>   disable a specific warning by its number\n\x00         -E        treat warnings as errors\n\x00         -X<num>   abstract machine size limit in bytes\n\x00         -\\        use '\\' for escape characters\n\x00         -^        use '^' for escape characters\n\x00         -;[+/-]   require a semicolon to end each statement (default=%c)\n\x00         -([+/-]   require parantheses for function invocation (default=%c)\n\x00         sym=val   define constant \"sym\" with value \"val\"\n\x00         sym=      define constant \"sym\" with value 0\n\x00\nOptions with a value may optionally separate the value from the option letter\n\x00with a colon (\":\") or an equal sign (\"=\"). That is, the options \"-d0\", \"-d=0\"\n\x00and \"-d:0\" are all equivalent.\n\x00sc_status==statIDLE\x00_\x00bool\x00EOS\x00cellbits\x00cellmax\x00cellmin\x00charbits\x00charmin\x00charmax\x00ucharmax\x00__Pawn\x00__LINE__\x00any\x00debug\x00fconst!=NULL\x00fstock!=NULL\x00fstatic!=NULL\x00fpublic!=NULL\x00!fpublic\x00!fstatic\x00fstock\x00curseg==2\x00 \x00numbytes % sizeof(cell) == 0\x00numbytes!=0\x00sym==NULL || sym->documentation==NULL || sym->states!=NULL\x00length>strlen(sc_documentation)\x00<p/>\x00*str==sDOCSEP\x00sym->documentation==NULL\x00strlen(str)<=sNAMEMAX\x00!fpublic || !fstatic\x00strlen(firstname)<=sNAMEMAX\x00litidx==0\x00size>=litidx\x00glb_declared==glbdecl\x00!staging\x00stgidx==0\x00curfunc!=NULL\x00(curfunc->usage & uNATIVE)==0\x00sym!=NULL\x00staging\x00cur_lit>=0 && cur_lit<=litidx && litidx<=litmax\x00size>0 && size>=sym->dim.array.length\x00numdim>1 || size==sym->dim.array.length\x00cur>=0 && cur<=numdim\x00startlit==-1 || startlit>=0 && startlit<=litidx\x00dim[cur+1]==0\x00lastdim!=NULL\x00skipdim!=NULL\x00ld!=NULL\x00strtol(ld->name,NULL,16)==d\x00ident!=iARRAY || numdim>0\x00numdim>0 && numdim<=sDIMEN_MAX\x00*size==1\x00numdim>0\x00strtol(ld->name,NULL,16)==0\x00cur>=0 && cur<numdim\x00startlit>=0\x00cur+2<=numdim\x00errorfound!=NULL && *errorfound==FALSE\x00counteddim!=NULL\x00ident==iARRAY || ident==iREFARRAY\x00symfield!=NULL\x00fieldlit<litidx\x00tag!=NULL\x00*enumroot==NULL\x00sym==NULL || sym->ident==iCONSTEXPR\x00sym->dim.enumlist!=NULL\x00(enumsym->usage & uENUMROOT)!=0\x00enumroot!=NULL\x00strlen(str)<sizeof fsaname\x00strlen(str)<sizeof statename\x00strlen(fsaname)<sizeof statename\x00automaton!=NULL\x00fsa>=0\x00state_id>0\x00sym->states!=NULL\x00state_id<=SHRT_MAX\x00sym->vclass==sGLOBAL\x00sym->ident!=iLABEL\x00sym->vclass==sLOCAL\x00name!=NULL\x00++\x00--\x00==\x00!=\x00<=\x00>=\x00sym!=NULL && sym->ident==iFUNCTN && sym->dim.arglist!=NULL\x00strlen(opername)>0\x00opername!=NULL && strlen(opername)>0\x00bool:\x00_:\x00tag>=0\x000%x\x00numtags>=1 && numtags<=2\x00%s%s%s\x00%s%s\x00!unary || *tag1==0\x00*ptr!='\\0'\x00tagsym[1]!=NULL\x00operator%s(%s:)\x00tagsym[0]!=NULL\x00%s:operator%s(%s:)\x00operator%s(%s:,%s:)\x00loctab.next==NULL\x00main\x00entry\x00sc_status!=statWRITE || strlen(ptr->name)>0\x00-identifier-\x00&\x00const\x00-tagname-\x00sym->dim.arglist!=NULL\x00ptr!=NULL\x00arglist[idx].defvalue.size.symname!=NULL\x00arglist[altidx].ident!=iVARARGS\x00arglist[altidx].ident==iVARIABLE || arglist[altidx].ident==iREFERENCE\x00numtags>0\x00size >= litidx\x00ident==iVARIABLE || ident==iREFERENCE\x00source!=NULL\x00xmltag!=NULL\x00outer_start!=NULL\x00outer_length!=NULL\x00inner_start!=NULL\x00inner_length!=NULL\x00xmlvalue!=NULL && xmlparam!=NULL || xmlvalue==NULL && xmlparam==NULL\x00xmlvalue!=NULL\x00*inner_start!=NULL\x00*outer_start!=NULL\x00&lt;\x00&gt;\x00&amp;\x00<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\n\x00<?xml-stylesheet href=\"pawndoc.xsl\" type=\"text/xsl\"?>\n\x00<doc source=\"%s\">\n\x00\t<assembly>\n\t\t<name>%s</name>\n\t</assembly>\n\x00\n\t<!-- general -->\n\x00\t<general>\n\t\t\x00\n\t</general>\n\n\x00\t<members>\n\x00\n\t\t<!-- enumerations -->\n\x00sym->ident==iCONSTEXPR || sym->ident==iVARIABLE || sym->ident==iARRAY || sym->ident==iFUNCTN\x00\t\t<member name=\"T:%s\" value=\"%ld\">\n\x00tagsym!=NULL\x00\t\t\t<tagname value=\"%s\"/>\n\x00\t\t\t<member name=\"C:%s\" value=\"%ld\">\n\x00\t\t\t\t<tagname value=\"%s\"/>\n\x00\t\t\t\t<size value=\"%ld\"/>\n\x00\t\t\t</member>\n\x00sym->refer!=NULL\x00\t\t\t<referrer name=\"%s\"/>\n\x00\t\t\t%s\n\x00\t\t</member>\n\x00\n\t\t<!-- constants -->\n\x00\t\t<member name=\"C:%s\" value=\"%ld\">\n\x00\n\t\t<!-- variables -->\n\x00\t\t<member name=\"F:%s\">\n\x00\t\t\t<attribute name=\"public\"/>\n\x00\n\t\t<!-- functions -->\n\x00\t\t<member name=\"M:%s\" syntax=\"%s(\x00, \x00%s\x00&amp;%s\x00[]\x00...\x00)\">\n\x00\t\t\t<attribute name=\"native\"/>\n\x00\t\t\t<attribute name=\"entry\"/>\n\x00\t\t\t<stacksize value=\"%ld\"/>\n\x00stlist!=NULL\x00i>=0\x00(anonymous)\x00\t\t\t<automaton name=\"%s\"/>\n\x00\t\t\t<dependency name=\"%s\"/>\n\x00\t\t\t<param name=\"...\">\n\x00\t\t\t<param name=\"%s\">\n\x00sym->dim.arglist[arg].numtags>0\x00sym->dim.arglist[arg].tags!=NULL\x00\t\t\t\t<paraminfo>\x00paraminfo\x00 {\x00,\x00}\x00 &amp;\x00[%d]\x00 </paraminfo>\n\x00param\x00name\x00\t\t\t\t%.*s\n\x00\t\t\t</param>\n\x00\n\t</members>\n\x00</doc>\n\x00ref->refer!=NULL\x00ref->refer[i]==sym\x00sym->ident==iARRAY || sym->ident==iREFARRAY\x00~\x00opsym->ident==iFUNCTN\x00strlen(name)<=sNAMEMAX\x00p>pline\x00*p=='{'\x00*p!='\\0'\x00-unknown-\x00index==0\x00nestlevel>=save_nestlevel\x00csp!=NULL\x00csp->next==cse\x00cse->value <= cse->next->value\x00swdefault==FALSE || swdefault==TRUE\x00sym->ident==iFUNCTN\x00sub==NULL || sub->ident==iREFARRAY\x00sub->ident==iREFARRAY\x00sym!=NULL && sub!=NULL\x00sub!=NULL\x00curfunc->dim.arglist!=NULL\x00strlen(str)<sizeof name\x00<main>\x00strlen(stlist->name)!=0\x00stlist==NULL || state_inlist(stlist->index,state->value)\x00<transition target=\"%s\"\x00state!=NULL\x00 source=\"%s\"\x00 condition=\"\x00\"\x00/>\n\x00loop table\x00sourcesym != NULL\x00sym != NULL\x00sym->ident == iFUNCTN\x00(sym->usage & uNATIVE) == 0\x00recursion != NULL\x00sym->refer[i]->ident == iFUNCTN\x00(sym->refer[i]->usage & uNATIVE) == 0\x00arg != 0\x00pubfuncparams != 0\x00root != NULL\x00sym->compound == 0\x00symstack[1] == NULL\x00recursion detected: function %s directly calls itself\n\x00recursion detected: function %s indirectly calls itself:\n\x00%s \x00<- %s \x00<- %s\n\x00size >= 0\x00*=\x00/=\x00%=\x00+=\x00-=\x00<<=\x00>>>=\x00>>=\x00&=\x00^=\x00|=\x00||\x00&&\x00<<\x00>>>\x00>>\x00..\x00::\x00assert\x00break\x00case\x00char\x00continue\x00default\x00defined\x00do\x00else\x00enum\x00exit\x00for\x00forward\x00goto\x00if\x00native\x00new\x00operator\x00public\x00return\x00sizeof\x00sleep\x00state\x00static\x00stock\x00switch\x00tagof\x00while\x00#assert\x00#define\x00#else\x00#elseif\x00#emit\x00#endif\x00#endinput\x00#endscript\x00#error\x00#file\x00#if\x00#include\x00#line\x00#pragma\x00#tryinclude\x00#undef\x00;\x00-integer value-\x00-rational value-\x00-label-\x00-string-\x00stkidx<=stktop\x00sc2.c\x00newsize>stktop\x00parser stack\x00stkidx<stktop\x00stack!=NULL\x00stack!=NULL || stktop==0\x00stktop==0\x00.inc\x00.pawn\x00Note: including file: %s\n\x00!SKIPPING\x00skiplevel==iflevel\x00sc_status == statFIRST || strcmp(get_inputfile(fcurrent), inpfname) == 0\x00i>=0 && i<sizeof name\x00iflevel>=0\x00-end of file-\x00*/\x00sc_status==statFIRST || strcmp(get_inputfile(fcurrent),inpfname)==0\x00*(ptr+1)=='\\0'\x00commentidx<COMMENT_LIMIT+COMMENT_MARGIN\x00ishex(*ptr)\x00rational_digits>=0 && rational_digits<9\x00*(uint32_t*)&test1==0x00000000L\x00((*(uint32_t*)&test2) ^ (*(uint32_t*)&test3)) == (bit << (PAWN_CELL_SIZE-1))\x00*(uint32_t*)&test2==0x42480000L\x00(lptr-pline)<(int)strlen((char*)pline)\x00strlen((char*)pline)<sLINEMAX\x00term!=NULL\x00dest!=NULL && line!=NULL\x00Conditional compilation stack\x00iflevel>0\x00amxlimit\x00compress\x00ctrlchar\x00deprecated\x00dynamic\x00library\x00reqlib\x00reqclass\x00loadlib\x00explib\x00expclass\x00defclasslib\x00?rl_\x00?rc_\x00?f_\x00?el_\x00?ec_\x00?d_\x00exp\x00def\x00-\x00pack\x00rational\x00semicolon\x00tabsize\x00align\x00unused\x00showstackusageinfo\x00inpf!=NULL\x00\t\x00%c\x00lptr<end\x00*lptr!='\\0'\x00prefixlen>0\x00strlen(pattern)>0\x00endquote=='\"' || endquote=='\\''\x000\x00srclen<=strlen(src)\x00strncmp((char*)line,pattern,prefixlen)==0\x00arg>=0 && arg<=9\x00({[\x00*e=='\\0' || *e=='\\n'\x00(char*)p>pattern\x00p>(unsigned char*)pattern\x00stringize == 0 || stringize == 1\x00lptr!=term_expr\x00*lptr=='\\\"'\x00cat!=NULL\x00freading && lptr!=term_expr\x00freading && lptr[0]=='+'\x00_pushed==FALSE\x00lptr!=NULL\x00!_pushed\x00_pushed\x00literal table\x00!sLiteralQueueDisabled\x00litidx<litmax\x00pos>=0 && pos<=litidx\x00c>=0\x00arg->tags!=NULL\x00root!=sym\x00root!=NULL\x00parent_sym->ident==iREFARRAY\x00parent_sym==NULL || (parent_sym->ident==iFUNCTN && parent_sym->parent==NULL)\x00sym->parent==NULL\x00bywhom!=NULL\x00entry!=NULL\x00entry->refer!=NULL\x00entry->refer[count]==bywhom\x00count <= entry->numrefers\x00newsize>0\x00entry->refer[count]==NULL\x00sym->parent==NULL || (sym->usage & uENUMFIELD)!=0\x00!(ident==iFUNCTN || ident==iCONSTEXPR) || vclass!=sGLOBAL || findglb(name)==NULL\x00ident!=iLABEL || findloc(name)==NULL\x00vclass!=sGLOBAL || (sym=findglb(name))==NULL || (sym->usage & uDEFINE)==0 || (sym->ident==iFUNCTN && (sym==curfunc || (sym->usage & uNATIVE) != 0))\x00*\x00/\x00%\x00+\x00<\x00>\x00!\x00numparam==1 || numparam==2\x00sc3.c\x00=\x00(sizeof binoperstr / sizeof binoperstr[0]) == (sizeof op1 / sizeof op1[0])\x00oper!=NULL\x00numparam==1\x00(sizeof unoperstr / sizeof unoperstr[0]) == (sizeof unopers / sizeof unopers[0])\x00numparam==2\x00!savepri\x00lval!=NULL\x00!savepri || !savealt\x00lval->ident==iARRAYCELL || lval->ident==iARRAYCHAR\x00resulttag!=NULL\x00op1[opoff]==os_le\x00decl_heap>=locheap\x00level <= sym->dim.array.level\x00lval1->sym!=NULL\x00lval2.arrayidx==arrayidx2\x00lval3.sym!=NULL\x00sym1!=NULL && sym2!=NULL\x00exactmatch\x00val>0\x00result\x00heap1>=0\x00heap2>=0\x00sc_status!=statWRITE || heap1==heap2\x00lval->sym!=NULL\x00<no variable>\x00sym->dim.array.level>=0 && sym->dim.array.level<sDIMEN_MAX\x00lval2.sym==NULL || lval2.sym->dim.array.level==0\x00cursym==sym && sym!=NULL\x00close==']'\x00cursym==lval1->sym\x00lval1->sym->dim.array.level==sym->dim.array.level-1\x00sym->dim.array.level==0\x00lval2.sym!=NULL\x00tok=='('\x00strlen(st)<sizeof lastsymbol\x00sc_status==statFIRST\x00sym->ident==iFUNCTN || sym->ident==iREFFUNC\x00dataaddr!=NULL\x00array_sz>=size\x00tags!=0\x00symret==NULL || symret->ident==iREFARRAY\x00retsize>0\x00nest_stkusage>=0\x00nest_stkusage==0\x00arg!=NULL\x00lval.sym!=NULL\x00lvalue\x00arg[argidx].numtags>0\x00arg[argidx].dim[0]>0\x00lval.constval!=0\x00array_sz!=0\x00level<sDIMEN_MAX\x00arglist[argpos]!=ARG_UNHANDLED\x00arg[argidx].ident==iVARIABLE\x00arg[argidx].numdim>0\x00dummytag==arg[argidx].tags[0]\x00(arg[argidx].hasdefault & uSIZEOF)!=0 || (arg[argidx].hasdefault & uTAGOF)!=0\x00code_idx==0\x00sc4.c\x00;program exit point\n\x00\thalt 0\n\x00\n;exit point for functions called from the wrong state\n\x00\thalt \x00glb_declared==0\x000\t; automaton \x00listid==-1 || listid>0\x00strlen(stlist->name)==0\x00listid>0\x00fsa_id>=0\x00strlen(stlist->name)<sizeof lbl_default\x00\tload.pri \x00\t; \x00sc_dataalign % opcodes(1) == 0\x00sc_dataalign!=0\x00sc_dataalign % sizeof(cell) == 0\x000 \x00\nSTKSIZE \x00CODE\t; \x00DATA\t; \x00\tbreak\t; \x00#line %d\n\x00number>=0\x00l.\x00\t\t; \x00\t;$exp\n\x00\t;$par\n\x00\t;$lcl \x00\tproc\x00count==1\x00\tlctrl 4\n\x00\tconst.alt \x00\tand\n\x00\tsctrl 4\n\x00\tsctrl 5\n\x00\tload.i\n\x00\tlodb.i \x00\tlref.s.pri \x00\tlref.pri \x00\tload.s.pri \x00reg==sPRI || reg==sALT\x00\tload.s.alt \x00\taddr.pri \x00\tconst.pri \x00\taddr.alt \x00\tstor.i\n\x00\tstrb.i \x00\tsref.s.pri \x00\tsref.pri \x00\tstor.s.pri \x00\tstor.pri \x00\tstor.alt \x00\tmovs \x00size>0\x00\tfill \x00\tzero.pri\n\x00\tzero.alt\n\x00\tmove.pri\n\x00\tmove.alt\n\x00\tpush.pri\n\x00\tpush.alt\n\x00\tpush.c \x00\tpop.pri\n\x00\tpop.alt\n\x00\tswap.pri\n\x00\tswitch \x00\tcasetbl\n\x00\tcase \x00label==NULL\x00\tsysreq.c \x00\n\tstack \x00\tcall \x00\tretn\n\x00\tbounds \x00\tjump \x00dump \x00\tstack \x00\tlctrl 5\n\x00value<=0\x00\tadd.c \x00\theap \x00\tshl.c.pri 2\n\x00\tshl.c.alt 2\n\x00\tshr.c.pri 2\n\x00\talign.pri \x00\tsmul\n\x00\tsdiv.alt\n\x00\tadd\n\x00\tsub.alt\n\x00\txchg\n\x00\tshl\n\x00\tsshr\n\x00\tshr\n\x00\tor\n\x00\txor\n\x00\teq\n\x00\tneq\n\x00\tswap.alt\n\x00\tsless\n\x00\tsleq\n\x00\tsgrtr\n\x00\tsgeq\n\x00\tnot\n\x00\tneg\n\x00\tinvert\n\x00\tnop\n\x00\tinc.i\n\x00\tinc.pri\n\x00\tinc.s \x00\tinc \x00\tdec.i\n\x00\tdec.pri\n\x00\tdec.s \x00\tdec \x00\tjnz \x00\tjzer \x00expected token: \"%s\", but found \"%s\"\n\x00only a single statement (or expression) can follow each \"case\"\n\x00declaration of a local variable must appear in a compound block\n\x00function \"%s\" is not implemented\n\x00function may not have arguments\n\x00must be assigned to an array\n\x00operator cannot be redefined\n\x00must be a constant expression; assumed zero\n\x00invalid array size (negative or zero)\n\x00invalid function or declaration\n\x00invalid outside functions\n\x00invalid function call, not a valid address\n\x00no entry point (no public functions)\n\x00invalid statement; not in switch\n\x00\"default\" case must be the last case in switch statement\n\x00multiple defaults in \"switch\"\n\x00undefined symbol \"%s\"\n\x00initialization data exceeds declared size\n\x00not a label: \"%s\"\n\x00invalid symbol name \"%s\"\n\x00symbol already defined: \"%s\"\n\x00must be lvalue (non-constant)\n\x00array assignment must be simple assignment\n\x00\"break\" or \"continue\" is out of context\n\x00function heading differs from prototype\n\x00no matching \"#if...\"\n\x00invalid character constant\n\x00invalid subscript (not an array or too many subscripts): \"%s\"\n\x00invalid expression, assumed zero\n\x00compound statement not closed at the end of file\n\x00unknown directive\n\x00array index out of bounds (variable \"%s\")\n\x00array must be indexed (variable \"%s\")\n\x00argument does not have a default value (argument %d)\n\x00argument type mismatch (argument %d)\n\x00empty statement\n\x00invalid string (possibly non-terminated string)\n\x00extra characters on line\n\x00constant symbol has no size\n\x00duplicate \"case\" label (value %d)\n\x00invalid ellipsis, array size is not known\n\x00invalid combination of class specifiers\n\x00character constant exceeds range for packed string\n\x00positional parameters must precede all named parameters\n\x00too many function arguments\n\x00unknown array size (variable \"%s\")\n\x00array sizes do not match, or destination array is too small\n\x00array dimensions do not match\n\x00invalid line continuation\n\x00invalid range\n\x00invalid subscript, use \"[ ]\" operators on major dimensions\n\x00multi-dimensional arrays must be fully initialized\n\x00exceeding maximum number of dimensions\n\x00unmatched closing brace\n\x00start of function body without function header\n\x00arrays, local variables and function arguments cannot be public (variable \"%s\")\n\x00unfinished expression before compiler directive\n\x00duplicate argument; same argument is passed twice\n\x00function argument may not have a default value (variable \"%s\")\n\x00multiple \"#else\" directives between \"#if ... #endif\"\n\x00\"#elseif\" directive follows an \"#else\" directive\n\x00number of operands does not fit the operator\n\x00function result tag of operator \"%s\" must be \"%s\"\n\x00cannot change predefined operators\n\x00function argument may only have a single tag (argument %d)\n\x00function argument may not be a reference argument or an array (argument \"%s\")\n\x00variable cannot be both a reference and an array (variable \"%s\")\n\x00invalid rational number precision in #pragma\n\x00rational number format already defined\n\x00rational number support was not enabled\n\x00user-defined operator must be declared before use (function \"%s\")\n\x00\"sizeof\" operator is invalid on \"function\" symbols\n\x00function argument must be an array (argument \"%s\")\n\x00#define pattern must start with an alphabetic character\n\x00input line too long (after substitutions)\n\x00syntax error in the expression, or invalid function call\n\x00malformed UTF-8 encoding, or corrupted file: %s\n\x00function uses both \"return\" and \"return <value>\"\n\x00inconsistent return types (array & non-array)\n\x00unknown symbol, or not a constant symbol (symbol \"%s\")\n\x00cannot take a tag as a default value for an indexed array parameter (symbol \"%s\")\n\x00user-defined operators and native functions may not have states\n\x00a function may only belong to a single automaton (symbol \"%s\")\n\x00state conflict: one of the states is already assigned to another implementation (symbol \"%s\")\n\x00no states are defined for function \"%s\"\n\x00unknown automaton \"%s\"\n\x00unknown state \"%s\" for automaton \"%s\"\n\x00number of arguments does not match definition\n\x00cannot read from file: \"%s\"\n\x00cannot write to file: \"%s\"\n\x00table overflow: \"%s\"\n\x00insufficient memory\n\x00invalid assembler instruction \"%s\"\n\x00numeric overflow, exceeding capacity\n\x00compiled script exceeds the maximum memory size (%ld bytes)\n\x00too many error messages on one line\n\x00codepage mapping file not found\n\x00invalid path: \"%s\"\n\x00assertion failed: %s\n\x00user error: %s\n\x00specify either all dimensions or only the last dimension\n\x00symbol \"%s\" is truncated to %d characters\n\x00redefinition of constant/macro (symbol \"%s\")\n\x00symbol is never used: \"%s\"\n\x00symbol is assigned a value that is never used: \"%s\"\n\x00redundant code: constant expression is zero\n\x00redundant test: constant expression is non-zero\n\x00unknown #pragma\n\x00function with tag result used before definition, forcing reparse\n\x00function \"%s\" should return a value\n\x00possible use of symbol before initialization: \"%s\"\n\x00possibly unintended assignment\n\x00possibly unintended bitwise operation\n\x00tag mismatch\n\x00possibly a \"const\" array argument was intended: \"%s\"\n\x00expression has no effect\n\x00nested comment\n\x00loose indentation\n\x00old style prototypes used with optional semicolumns\n\x00local variable \"%s\" shadows a variable at a preceding level\n\x00expression with tag override must appear between parentheses\n\x00label name \"%s\" shadows tag name\n\x00number of digits exceeds rational number precision\n\x00redundant \"sizeof\": argument size is always 1 (symbol \"%s\")\n\x00indeterminate array size in \"sizeof\" expression (symbol \"%s\")\n\x00unreachable code\n\x00a variable is assigned to itself (symbol \"%s\")\n\x00more initiallers than enum fields\n\x00length of initialler exceeds size of the enum field\n\x00index tag mismatch (symbol \"%s\")\n\x00no implementation for state \"%s\" / function \"%s\", no fall-back\n\x00state specification on forward declaration is ignored\n\x00output file is written, but with compact encoding disabled\n\x00symbol \"%s\" is marked as deprecated: %s\n\x00recursive function \"%s\"\n\x00error\x00fatal error\x00warning\x00sc5.c\x00a\x00%s(%d -- %d) : %s %03d: \x00%s(%d) : %s %03d: \x00\nCompilation aborted.\x00(*s>='0' && *s<='9') || (*s>='a' && *s<='f') || (*s>='A' && *s<='F')\x00sc6.c\x00fbin!=NULL\x00index>0\x00AMX_COMPACTMARGIN>2\x00(pc_lengthbin(fbin) % sizeof(cell)) == 0\x00*params!='\\0'\x00i<sNAMEMAX\x00i>=0 && i<sc_labnum\x00lbltab!=NULL\x00add\x00add.c\x00addr.alt\x00addr.pri\x00align.alt\x00align.pri\x00and\x00bounds\x00call\x00call.pri\x00casetbl\x00cmps\x00code\x00const.alt\x00const.pri\x00data\x00dec\x00dec.alt\x00dec.i\x00dec.pri\x00dec.s\x00dump\x00eq\x00eq.c.alt\x00eq.c.pri\x00fill\x00geq\x00grtr\x00halt\x00heap\x00idxaddr\x00idxaddr.b\x00inc\x00inc.alt\x00inc.i\x00inc.pri\x00inc.s\x00invert\x00jeq\x00jgeq\x00jgrtr\x00jleq\x00jless\x00jneq\x00jnz\x00jrel\x00jsgeq\x00jsgrtr\x00jsleq\x00jsless\x00jump\x00jump.pri\x00jzer\x00lctrl\x00leq\x00less\x00lidx\x00lidx.b\x00load.alt\x00load.i\x00load.pri\x00load.s.alt\x00load.s.pri\x00lodb.i\x00lref.alt\x00lref.pri\x00lref.s.alt\x00lref.s.pri\x00move.alt\x00move.pri\x00movs\x00neg\x00neq\x00nop\x00not\x00or\x00pop.alt\x00pop.pri\x00proc\x00push\x00push.alt\x00push.c\x00push.pri\x00push.r\x00push.s\x00pushaddr\x00ret\x00retn\x00sctrl\x00sdiv\x00sdiv.alt\x00sgeq\x00sgrtr\x00shl\x00shl.c.alt\x00shl.c.pri\x00shr\x00shr.c.alt\x00shr.c.pri\x00sign.alt\x00sign.pri\x00sleq\x00sless\x00smul\x00smul.c\x00sref.alt\x00sref.pri\x00sref.s.alt\x00sref.s.pri\x00sshr\x00stack\x00stksize\x00stor.alt\x00stor.i\x00stor.pri\x00stor.s.alt\x00stor.s.pri\x00strb.i\x00sub\x00sub.alt\x00swap.alt\x00swap.pri\x00sysreq.c\x00sysreq.d\x00sysreq.pri\x00udiv\x00udiv.alt\x00umul\x00xchg\x00xor\x00zero\x00zero.alt\x00zero.pri\x00zero.s\x00opcodelist[mid].name!=NULL\x00low==high\x00sc_compress\x00opcodelist[1].name!=NULL\x00opcodelist[i].name!=NULL\x00stricmp(opcodelist[i].name,opcodelist[i-1].name)>0\x00strlen(sym->name)<=sNAMEMAX\x00numnatives==ntv_funcid\x00strlen(constptr->name)>0\x00sym->addr < numnatives\x00(sym->usage & uDEFINE)!=0\x00nameofs==hdr.nametable+nametablesize\x00lindex>=0 && lindex<sc_labnum\x00params>instr\x00disk full\x00str!=NULL\x00str[0]!='\\0' && str[1]==':'\x00prevname!=NULL\x00constptr->index==0 && strlen(constptr->name)==0 || strlen(constptr->name)>0\x00*str==':'\x00(int)(str-name)<sizeof symname\x00load.s.pri %1!push.pri!load.s.pri %2!pop.alt!\x00load.s.pri %2!load.s.alt %1!\x00load.pri %1!push.pri!load.s.pri %2!pop.alt!\x00load.s.pri %2!load.alt %1!\x00load.s.pri %1!push.pri!load.pri %2!pop.alt!\x00load.pri %2!load.s.alt %1!\x00load.pri %1!push.pri!load.pri %2!pop.alt!\x00load.pri %2!load.alt %1!\x00addr.pri %1!push.pri!load.s.pri %2!pop.alt!\x00addr.alt %1!load.s.pri %2!\x00addr.pri %1!push.pri!load.pri %2!pop.alt!\x00addr.alt %1!load.pri %2!\x00const.pri %1!push.pri!load.s.pri %2!pop.alt!\x00load.s.pri %2!const.alt %1!\x00const.pri %1!push.pri!load.pri %2!pop.alt!\x00load.pri %2!const.alt %1!\x00load.s.pri %1!push.pri!const.pri %2!pop.alt!\x00const.pri %2!load.s.alt %1!\x00load.pri %1!push.pri!const.pri %2!pop.alt!\x00const.pri %2!load.alt %1!\x00addr.pri %1!push.pri!const.pri %2!pop.alt!\x00addr.alt %1!const.pri %2!\x00addr.pri %1!push.pri!zero.pri!pop.alt!\x00addr.alt %1!zero.pri!\x00move.pri!push.pri!load.s.pri %1!pop.alt!\x00load.s.pri %1!\x00move.pri!push.pri!load.pri %1!pop.alt!\x00load.pri %1!\x00move.pri!push.pri!const.pri %1!pop.alt!\x00const.pri %1!\x00xchg!sgrtr!swap.alt!and!pop.alt!;$exp!\x00sless!pop.alt!and!;$exp!\x00xchg!sless!swap.alt!and!pop.alt!;$exp!\x00sgrtr!pop.alt!and!;$exp!\x00xchg!sgeq!swap.alt!and!pop.alt!;$exp!\x00sleq!pop.alt!and!;$exp!\x00xchg!sleq!swap.alt!and!pop.alt!;$exp!\x00sgeq!pop.alt!and!;$exp!\x00xchg!sgrtr!swap.alt!and!pop.alt!jzer %1!\x00sless!pop.alt!and!jzer %1!\x00xchg!sless!swap.alt!and!pop.alt!jzer %1!\x00sgrtr!pop.alt!and!jzer %1!\x00xchg!sgeq!swap.alt!and!pop.alt!jzer %1!\x00sleq!pop.alt!and!jzer %1!\x00xchg!sleq!swap.alt!and!pop.alt!jzer %1!\x00sgeq!pop.alt!and!jzer %1!\x00xchg!sgrtr!jzer %1!;$exp!\x00jsgeq %1!;$exp!\x00xchg!sless!jzer %1!;$exp!\x00jsleq %1!;$exp!\x00xchg!sgeq!jzer %1!;$exp!\x00jsgrtr %1!;$exp!\x00xchg!sleq!jzer %1!;$exp!\x00jsless %1!;$exp!\x00xchg!sgrtr!;$exp!\x00sless!;$exp!\x00xchg!sless!;$exp!\x00sgrtr!;$exp!\x00xchg!sgeq!;$exp!\x00sleq!;$exp!\x00xchg!sleq!;$exp!\x00sgeq!;$exp!\x00load.s.pri %1!load.s.alt %2!xchg!\x00load.s.pri %1!load.alt %2!xchg!\x00load.s.pri %1!const.alt %2!xchg!\x00load.pri %1!load.s.alt %2!xchg!\x00load.pri %1!load.alt %2!xchg!\x00load.pri %1!const.alt %2!xchg!\x00const.pri %1!load.s.alt %2!xchg!\x00const.pri %1!load.alt %2!xchg!\x00addr.pri %1!push.pri!load.s.pri %2!bounds %3!shl.c.pri 2!pop.alt!add!load.i!\x00addr.alt %1!load.s.pri %2!bounds %3!lidx!\x00const.pri %1!push.pri!load.s.pri %2!bounds %3!shl.c.pri 2!pop.alt!add!load.i!\x00const.alt %1!load.s.pri %2!bounds %3!lidx!\x00addr.pri %1!push.pri!load.s.pri %2!shl.c.pri 2!pop.alt!add!load.i!\x00addr.alt %1!load.s.pri %2!lidx!\x00const.pri %1!push.pri!load.s.pri %2!shl.c.pri 2!pop.alt!add!load.i!\x00const.alt %1!load.s.pri %2!lidx!\x00addr.pri %1!push.pri!load.s.pri %2!bounds %3!shl.c.pri %4!pop.alt!add!load.i!\x00addr.alt %1!load.s.pri %2!bounds %3!lidx.b %4!\x00const.pri %1!push.pri!load.s.pri %2!bounds %3!shl.c.pri %4!pop.alt!add!load.i!\x00const.alt %1!load.s.pri %2!bounds %3!lidx.b %4!\x00addr.pri %1!push.pri!load.s.pri %2!shl.c.pri %3!pop.alt!add!load.i!\x00addr.alt %1!load.s.pri %2!lidx.b %3!\x00const.pri %1!push.pri!load.s.pri %2!shl.c.pri %3!pop.alt!add!load.i!\x00const.alt %1!load.s.pri %2!lidx.b %3!\x00addr.pri %1!push.pri!load.s.pri %2!bounds %3!shl.c.pri 2!pop.alt!add!\x00addr.alt %1!load.s.pri %2!bounds %3!idxaddr!\x00const.pri %1!push.pri!load.s.pri %2!bounds %3!shl.c.pri 2!pop.alt!add!\x00const.alt %1!load.s.pri %2!bounds %3!idxaddr!\x00addr.pri %1!push.pri!load.s.pri %2!shl.c.pri 2!pop.alt!add!\x00addr.alt %1!load.s.pri %2!idxaddr!\x00const.pri %1!push.pri!load.s.pri %2!shl.c.pri 2!pop.alt!add!\x00const.alt %1!load.s.pri %2!idxaddr!\x00addr.pri %1!push.pri!load.s.pri %2!bounds %3!shl.c.pri %4!pop.alt!add!\x00addr.alt %1!load.s.pri %2!bounds %3!idxaddr.b %4!\x00const.pri %1!push.pri!load.s.pri %2!bounds %3!shl.c.pri %4!pop.alt!add!\x00const.alt %1!load.s.pri %2!bounds %3!idxaddr.b %4!\x00addr.pri %1!push.pri!load.s.pri %2!shl.c.pri %3!pop.alt!add!\x00addr.alt %1!load.s.pri %2!idxaddr.b %3!\x00const.pri %1!push.pri!load.s.pri %2!shl.c.pri %3!pop.alt!add!\x00const.alt %1!load.s.pri %2!idxaddr.b %3!\x00shl.c.pri 2!pop.alt!add!loadi!\x00pop.alt!lidx!\x00shl.c.pri 2!pop.alt!add!\x00pop.alt!idxaddr!\x00shl.c.pri %1!pop.alt!add!loadi!\x00pop.alt!lidx.b %1!\x00shl.c.pri %1!pop.alt!add!\x00pop.alt!idxaddr.b %1!\x00addr.pri %1!push.pri!load.s.pri %2!bounds %3!pop.alt!\x00addr.alt %1!load.s.pri %2!bounds %3!\x00const.pri %1!push.pri!load.s.pri %2!bounds %3!pop.alt!\x00const.alt %1!load.s.pri %2!bounds %3!\x00;$lcl %1 %2!stack -4!const.pri %3!stor.s.pri %2!;$exp!\x00;$lcl %1 %2!push.c %3!;$exp!\x00;$lcl %1 %2!stack -4!zero.pri!stor.s.pri %2!;$exp!\x00;$lcl %1 %2!push.c 0!;$exp!\x00push.pri!load.s.pri %1!pop.alt!\x00move.alt!load.s.pri %1!\x00push.pri!load.pri %1!pop.alt!\x00move.alt!load.pri %1!\x00push.pri!const.pri %1!pop.alt!\x00move.alt!const.pri %1!\x00push.pri!zero.pri!pop.alt!\x00move.alt!zero.pri!\x00push.pri!load.i!pop.alt!\x00move.alt!load.i!\x00push.pri!pop.alt!\x00move.alt!\x00const.pri %1!const.alt %2!push.pri!push.alt!\x00push.c %1!push.c %2!\x00const.pri %1!const.alt %2!push.alt!push.pri!\x00push.c %2!push.c %1!\x00const.pri %1!load.alt %2!push.pri!push.alt!\x00push.c %1!push %2!\x00const.pri %1!load.alt %2!push.alt!push.pri!\x00push %2!push.c %1!\x00load.pri %1!const.alt %2!push.pri!push.alt!\x00push %1!push.c %2!\x00load.pri %1!const.alt %2!push.alt!push.pri!\x00push.c %2!push %1!\x00load.pri %1!load.alt %2!push.pri!push.alt!\x00push %1!push %2!\x00load.pri %1!load.alt %2!push.alt!push.pri!\x00push %2!push %1!\x00load.s.pri %1!push.pri!;$par!\x00push.s %1!;$par!\x00load.pri %1!push.pri!;$par!\x00push %1!;$par!\x00const.pri %1!push.pri!;$par!\x00push.c %1!;$par!\x00zero.pri!push.pri!;$par!\x00push.c 0!;$par!\x00addr.pri %1!push.pri!;$par!\x00pushaddr %1!;$par!\x00move.pri!push.pri!\x00push.alt!\x00const.alt %1!add!\x00add.c %1!\x00const.alt %1!sub!\x00add.c -%1!\x00const.alt %1!smul!\x00smul.c %1!\x00const.alt %1!eq!\x00eq.c.pri %1!\x00const.pri %1!load.s.alt %2!sub.alt!\x00load.s.pri %2!add.c -%1!\x00const.pri %1!load.alt %2!sub.alt!\x00load.pri %2!add.c -%1!\x00add.c %1!add.c %2!\x00add.c %1+%2!\x00eq!jzer %1!\x00jneq %1!\x00eq!jnz %1!\x00jeq %1!\x00neq!jzer %1!\x00neq!jnz %1!\x00less!jzer %1!\x00jgeq %1!\x00leq!jzer %1!\x00jgrtr %1!\x00grtr!jzer %1!\x00jleq %1!\x00geq!jzer %1!\x00jless %1!\x00sless!jzer %1!\x00jsgeq %1!\x00sleq!jzer %1!\x00jsgrtr %1!\x00sgrtr!jzer %1!\x00jsleq %1!\x00sgeq!jzer %1!\x00jsless %1!\x00zero.alt!jeq %1!\x00jzer %1!\x00zero.alt!jneq %1!\x00jnz %1!\x00inc %1!load.pri %1!;$exp!\x00inc %1!;$exp!\x00load.pri %1!inc %1!;$exp!\x00inc.s %1!load.s.pri %1!;$exp!\x00inc.s %1!;$exp!\x00load.s.pri %1!inc.s %1!;$exp!\x00dec %1!load.pri %1!;$exp!\x00dec %1!;$exp!\x00load.pri %1!dec %1!;$exp!\x00dec.s %1!load.s.pri %1!;$exp!\x00dec.s %1!;$exp!\x00load.s.pri %1!dec.s %1!;$exp!\x00const.pri 0!stor.pri %1!;$exp!\x00zero %1!;$exp!\x00const.pri 0!stor.s.pri %1!;$exp!\x00zero.s %1!;$exp!\x00zero.pri!stor.pri %1!;$exp!\x00zero.pri!stor.s.pri %1!;$exp!\x00const.pri 0!\x00zero.pri!\x00const.alt 0!\x00zero.alt!\x00stgmax<requiredsize\x00sc7.c\x00staging buffer\x00isdigit(*pattern)\x00var>=0 && var<MAX_OPT_VARS\x00*start=='-' || alphanum(*start)\x00i<=MAX_ALIAS\x00*(start+1)=='\\0'\x00repl_length!=NULL\x00isdigit(*lptr)\x00symbols[var][0]!='\\0'\x00(int)(ptr-buffer)<*repl_length\x00(int)(ptr-buffer)==*repl_length\x00sequences!=NULL\x00seq>=0\x00match_length>=repl_length\x00sequences[seq].find==NULL\x00mf!=NULL\x00scmemfil.c\x00offset<=0\x00read<=size\x00seek<=0\x00last!=NULL\x00scstate.c\x00strlen(name)<sizeof(ptr->name)\x00last+1 <= SHRT_MAX\x00fsa <= SHRT_MAX\x00list!=NULL\x00listsize!=NULL\x00*listsize>=0\x00count!=NULL\x00*count>=0\x00*count<=*listsize\x00count>0\x00ptr->states!=NULL\x00index>=0 && index<ptr->numstates\x00psrc!=NULL\x00ptgt!=NULL\x00sclist.c\x00first!=NULL\x00second!=NULL\x00cur->first!=NULL\x00cur->second!=NULL\x00matchlength>0\x00item->first!=NULL\x00item->second!=NULL\x00string!=NULL\x00cur->line!=NULL\x00item->line!=NULL\x00alias!=NULL\x00strlen(alias)<=sNAMEMAX\x00strlen(cur->second)<=sNAMEMAX\x00includepaths.next==NULL\x00c>='A' && c<='Z' || c>='a' && c<='z' || c=='_' || c==PUBLIC_CHAR\x00PUBLIC_CHAR<'A' && 'A'<'_' && '_'<'z'\x00pattern!=NULL\x00substitution!=NULL\x00cur != NULL\x00length>0\x00*name>='A' && *name<='Z' || *name>='a' && *name<='z' || *name=='_' || *name==PUBLIC_CHAR\x00sourcefiles.next==NULL\x00inputfiles.next==NULL\x00docstrings.next==NULL\x00autolist.next==NULL\x00strlen(filename)+40<sizeof string\x00F:%08lx %s\x00L:%08lx %04x\x00S:%08x %x:%s %08x %08x %x %x\x00 [ \x00sub->dim.array.level==count--\x00%x:%x \x00]\x00dbgstrings.next==NULL\x00size>1\x00sci18n.c\x00len1==0 || cprootpath[len1]=='\\0'\x00cprootpath[len1+add_slash1+len2]=='\\0'\x00rt\x00strlen(name)+strlen(cprootpath)<_MAX_PATH\x00strlen(filename)+4<_MAX_PATH\x00.txt\x002+strlen(name)+strlen(cprootpath)<_MAX_PATH\x00cp\x00wordtablesize==0 && wordtabletop==0 && wordtable==NULL || wordtablesize>0 && wordtable!=NULL\x00%i %i\x00wordtable!=NULL\x00wordtabletop>0\x00low<=mid && mid<high\x00rb\x00wt\x00!src->fp\x00libpawnc.c\x00pos >= 0 && src->buffer + pos <= src->end\x00src->fp && src->maxlength\x00handle!=NULL\x00cmptag!=NULL\x00sp_symhash.c\x00(*hep)->sym != sym\x00"
+var __ccgo_ts1 = "\"%m/%d/%Y\"\x00\"%H:%M:%S\"\x00__DATE__\x00__TIME__\x00\"%s\"\x00__FILE__\x00__BINARY__\x00.lst\x00.asm\x00.amx\x00get_sourcefile(0)!=NULL\x00sc1.c\x00/tmp/pawn.XXXXXX\x00#file \x00\n\x00true\x00false\x00#pragma ctrlchar 0x%02x\n#pragma pack %s\n#pragma semicolon %s\n#pragma tabsize %d\n\x00default.inc\x00wb\x00binf!=NULL\x00Note: estimated max. usage: unknown, due to recursion\n\x00Note: estimated max. stack usage is %ld cells %ld bytes, limit %ld bytes\n\x00Header size:       %8ld bytes\n\x00Code size:         %8ld bytes\n\x00Data size:         %8ld bytes\n\x00Stack/heap size:   %8ld bytes\x00 | estimated max. usage\x00: unknown, due to recursion\n\x00=%ld cells (%ld bytes)\n\x00Total requirements:%8ld bytes\n\x00jmpcode!=0 || loctab.next==NULL\x00s\x00\x00\n%d Error%s.\n\x00\n%d Warning%s.\n\x00\nDone.\n\x00strchr(name,':')==NULL\x00extension!=NULL && (*extension=='\\0' || *extension=='.')\x00filename!=NULL\x00.xml\x00strlen(rname)==0\x00strlen(name)<_MAX_PATH\x00strlen(ptr)<_MAX_PATH\x00.p\x00r\x00size<INT_MAX\x00 \t\r\n\x00option table\x00pawn.cfg\x00include\x00codepage\x00Usage:   pawncc <filename> [filename...] [options]\n\n\x00Options:\n\x00         -A<num>   alignment in bytes of the data segment and the stack\n\x00         -a        output assembler code\n\x00         -C[+/-]   compact encoding for output file (default=%c)\n\x00         -c<name>  codepage name or number; e.g. 1252 for Windows Latin-1\n\x00         -d0       no symbolic information, no run-time checks\n\x00         -d1       [default] run-time checks, no symbolic information\n\x00         -d2       full debug information and dynamic checking\n\x00         -d3       full debug information, dynamic checking, no optimization\n\x00         -e<name>  set name of error file (quiet compile)\n\x00         -i<name>  path for include files\n\x00         -l        create list file (preprocess only)\n\x00         -o<name>  set base name of (P-code) output file\n\x00         -p<name>  set name of \"prefix\" file\n\x00         -r[name]  write cross reference report to console or to specified file\n\x00         -S<num>   stack/heap size in cells (default=%d)\n\x00         -s<num>   skip lines from the input file\n\x00         -sui[+/-] show stack usage info\n\x00         -t<num>   TAB indent size (in character positions, default=%d)\n\x00         -v<num>   verbosity level; 0=quiet, 1=normal, 2=verbose (default=%d)\n\x00         -w<num>   disable a specific warning by its number\n\x00         -E        treat warnings as errors\n\x00         -X<num>   abstract machine size limit in bytes\n\x00         -\\        use '\\' for escape characters\n\x00         -^        use '^' for escape characters\n\x00         -;[+/-]   require a semicolon to end each statement (default=%c)\n\x00         -([+/-]   require parantheses for function invocation (default=%c)\n\x00         sym=val   define constant \"sym\" with value \"val\"\n\x00         sym=      define constant \"sym\" with value 0\n\x00\nOptions with a value may optionally separate the value from the option letter\n\x00with a colon (\":\") or an equal sign (\"=\"). That is, the options \"-d0\", \"-d=0\"\n\x00and \"-d:0\" are all equivalent.\n\x00sc_status==statIDLE\x00_\x00bool\x00EOS\x00cellbits\x00cellmax\x00cellmin\x00charbits\x00charmin\x00charmax\x00ucharmax\x00__Pawn\x00__LINE__\x00any\x00debug\x00fconst!=NULL\x00fstock!=NULL\x00fstatic!=NULL\x00fpublic!=NULL\x00!fpublic\x00!fstatic\x00fstock\x00curseg==2\x00 \x00numbytes % sizeof(cell) == 0\x00numbytes!=0\x00sym==NULL || sym->documentation==NULL || sym->states!=NULL\x00length>strlen(sc_documentation)\x00<p/>\x00*str==sDOCSEP\x00sym->documentation==NULL\x00strlen(str)<=sNAMEMAX\x00!fpublic || !fstatic\x00strlen(firstname)<=sNAMEMAX\x00litidx==0\x00size>=litidx\x00glb_declared==glbdecl\x00!staging\x00stgidx==0\x00curfunc!=NULL\x00(curfunc->usage & uNATIVE)==0\x00sym!=NULL\x00staging\x00cur_lit>=0 && cur_lit<=litidx && litidx<=litmax\x00size>0 && size>=sym->dim.array.length\x00numdim>1 || size==sym->dim.array.length\x00cur>=0 && cur<=numdim\x00startlit==-1 || startlit>=0 && startlit<=litidx\x00dim[cur+1]==0\x00lastdim!=NULL\x00skipdim!=NULL\x00ld!=NULL\x00strtol(ld->name,NULL,16)==d\x00ident!=iARRAY || numdim>0\x00numdim>0 && numdim<=sDIMEN_MAX\x00*size==1\x00numdim>0\x00strtol(ld->name,NULL,16)==0\x00cur>=0 && cur<numdim\x00startlit>=0\x00cur+2<=numdim\x00errorfound!=NULL && *errorfound==FALSE\x00counteddim!=NULL\x00ident==iARRAY || ident==iREFARRAY\x00symfield!=NULL\x00fieldlit<litidx\x00tag!=NULL\x00*enumroot==NULL\x00sym==NULL || sym->ident==iCONSTEXPR\x00sym->dim.enumlist!=NULL\x00(enumsym->usage & uENUMROOT)!=0\x00enumroot!=NULL\x00strlen(str)<sizeof fsaname\x00strlen(str)<sizeof statename\x00strlen(fsaname)<sizeof statename\x00automaton!=NULL\x00fsa>=0\x00state_id>0\x00sym->states!=NULL\x00state_id<=SHRT_MAX\x00sym->vclass==sGLOBAL\x00sym->ident!=iLABEL\x00sym->vclass==sLOCAL\x00name!=NULL\x00++\x00--\x00==\x00!=\x00<=\x00>=\x00sym!=NULL && sym->ident==iFUNCTN && sym->dim.arglist!=NULL\x00strlen(opername)>0\x00opername!=NULL && strlen(opername)>0\x00bool:\x00_:\x00tag>=0\x000%x\x00numtags>=1 && numtags<=2\x00%s%s%s\x00%s%s\x00!unary || *tag1==0\x00*ptr!='\\0'\x00tagsym[1]!=NULL\x00operator%s(%s:)\x00tagsym[0]!=NULL\x00%s:operator%s(%s:)\x00operator%s(%s:,%s:)\x00loctab.next==NULL\x00main\x00entry\x00sc_status!=statWRITE || strlen(ptr->name)>0\x00-identifier-\x00&\x00const\x00-tagname-\x00sym->dim.arglist!=NULL\x00ptr!=NULL\x00arglist[idx].defvalue.size.symname!=NULL\x00arglist[altidx].ident!=iVARARGS\x00arglist[altidx].ident==iVARIABLE || arglist[altidx].ident==iREFERENCE\x00numtags>0\x00size >= litidx\x00ident==iVARIABLE || ident==iREFERENCE\x00source!=NULL\x00xmltag!=NULL\x00outer_start!=NULL\x00outer_length!=NULL\x00inner_start!=NULL\x00inner_length!=NULL\x00xmlvalue!=NULL && xmlparam!=NULL || xmlvalue==NULL && xmlparam==NULL\x00xmlvalue!=NULL\x00*inner_start!=NULL\x00*outer_start!=NULL\x00&lt;\x00&gt;\x00&amp;\x00<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?>\n\x00<?xml-stylesheet href=\"pawndoc.xsl\" type=\"text/xsl\"?>\n\x00<doc source=\"%s\">\n\x00\t<assembly>\n\t\t<name>%s</name>\n\t</assembly>\n\x00\n\t<!-- general -->\n\x00\t<general>\n\t\t\x00\n\t</general>\n\n\x00\t<members>\n\x00\n\t\t<!-- enumerations -->\n\x00sym->ident==iCONSTEXPR || sym->ident==iVARIABLE || sym->ident==iARRAY || sym->ident==iFUNCTN\x00\t\t<member name=\"T:%s\" value=\"%ld\">\n\x00tagsym!=NULL\x00\t\t\t<tagname value=\"%s\"/>\n\x00\t\t\t<member name=\"C:%s\" value=\"%ld\">\n\x00\t\t\t\t<tagname value=\"%s\"/>\n\x00\t\t\t\t<size value=\"%ld\"/>\n\x00\t\t\t</member>\n\x00sym->refer!=NULL\x00\t\t\t<referrer name=\"%s\"/>\n\x00\t\t\t%s\n\x00\t\t</member>\n\x00\n\t\t<!-- constants -->\n\x00\t\t<member name=\"C:%s\" value=\"%ld\">\n\x00\n\t\t<!-- variables -->\n\x00\t\t<member name=\"F:%s\">\n\x00\t\t\t<attribute name=\"public\"/>\n\x00\n\t\t<!-- functions -->\n\x00\t\t<member name=\"M:%s\" syntax=\"%s(\x00, \x00%s\x00&amp;%s\x00[]\x00...\x00)\">\n\x00\t\t\t<attribute name=\"native\"/>\n\x00\t\t\t<attribute name=\"entry\"/>\n\x00\t\t\t<stacksize value=\"%ld\"/>\n\x00stlist!=NULL\x00i>=0\x00(anonymous)\x00\t\t\t<automaton name=\"%s\"/>\n\x00\t\t\t<dependency name=\"%s\"/>\n\x00\t\t\t<param name=\"...\">\n\x00\t\t\t<param name=\"%s\">\n\x00sym->dim.arglist[arg].numtags>0\x00sym->dim.arglist[arg].tags!=NULL\x00\t\t\t\t<paraminfo>\x00paraminfo\x00 {\x00,\x00}\x00 &amp;\x00[%d]\x00 </paraminfo>\n\x00param\x00name\x00\t\t\t\t%.*s\n\x00\t\t\t</param>\n\x00\n\t</members>\n\x00</doc>\n\x00ref->refer!=NULL\x00ref->refer[i]==sym\x00sym->ident==iARRAY || sym->ident==iREFARRAY\x00~\x00opsym->ident==iFUNCTN\x00strlen(name)<=sNAMEMAX\x00p>pline\x00*p=='{'\x00*p!='\\0'\x00-unknown-\x00index==0\x00nestlevel>=save_nestlevel\x00csp!=NULL\x00csp->next==cse\x00cse->value <= cse->next->value\x00swdefault==FALSE || swdefault==TRUE\x00sym->ident==iFUNCTN\x00sub==NULL || sub->ident==iREFARRAY\x00sub->ident==iREFARRAY\x00sym!=NULL && sub!=NULL\x00sub!=NULL\x00curfunc->dim.arglist!=NULL\x00strlen(str)<sizeof name\x00<main>\x00strlen(stlist->name)!=0\x00stlist==NULL || state_inlist(stlist->index,state->value)\x00<transition target=\"%s\"\x00state!=NULL\x00 source=\"%s\"\x00 condition=\"\x00\"\x00/>\n\x00loop table\x00sourcesym != NULL\x00sym != NULL\x00sym->ident == iFUNCTN\x00(sym->usage & uNATIVE) == 0\x00recursion != NULL\x00sym->refer[i]->ident == iFUNCTN\x00(sym->refer[i]->usage & uNATIVE) == 0\x00arg != 0\x00pubfuncparams != 0\x00root != NULL\x00sym->compound == 0\x00symstack[1] == NULL\x00recursion detected: function %s directly calls itself\n\x00recursion detected: function %s indirectly calls itself:\n\x00%s \x00<- %s \x00<- %s\n\x00size >= 0\x00*=\x00/=\x00%=\x00+=\x00-=\x00<<=\x00>>>=\x00>>=\x00&=\x00^=\x00|=\x00||\x00&&\x00<<\x00>>>\x00>>\x00..\x00::\x00assert\x00break\x00case\x00char\x00continue\x00default\x00defined\x00do\x00else\x00enum\x00exit\x00for\x00forward\x00goto\x00if\x00native\x00new\x00operator\x00public\x00return\x00sizeof\x00sleep\x00state\x00static\x00stock\x00switch\x00tagof\x00while\x00#assert\x00#define\x00#else\x00#elseif\x00#emit\x00#endif\x00#endinput\x00#endscript\x00#error\x00#file\x00#if\x00#include\x00#line\x00#pragma\x00#tryinclude\x00#undef\x00;\x00-integer value-\x00-rational value-\x00-label-\x00-string-\x00stkidx<=stktop\x00sc2.c\x00newsize>stktop\x00parser stack\x00stkidx<stktop\x00stack!=NULL\x00stack!=NULL || stktop==0\x00stktop==0\x00.inc\x00.pawn\x00Note: including file: %s\n\x00!SKIPPING\x00skiplevel==iflevel\x00sc_status == statFIRST || strcmp(get_inputfile(fcurrent), inpfname) == 0\x00i>=0 && i<sizeof name\x00iflevel>=0\x00-end of file-\x00*/\x00sc_status==statFIRST || strcmp(get_inputfile(fcurrent),inpfname)==0\x00*(ptr+1)=='\\0'\x00commentidx<COMMENT_LIMIT+COMMENT_MARGIN\x00ishex(*ptr)\x00rational_digits>=0 && rational_digits<9\x00*(uint32_t*)&test1==0x00000000L\x00((*(uint32_t*)&test2) ^ (*(uint32_t*)&test3)) == (bit << (PAWN_CELL_SIZE-1))\x00*(uint32_t*)&test2==0x42480000L\x00(lptr-pline)<(int)strlen((char*)pline)\x00strlen((char*)pline)<sLINEMAX\x00term!=NULL\x00dest!=NULL && line!=NULL\x00Conditional compilation stack\x00iflevel>0\x00amxlimit\x00compress\x00ctrlchar\x00deprecated\x00dynamic\x00library\x00reqlib\x00reqclass\x00loadlib\x00explib\x00expclass\x00defclasslib\x00?rl_\x00?rc_\x00?f_\x00?el_\x00?ec_\x00?d_\x00exp\x00def\x00-\x00pack\x00rational\x00semicolon\x00tabsize\x00align\x00warning\x00unused\x00showstackusageinfo\x00inpf!=NULL\x00\t\x00%c\x00lptr<end\x00*lptr!='\\0'\x00prefixlen>0\x00strlen(pattern)>0\x00endquote=='\"' || endquote=='\\''\x000\x00srclen<=strlen(src)\x00strncmp((char*)line,pattern,prefixlen)==0\x00arg>=0 && arg<=9\x00({[\x00*e=='\\0' || *e=='\\n'\x00(char*)p>pattern\x00p>(unsigned char*)pattern\x00stringize == 0 || stringize == 1\x00lptr!=term_expr\x00*lptr=='\\\"'\x00cat!=NULL\x00freading && lptr!=term_expr\x00freading && lptr[0]=='+'\x00_pushed==FALSE\x00lptr!=NULL\x00!_pushed\x00_pushed\x00literal table\x00!sLiteralQueueDisabled\x00litidx<litmax\x00pos>=0 && pos<=litidx\x00c>=0\x00arg->tags!=NULL\x00root!=sym\x00root!=NULL\x00parent_sym->ident==iREFARRAY\x00parent_sym==NULL || (parent_sym->ident==iFUNCTN && parent_sym->parent==NULL)\x00sym->parent==NULL\x00bywhom!=NULL\x00entry!=NULL\x00entry->refer!=NULL\x00entry->refer[count]==bywhom\x00count <= entry->numrefers\x00newsize>0\x00entry->refer[count]==NULL\x00sym->parent==NULL || (sym->usage & uENUMFIELD)!=0\x00!(ident==iFUNCTN || ident==iCONSTEXPR) || vclass!=sGLOBAL || findglb(name)==NULL\x00ident!=iLABEL || findloc(name)==NULL\x00vclass!=sGLOBAL || (sym=findglb(name))==NULL || (sym->usage & uDEFINE)==0 || (sym->ident==iFUNCTN && (sym==curfunc || (sym->usage & uNATIVE) != 0))\x00*\x00/\x00%\x00+\x00<\x00>\x00!\x00numparam==1 || numparam==2\x00sc3.c\x00=\x00(sizeof binoperstr / sizeof binoperstr[0]) == (sizeof op1 / sizeof op1[0])\x00oper!=NULL\x00numparam==1\x00(sizeof unoperstr / sizeof unoperstr[0]) == (sizeof unopers / sizeof unopers[0])\x00numparam==2\x00!savepri\x00lval!=NULL\x00!savepri || !savealt\x00lval->ident==iARRAYCELL || lval->ident==iARRAYCHAR\x00resulttag!=NULL\x00op1[opoff]==os_le\x00decl_heap>=locheap\x00level <= sym->dim.array.level\x00lval1->sym!=NULL\x00lval2.arrayidx==arrayidx2\x00lval3.sym!=NULL\x00sym1!=NULL && sym2!=NULL\x00exactmatch\x00val>0\x00result\x00heap1>=0\x00heap2>=0\x00sc_status!=statWRITE || heap1==heap2\x00lval->sym!=NULL\x00<no variable>\x00sym->dim.array.level>=0 && sym->dim.array.level<sDIMEN_MAX\x00lval2.sym==NULL || lval2.sym->dim.array.level==0\x00cursym==sym && sym!=NULL\x00close==']'\x00cursym==lval1->sym\x00lval1->sym->dim.array.level==sym->dim.array.level-1\x00sym->dim.array.level==0\x00lval2.sym!=NULL\x00tok=='('\x00strlen(st)<sizeof lastsymbol\x00sc_status==statFIRST\x00sym->ident==iFUNCTN || sym->ident==iREFFUNC\x00dataaddr!=NULL\x00array_sz>=size\x00tags!=0\x00symret==NULL || symret->ident==iREFARRAY\x00retsize>0\x00nest_stkusage>=0\x00nest_stkusage==0\x00arg!=NULL\x00lval.sym!=NULL\x00lvalue\x00arg[argidx].numtags>0\x00arg[argidx].dim[0]>0\x00lval.constval!=0\x00array_sz!=0\x00level<sDIMEN_MAX\x00arglist[argpos]!=ARG_UNHANDLED\x00arg[argidx].ident==iVARIABLE\x00arg[argidx].numdim>0\x00dummytag==arg[argidx].tags[0]\x00(arg[argidx].hasdefault & uSIZEOF)!=0 || (arg[argidx].hasdefault & uTAGOF)!=0\x00code_idx==0\x00sc4.c\x00;program exit point\n\x00\thalt 0\n\x00\n;exit point for functions called from the wrong state\n\x00\thalt \x00glb_declared==0\x000\t; automaton \x00listid==-1 || listid>0\x00strlen(stlist->name)==0\x00listid>0\x00fsa_id>=0\x00strlen(stlist->name)<sizeof lbl_default\x00\tload.pri \x00\t; \x00sc_dataalign % opcodes(1) == 0\x00sc_dataalign!=0\x00sc_dataalign % sizeof(cell) == 0\x000 \x00\nSTKSIZE \x00CODE\t; \x00DATA\t; \x00\tbreak\t; \x00#line %d\n\x00number>=0\x00l.\x00\t\t; \x00\t;$exp\n\x00\t;$par\n\x00\t;$lcl \x00\tproc\x00count==1\x00\tlctrl 4\n\x00\tconst.alt \x00\tand\n\x00\tsctrl 4\n\x00\tsctrl 5\n\x00\tload.i\n\x00\tlodb.i \x00\tlref.s.pri \x00\tlref.pri \x00\tload.s.pri \x00reg==sPRI || reg==sALT\x00\tload.s.alt \x00\taddr.pri \x00\tconst.pri \x00\taddr.alt \x00\tstor.i\n\x00\tstrb.i \x00\tsref.s.pri \x00\tsref.pri \x00\tstor.s.pri \x00\tstor.pri \x00\tstor.alt \x00\tmovs \x00size>0\x00\tfill \x00\tzero.pri\n\x00\tzero.alt\n\x00\tmove.pri\n\x00\tmove.alt\n\x00\tpush.pri\n\x00\tpush.alt\n\x00\tpush.c \x00\tpop.pri\n\x00\tpop.alt\n\x00\tswap.pri\n\x00\tswitch \x00\tcasetbl\n\x00\tcase \x00label==NULL\x00\tsysreq.c \x00\n\tstack \x00\tcall \x00\tretn\n\x00\tbounds \x00\tjump \x00dump \x00\tstack \x00\tlctrl 5\n\x00value<=0\x00\tadd.c \x00\theap \x00\tshl.c.pri 2\n\x00\tshl.c.alt 2\n\x00\tshr.c.pri 2\n\x00\talign.pri \x00\tsmul\n\x00\tsdiv.alt\n\x00\tadd\n\x00\tsub.alt\n\x00\txchg\n\x00\tshl\n\x00\tsshr\n\x00\tshr\n\x00\tor\n\x00\txor\n\x00\teq\n\x00\tneq\n\x00\tswap.alt\n\x00\tsless\n\x00\tsleq\n\x00\tsgrtr\n\x00\tsgeq\n\x00\tnot\n\x00\tneg\n\x00\tinvert\n\x00\tnop\n\x00\tinc.i\n\x00\tinc.pri\n\x00\tinc.s \x00\tinc \x00\tdec.i\n\x00\tdec.pri\n\x00\tdec.s \x00\tdec \x00\tjnz \x00\tjzer \x00expected token: \"%s\", but found \"%s\"\n\x00only a single statement (or expression) can follow each \"case\"\n\x00declaration of a local variable must appear in a compound block\n\x00function \"%s\" is not implemented\n\x00function may not have arguments\n\x00must be assigned to an array\n\x00operator cannot be redefined\n\x00must be a constant expression; assumed zero\n\x00invalid array size (negative or zero)\n\x00invalid function or declaration\n\x00invalid outside functions\n\x00invalid function call, not a valid address\n\x00no entry point (no public functions)\n\x00invalid statement; not in switch\n\x00\"default\" case must be the last case in switch statement\n\x00multiple defaults in \"switch\"\n\x00undefined symbol \"%s\"\n\x00initialization data exceeds declared size\n\x00not a label: \"%s\"\n\x00invalid symbol name \"%s\"\n\x00symbol already defined: \"%s\"\n\x00must be lvalue (non-constant)\n\x00array assignment must be simple assignment\n\x00\"break\" or \"continue\" is out of context\n\x00function heading differs from prototype\n\x00no matching \"#if...\"\n\x00invalid character constant\n\x00invalid subscript (not an array or too many subscripts): \"%s\"\n\x00invalid expression, assumed zero\n\x00compound statement not closed at the end of file\n\x00unknown directive\n\x00array index out of bounds (variable \"%s\")\n\x00array must be indexed (variable \"%s\")\n\x00argument does not have a default value (argument %d)\n\x00argument type mismatch (argument %d)\n\x00empty statement\n\x00invalid string (possibly non-terminated string)\n\x00extra characters on line\n\x00constant symbol has no size\n\x00duplicate \"case\" label (value %d)\n\x00invalid ellipsis, array size is not known\n\x00invalid combination of class specifiers\n\x00character constant exceeds range for packed string\n\x00positional parameters must precede all named parameters\n\x00too many function arguments\n\x00unknown array size (variable \"%s\")\n\x00array sizes do not match, or destination array is too small\n\x00array dimensions do not match\n\x00invalid line continuation\n\x00invalid range\n\x00invalid subscript, use \"[ ]\" operators on major dimensions\n\x00multi-dimensional arrays must be fully initialized\n\x00exceeding maximum number of dimensions\n\x00unmatched closing brace\n\x00start of function body without function header\n\x00arrays, local variables and function arguments cannot be public (variable \"%s\")\n\x00unfinished expression before compiler directive\n\x00duplicate argument; same argument is passed twice\n\x00function argument may not have a default value (variable \"%s\")\n\x00multiple \"#else\" directives between \"#if ... #endif\"\n\x00\"#elseif\" directive follows an \"#else\" directive\n\x00number of operands does not fit the operator\n\x00function result tag of operator \"%s\" must be \"%s\"\n\x00cannot change predefined operators\n\x00function argument may only have a single tag (argument %d)\n\x00function argument may not be a reference argument or an array (argument \"%s\")\n\x00variable cannot be both a reference and an array (variable \"%s\")\n\x00invalid rational number precision in #pragma\n\x00rational number format already defined\n\x00rational number support was not enabled\n\x00user-defined operator must be declared before use (function \"%s\")\n\x00\"sizeof\" operator is invalid on \"function\" symbols\n\x00function argument must be an array (argument \"%s\")\n\x00#define pattern must start with an alphabetic character\n\x00input line too long (after substitutions)\n\x00syntax error in the expression, or invalid function call\n\x00malformed UTF-8 encoding, or corrupted file: %s\n\x00function uses both \"return\" and \"return <value>\"\n\x00inconsistent return types (array & non-array)\n\x00unknown symbol, or not a constant symbol (symbol \"%s\")\n\x00cannot take a tag as a default value for an indexed array parameter (symbol \"%s\")\n\x00user-defined operators and native functions may not have states\n\x00a function may only belong to a single automaton (symbol \"%s\")\n\x00state conflict: one of the states is already assigned to another implementation (symbol \"%s\")\n\x00no states are defined for function \"%s\"\n\x00unknown automaton \"%s\"\n\x00unknown state \"%s\" for automaton \"%s\"\n\x00number of arguments does not match definition\n\x00invalid #pragma warning: %s\n\x00cannot read from file: \"%s\"\n\x00cannot write to file: \"%s\"\n\x00table overflow: \"%s\"\n\x00insufficient memory\n\x00invalid assembler instruction \"%s\"\n\x00numeric overflow, exceeding capacity\n\x00compiled script exceeds the maximum memory size (%ld bytes)\n\x00too many error messages on one line\n\x00codepage mapping file not found\n\x00invalid path: \"%s\"\n\x00assertion failed: %s\n\x00user error: %s\n\x00specify either all dimensions or only the last dimension\n\x00symbol \"%s\" is truncated to %d characters\n\x00redefinition of constant/macro (symbol \"%s\")\n\x00symbol is never used: \"%s\"\n\x00symbol is assigned a value that is never used: \"%s\"\n\x00redundant code: constant expression is zero\n\x00redundant test: constant expression is non-zero\n\x00unknown #pragma\n\x00function with tag result used before definition, forcing reparse\n\x00function \"%s\" should return a value\n\x00possible use of symbol before initialization: \"%s\"\n\x00possibly unintended assignment\n\x00possibly unintended bitwise operation\n\x00tag mismatch\n\x00possibly a \"const\" array argument was intended: \"%s\"\n\x00expression has no effect\n\x00nested comment\n\x00loose indentation\n\x00old style prototypes used with optional semicolumns\n\x00local variable \"%s\" shadows a variable at a preceding level\n\x00expression with tag override must appear between parentheses\n\x00label name \"%s\" shadows tag name\n\x00number of digits exceeds rational number precision\n\x00redundant \"sizeof\": argument size is always 1 (symbol \"%s\")\n\x00indeterminate array size in \"sizeof\" expression (symbol \"%s\")\n\x00unreachable code\n\x00a variable is assigned to itself (symbol \"%s\")\n\x00more initiallers than enum fields\n\x00length of initialler exceeds size of the enum field\n\x00index tag mismatch (symbol \"%s\")\n\x00no implementation for state \"%s\" / function \"%s\", no fall-back\n\x00state specification on forward declaration is ignored\n\x00output file is written, but with compact encoding disabled\n\x00symbol \"%s\" is marked as deprecated: %s\n\x00recursive function \"%s\"\n\x00error\x00fatal error\x00sc5.c\x00a\x00%s(%d -- %d) : %s %03d: \x00%s(%d) : %s %03d: \x00\nCompilation aborted.\x00(*s>='0' && *s<='9') || (*s>='a' && *s<='f') || (*s>='A' && *s<='F')\x00sc6.c\x00fbin!=NULL\x00index>0\x00AMX_COMPACTMARGIN>2\x00(pc_lengthbin(fbin) % sizeof(cell)) == 0\x00*params!='\\0'\x00i<sNAMEMAX\x00i>=0 && i<sc_labnum\x00lbltab!=NULL\x00add\x00add.c\x00addr.alt\x00addr.pri\x00align.alt\x00align.pri\x00and\x00bounds\x00call\x00call.pri\x00casetbl\x00cmps\x00code\x00const.alt\x00const.pri\x00data\x00dec\x00dec.alt\x00dec.i\x00dec.pri\x00dec.s\x00dump\x00eq\x00eq.c.alt\x00eq.c.pri\x00fill\x00geq\x00grtr\x00halt\x00heap\x00idxaddr\x00idxaddr.b\x00inc\x00inc.alt\x00inc.i\x00inc.pri\x00inc.s\x00invert\x00jeq\x00jgeq\x00jgrtr\x00jleq\x00jless\x00jneq\x00jnz\x00jrel\x00jsgeq\x00jsgrtr\x00jsleq\x00jsless\x00jump\x00jump.pri\x00jzer\x00lctrl\x00leq\x00less\x00lidx\x00lidx.b\x00load.alt\x00load.i\x00load.pri\x00load.s.alt\x00load.s.pri\x00lodb.i\x00lref.alt\x00lref.pri\x00lref.s.alt\x00lref.s.pri\x00move.alt\x00move.pri\x00movs\x00neg\x00neq\x00nop\x00not\x00or\x00pop.alt\x00pop.pri\x00proc\x00push\x00push.alt\x00push.c\x00push.pri\x00push.r\x00push.s\x00pushaddr\x00ret\x00retn\x00sctrl\x00sdiv\x00sdiv.alt\x00sgeq\x00sgrtr\x00shl\x00shl.c.alt\x00shl.c.pri\x00shr\x00shr.c.alt\x00shr.c.pri\x00sign.alt\x00sign.pri\x00sleq\x00sless\x00smul\x00smul.c\x00sref.alt\x00sref.pri\x00sref.s.alt\x00sref.s.pri\x00sshr\x00stack\x00stksize\x00stor.alt\x00stor.i\x00stor.pri\x00stor.s.alt\x00stor.s.pri\x00strb.i\x00sub\x00sub.alt\x00swap.alt\x00swap.pri\x00sysreq.c\x00sysreq.d\x00sysreq.pri\x00udiv\x00udiv.alt\x00umul\x00xchg\x00xor\x00zero\x00zero.alt\x00zero.pri\x00zero.s\x00opcodelist[mid].name!=NULL\x00low==high\x00sc_compress\x00opcodelist[1].name!=NULL\x00opcodelist[i].name!=NULL\x00stricmp(opcodelist[i].name,opcodelist[i-1].name)>0\x00strlen(sym->name)<=sNAMEMAX\x00numnatives==ntv_funcid\x00strlen(constptr->name)>0\x00sym->addr < numnatives\x00(sym->usage & uDEFINE)!=0\x00nameofs==hdr.nametable+nametablesize\x00lindex>=0 && lindex<sc_labnum\x00params>instr\x00disk full\x00str!=NULL\x00str[0]!='\\0' && str[1]==':'\x00prevname!=NULL\x00constptr->index==0 && strlen(constptr->name)==0 || strlen(constptr->name)>0\x00*str==':'\x00(int)(str-name)<sizeof symname\x00load.s.pri %1!push.pri!load.s.pri %2!pop.alt!\x00load.s.pri %2!load.s.alt %1!\x00load.pri %1!push.pri!load.s.pri %2!pop.alt!\x00load.s.pri %2!load.alt %1!\x00load.s.pri %1!push.pri!load.pri %2!pop.alt!\x00load.pri %2!load.s.alt %1!\x00load.pri %1!push.pri!load.pri %2!pop.alt!\x00load.pri %2!load.alt %1!\x00addr.pri %1!push.pri!load.s.pri %2!pop.alt!\x00addr.alt %1!load.s.pri %2!\x00addr.pri %1!push.pri!load.pri %2!pop.alt!\x00addr.alt %1!load.pri %2!\x00const.pri %1!push.pri!load.s.pri %2!pop.alt!\x00load.s.pri %2!const.alt %1!\x00const.pri %1!push.pri!load.pri %2!pop.alt!\x00load.pri %2!const.alt %1!\x00load.s.pri %1!push.pri!const.pri %2!pop.alt!\x00const.pri %2!load.s.alt %1!\x00load.pri %1!push.pri!const.pri %2!pop.alt!\x00const.pri %2!load.alt %1!\x00addr.pri %1!push.pri!const.pri %2!pop.alt!\x00addr.alt %1!const.pri %2!\x00addr.pri %1!push.pri!zero.pri!pop.alt!\x00addr.alt %1!zero.pri!\x00move.pri!push.pri!load.s.pri %1!pop.alt!\x00load.s.pri %1!\x00move.pri!push.pri!load.pri %1!pop.alt!\x00load.pri %1!\x00move.pri!push.pri!const.pri %1!pop.alt!\x00const.pri %1!\x00xchg!sgrtr!swap.alt!and!pop.alt!;$exp!\x00sless!pop.alt!and!;$exp!\x00xchg!sless!swap.alt!and!pop.alt!;$exp!\x00sgrtr!pop.alt!and!;$exp!\x00xchg!sgeq!swap.alt!and!pop.alt!;$exp!\x00sleq!pop.alt!and!;$exp!\x00xchg!sleq!swap.alt!and!pop.alt!;$exp!\x00sgeq!pop.alt!and!;$exp!\x00xchg!sgrtr!swap.alt!and!pop.alt!jzer %1!\x00sless!pop.alt!and!jzer %1!\x00xchg!sless!swap.alt!and!pop.alt!jzer %1!\x00sgrtr!pop.alt!and!jzer %1!\x00xchg!sgeq!swap.alt!and!pop.alt!jzer %1!\x00sleq!pop.alt!and!jzer %1!\x00xchg!sleq!swap.alt!and!pop.alt!jzer %1!\x00sgeq!pop.alt!and!jzer %1!\x00xchg!sgrtr!jzer %1!;$exp!\x00jsgeq %1!;$exp!\x00xchg!sless!jzer %1!;$exp!\x00jsleq %1!;$exp!\x00xchg!sgeq!jzer %1!;$exp!\x00jsgrtr %1!;$exp!\x00xchg!sleq!jzer %1!;$exp!\x00jsless %1!;$exp!\x00xchg!sgrtr!;$exp!\x00sless!;$exp!\x00xchg!sless!;$exp!\x00sgrtr!;$exp!\x00xchg!sgeq!;$exp!\x00sleq!;$exp!\x00xchg!sleq!;$exp!\x00sgeq!;$exp!\x00load.s.pri %1!load.s.alt %2!xchg!\x00load.s.pri %1!load.alt %2!xchg!\x00load.s.pri %1!const.alt %2!xchg!\x00load.pri %1!load.s.alt %2!xchg!\x00load.pri %1!load.alt %2!xchg!\x00load.pri %1!const.alt %2!xchg!\x00const.pri %1!load.s.alt %2!xchg!\x00const.pri %1!load.alt %2!xchg!\x00addr.pri %1!push.pri!load.s.pri %2!bounds %3!shl.c.pri 2!pop.alt!add!load.i!\x00addr.alt %1!load.s.pri %2!bounds %3!lidx!\x00const.pri %1!push.pri!load.s.pri %2!bounds %3!shl.c.pri 2!pop.alt!add!load.i!\x00const.alt %1!load.s.pri %2!bounds %3!lidx!\x00addr.pri %1!push.pri!load.s.pri %2!shl.c.pri 2!pop.alt!add!load.i!\x00addr.alt %1!load.s.pri %2!lidx!\x00const.pri %1!push.pri!load.s.pri %2!shl.c.pri 2!pop.alt!add!load.i!\x00const.alt %1!load.s.pri %2!lidx!\x00addr.pri %1!push.pri!load.s.pri %2!bounds %3!shl.c.pri %4!pop.alt!add!load.i!\x00addr.alt %1!load.s.pri %2!bounds %3!lidx.b %4!\x00const.pri %1!push.pri!load.s.pri %2!bounds %3!shl.c.pri %4!pop.alt!add!load.i!\x00const.alt %1!load.s.pri %2!bounds %3!lidx.b %4!\x00addr.pri %1!push.pri!load.s.pri %2!shl.c.pri %3!pop.alt!add!load.i!\x00addr.alt %1!load.s.pri %2!lidx.b %3!\x00const.pri %1!push.pri!load.s.pri %2!shl.c.pri %3!pop.alt!add!load.i!\x00const.alt %1!load.s.pri %2!lidx.b %3!\x00addr.pri %1!push.pri!load.s.pri %2!bounds %3!shl.c.pri 2!pop.alt!add!\x00addr.alt %1!load.s.pri %2!bounds %3!idxaddr!\x00const.pri %1!push.pri!load.s.pri %2!bounds %3!shl.c.pri 2!pop.alt!add!\x00const.alt %1!load.s.pri %2!bounds %3!idxaddr!\x00addr.pri %1!push.pri!load.s.pri %2!shl.c.pri 2!pop.alt!add!\x00addr.alt %1!load.s.pri %2!idxaddr!\x00const.pri %1!push.pri!load.s.pri %2!shl.c.pri 2!pop.alt!add!\x00const.alt %1!load.s.pri %2!idxaddr!\x00addr.pri %1!push.pri!load.s.pri %2!bounds %3!shl.c.pri %4!pop.alt!add!\x00addr.alt %1!load.s.pri %2!bounds %3!idxaddr.b %4!\x00const.pri %1!push.pri!load.s.pri %2!bounds %3!shl.c.pri %4!pop.alt!add!\x00const.alt %1!load.s.pri %2!bounds %3!idxaddr.b %4!\x00addr.pri %1!push.pri!load.s.pri %2!shl.c.pri %3!pop.alt!add!\x00addr.alt %1!load.s.pri %2!idxaddr.b %3!\x00const.pri %1!push.pri!load.s.pri %2!shl.c.pri %3!pop.alt!add!\x00const.alt %1!load.s.pri %2!idxaddr.b %3!\x00shl.c.pri 2!pop.alt!add!loadi!\x00pop.alt!lidx!\x00shl.c.pri 2!pop.alt!add!\x00pop.alt!idxaddr!\x00shl.c.pri %1!pop.alt!add!loadi!\x00pop.alt!lidx.b %1!\x00shl.c.pri %1!pop.alt!add!\x00pop.alt!idxaddr.b %1!\x00addr.pri %1!push.pri!load.s.pri %2!bounds %3!pop.alt!\x00addr.alt %1!load.s.pri %2!bounds %3!\x00const.pri %1!push.pri!load.s.pri %2!bounds %3!pop.alt!\x00const.alt %1!load.s.pri %2!bounds %3!\x00;$lcl %1 %2!stack -4!const.pri %3!stor.s.pri %2!;$exp!\x00;$lcl %1 %2!push.c %3!;$exp!\x00;$lcl %1 %2!stack -4!zero.pri!stor.s.pri %2!;$exp!\x00;$lcl %1 %2!push.c 0!;$exp!\x00push.pri!load.s.pri %1!pop.alt!\x00move.alt!load.s.pri %1!\x00push.pri!load.pri %1!pop.alt!\x00move.alt!load.pri %1!\x00push.pri!const.pri %1!pop.alt!\x00move.alt!const.pri %1!\x00push.pri!zero.pri!pop.alt!\x00move.alt!zero.pri!\x00push.pri!load.i!pop.alt!\x00move.alt!load.i!\x00push.pri!pop.alt!\x00move.alt!\x00const.pri %1!const.alt %2!push.pri!push.alt!\x00push.c %1!push.c %2!\x00const.pri %1!const.alt %2!push.alt!push.pri!\x00push.c %2!push.c %1!\x00const.pri %1!load.alt %2!push.pri!push.alt!\x00push.c %1!push %2!\x00const.pri %1!load.alt %2!push.alt!push.pri!\x00push %2!push.c %1!\x00load.pri %1!const.alt %2!push.pri!push.alt!\x00push %1!push.c %2!\x00load.pri %1!const.alt %2!push.alt!push.pri!\x00push.c %2!push %1!\x00load.pri %1!load.alt %2!push.pri!push.alt!\x00push %1!push %2!\x00load.pri %1!load.alt %2!push.alt!push.pri!\x00push %2!push %1!\x00load.s.pri %1!push.pri!;$par!\x00push.s %1!;$par!\x00load.pri %1!push.pri!;$par!\x00push %1!;$par!\x00const.pri %1!push.pri!;$par!\x00push.c %1!;$par!\x00zero.pri!push.pri!;$par!\x00push.c 0!;$par!\x00addr.pri %1!push.pri!;$par!\x00pushaddr %1!;$par!\x00move.pri!push.pri!\x00push.alt!\x00const.alt %1!add!\x00add.c %1!\x00const.alt %1!sub!\x00add.c -%1!\x00const.alt %1!smul!\x00smul.c %1!\x00const.alt %1!eq!\x00eq.c.pri %1!\x00const.pri %1!load.s.alt %2!sub.alt!\x00load.s.pri %2!add.c -%1!\x00const.pri %1!load.alt %2!sub.alt!\x00load.pri %2!add.c -%1!\x00add.c %1!add.c %2!\x00add.c %1+%2!\x00eq!jzer %1!\x00jneq %1!\x00eq!jnz %1!\x00jeq %1!\x00neq!jzer %1!\x00neq!jnz %1!\x00less!jzer %1!\x00jgeq %1!\x00leq!jzer %1!\x00jgrtr %1!\x00grtr!jzer %1!\x00jleq %1!\x00geq!jzer %1!\x00jless %1!\x00sless!jzer %1!\x00jsgeq %1!\x00sleq!jzer %1!\x00jsgrtr %1!\x00sgrtr!jzer %1!\x00jsleq %1!\x00sgeq!jzer %1!\x00jsless %1!\x00zero.alt!jeq %1!\x00jzer %1!\x00zero.alt!jneq %1!\x00jnz %1!\x00inc %1!load.pri %1!;$exp!\x00inc %1!;$exp!\x00load.pri %1!inc %1!;$exp!\x00inc.s %1!load.s.pri %1!;$exp!\x00inc.s %1!;$exp!\x00load.s.pri %1!inc.s %1!;$exp!\x00dec %1!load.pri %1!;$exp!\x00dec %1!;$exp!\x00load.pri %1!dec %1!;$exp!\x00dec.s %1!load.s.pri %1!;$exp!\x00dec.s %1!;$exp!\x00load.s.pri %1!dec.s %1!;$exp!\x00const.pri 0!stor.pri %1!;$exp!\x00zero %1!;$exp!\x00const.pri 0!stor.s.pri %1!;$exp!\x00zero.s %1!;$exp!\x00zero.pri!stor.pri %1!;$exp!\x00zero.pri!stor.s.pri %1!;$exp!\x00const.pri 0!\x00zero.pri!\x00const.alt 0!\x00zero.alt!\x00stgmax<requiredsize\x00sc7.c\x00staging buffer\x00isdigit(*pattern)\x00var>=0 && var<MAX_OPT_VARS\x00*start=='-' || alphanum(*start)\x00i<=MAX_ALIAS\x00*(start+1)=='\\0'\x00repl_length!=NULL\x00isdigit(*lptr)\x00symbols[var][0]!='\\0'\x00(int)(ptr-buffer)<*repl_length\x00(int)(ptr-buffer)==*repl_length\x00sequences!=NULL\x00seq>=0\x00match_length>=repl_length\x00sequences[seq].find==NULL\x00mf!=NULL\x00scmemfil.c\x00offset<=0\x00read<=size\x00seek<=0\x00last!=NULL\x00scstate.c\x00strlen(name)<sizeof(ptr->name)\x00last+1 <= SHRT_MAX\x00fsa <= SHRT_MAX\x00list!=NULL\x00listsize!=NULL\x00*listsize>=0\x00count!=NULL\x00*count>=0\x00*count<=*listsize\x00count>0\x00ptr->states!=NULL\x00index>=0 && index<ptr->numstates\x00psrc!=NULL\x00ptgt!=NULL\x00sclist.c\x00first!=NULL\x00second!=NULL\x00cur->first!=NULL\x00cur->second!=NULL\x00matchlength>0\x00item->first!=NULL\x00item->second!=NULL\x00string!=NULL\x00cur->line!=NULL\x00item->line!=NULL\x00alias!=NULL\x00strlen(alias)<=sNAMEMAX\x00strlen(cur->second)<=sNAMEMAX\x00includepaths.next==NULL\x00c>='A' && c<='Z' || c>='a' && c<='z' || c=='_' || c==PUBLIC_CHAR\x00PUBLIC_CHAR<'A' && 'A'<'_' && '_'<'z'\x00pattern!=NULL\x00substitution!=NULL\x00cur != NULL\x00length>0\x00*name>='A' && *name<='Z' || *name>='a' && *name<='z' || *name=='_' || *name==PUBLIC_CHAR\x00sourcefiles.next==NULL\x00inputfiles.next==NULL\x00docstrings.next==NULL\x00autolist.next==NULL\x00strlen(filename)+40<sizeof string\x00F:%08lx %s\x00L:%08lx %04x\x00S:%08x %x:%s %08x %08x %x %x\x00 [ \x00sub->dim.array.level==count--\x00%x:%x \x00]\x00dbgstrings.next==NULL\x00size>1\x00sci18n.c\x00len1==0 || cprootpath[len1]=='\\0'\x00cprootpath[len1+add_slash1+len2]=='\\0'\x00rt\x00strlen(name)+strlen(cprootpath)<_MAX_PATH\x00strlen(filename)+4<_MAX_PATH\x00.txt\x002+strlen(name)+strlen(cprootpath)<_MAX_PATH\x00cp\x00wordtablesize==0 && wordtabletop==0 && wordtable==NULL || wordtablesize>0 && wordtable!=NULL\x00%i %i\x00wordtable!=NULL\x00wordtabletop>0\x00low<=mid && mid<high\x00rb\x00wt\x00!src->fp\x00libpawnc.c\x00pos >= 0 && src->buffer + pos <= src->end\x00src->fp && src->maxlength\x00handle!=NULL\x00cmptag!=NULL\x00sp_symhash.c\x00(*hep)->sym != sym\x00"
 
 type coreState struct {
 	lastst                 int32
@@ -23759,7 +23773,7 @@ type coreState struct {
 	list12                 [2]int32
 	nest_stkusage          int64
 	nesting                int32
-	errmsg                 [88]uintptr
+	errmsg                 [89]uintptr
 	fatalmsg               [13]uintptr
 	warnmsg                [35]uintptr
 	warndisable            [5]uint8
@@ -23897,10 +23911,10 @@ func initialCoreState() coreState {
 		inpfmark:  libc.UintptrFromInt32(0),
 		decl_heap: int32(0),
 		binoperstr: [17]uintptr{
-			0:  __ccgo_ts + 9938,
-			1:  __ccgo_ts + 9940,
-			2:  __ccgo_ts + 9942,
-			3:  __ccgo_ts + 9944,
+			0:  __ccgo_ts + 9946,
+			1:  __ccgo_ts + 9948,
+			2:  __ccgo_ts + 9950,
+			3:  __ccgo_ts + 9952,
 			4:  __ccgo_ts + 8768,
 			5:  __ccgo_ts + 648,
 			6:  __ccgo_ts + 648,
@@ -23910,8 +23924,8 @@ func initialCoreState() coreState {
 			10: __ccgo_ts + 648,
 			11: __ccgo_ts + 4374,
 			12: __ccgo_ts + 4377,
-			13: __ccgo_ts + 9946,
-			14: __ccgo_ts + 9948,
+			13: __ccgo_ts + 9954,
+			14: __ccgo_ts + 9956,
 			15: __ccgo_ts + 4368,
 			16: __ccgo_ts + 4371,
 		},
@@ -23922,7 +23936,7 @@ func initialCoreState() coreState {
 			14: int32(TRUE),
 		},
 		unoperstr: [4]uintptr{
-			0: __ccgo_ts + 9950,
+			0: __ccgo_ts + 9958,
 			1: __ccgo_ts + 8768,
 			2: __ccgo_ts + 4362,
 			3: __ccgo_ts + 4365,
@@ -23966,152 +23980,153 @@ func initialCoreState() coreState {
 		list12: [2]int32{
 			0: int32(tlOR),
 		},
-		errmsg: [88]uintptr{
-			0:  __ccgo_ts + 12580,
-			1:  __ccgo_ts + 12618,
-			2:  __ccgo_ts + 12682,
-			3:  __ccgo_ts + 12747,
-			4:  __ccgo_ts + 12781,
-			5:  __ccgo_ts + 12814,
-			6:  __ccgo_ts + 12844,
-			7:  __ccgo_ts + 12874,
-			8:  __ccgo_ts + 12919,
-			9:  __ccgo_ts + 12958,
-			10: __ccgo_ts + 12991,
-			11: __ccgo_ts + 13018,
-			12: __ccgo_ts + 13062,
-			13: __ccgo_ts + 13100,
-			14: __ccgo_ts + 13134,
-			15: __ccgo_ts + 13192,
-			16: __ccgo_ts + 13223,
-			17: __ccgo_ts + 13246,
-			18: __ccgo_ts + 13289,
-			19: __ccgo_ts + 13308,
-			20: __ccgo_ts + 13334,
-			21: __ccgo_ts + 13364,
-			22: __ccgo_ts + 13395,
-			23: __ccgo_ts + 13439,
-			24: __ccgo_ts + 13480,
-			25: __ccgo_ts + 13521,
-			26: __ccgo_ts + 13543,
-			27: __ccgo_ts + 13571,
-			28: __ccgo_ts + 13634,
-			29: __ccgo_ts + 13668,
-			30: __ccgo_ts + 13718,
-			31: __ccgo_ts + 13737,
-			32: __ccgo_ts + 13780,
-			33: __ccgo_ts + 13819,
-			34: __ccgo_ts + 13873,
-			35: __ccgo_ts + 13911,
-			36: __ccgo_ts + 13928,
-			37: __ccgo_ts + 13977,
-			38: __ccgo_ts + 14003,
-			39: __ccgo_ts + 14032,
-			40: __ccgo_ts + 14067,
-			41: __ccgo_ts + 14110,
-			42: __ccgo_ts + 14151,
-			43: __ccgo_ts + 14203,
-			44: __ccgo_ts + 14260,
-			45: __ccgo_ts + 14289,
-			46: __ccgo_ts + 14325,
-			47: __ccgo_ts + 14386,
-			48: __ccgo_ts + 14417,
-			49: __ccgo_ts + 14444,
-			50: __ccgo_ts + 14459,
-			51: __ccgo_ts + 14519,
-			52: __ccgo_ts + 14571,
-			53: __ccgo_ts + 14611,
-			54: __ccgo_ts + 14636,
-			55: __ccgo_ts + 14684,
-			56: __ccgo_ts + 14765,
-			57: __ccgo_ts + 14814,
-			58: __ccgo_ts + 14865,
-			59: __ccgo_ts + 14929,
-			60: __ccgo_ts + 14983,
-			61: __ccgo_ts + 15033,
-			62: __ccgo_ts + 15079,
-			63: __ccgo_ts + 15130,
-			64: __ccgo_ts + 15166,
-			65: __ccgo_ts + 15226,
-			66: __ccgo_ts + 15305,
-			67: __ccgo_ts + 15371,
-			68: __ccgo_ts + 15417,
-			69: __ccgo_ts + 15457,
-			70: __ccgo_ts + 15498,
-			71: __ccgo_ts + 15565,
-			72: __ccgo_ts + 15617,
-			73: __ccgo_ts + 15669,
-			74: __ccgo_ts + 15726,
-			75: __ccgo_ts + 15769,
-			76: __ccgo_ts + 15827,
-			77: __ccgo_ts + 15876,
-			78: __ccgo_ts + 15926,
-			79: __ccgo_ts + 15973,
-			80: __ccgo_ts + 16029,
-			81: __ccgo_ts + 16112,
-			82: __ccgo_ts + 16177,
-			83: __ccgo_ts + 16241,
-			84: __ccgo_ts + 16336,
-			85: __ccgo_ts + 16377,
-			86: __ccgo_ts + 16401,
-			87: __ccgo_ts + 16440,
+		errmsg: [89]uintptr{
+			0:  __ccgo_ts + 12588,
+			1:  __ccgo_ts + 12626,
+			2:  __ccgo_ts + 12690,
+			3:  __ccgo_ts + 12755,
+			4:  __ccgo_ts + 12789,
+			5:  __ccgo_ts + 12822,
+			6:  __ccgo_ts + 12852,
+			7:  __ccgo_ts + 12882,
+			8:  __ccgo_ts + 12927,
+			9:  __ccgo_ts + 12966,
+			10: __ccgo_ts + 12999,
+			11: __ccgo_ts + 13026,
+			12: __ccgo_ts + 13070,
+			13: __ccgo_ts + 13108,
+			14: __ccgo_ts + 13142,
+			15: __ccgo_ts + 13200,
+			16: __ccgo_ts + 13231,
+			17: __ccgo_ts + 13254,
+			18: __ccgo_ts + 13297,
+			19: __ccgo_ts + 13316,
+			20: __ccgo_ts + 13342,
+			21: __ccgo_ts + 13372,
+			22: __ccgo_ts + 13403,
+			23: __ccgo_ts + 13447,
+			24: __ccgo_ts + 13488,
+			25: __ccgo_ts + 13529,
+			26: __ccgo_ts + 13551,
+			27: __ccgo_ts + 13579,
+			28: __ccgo_ts + 13642,
+			29: __ccgo_ts + 13676,
+			30: __ccgo_ts + 13726,
+			31: __ccgo_ts + 13745,
+			32: __ccgo_ts + 13788,
+			33: __ccgo_ts + 13827,
+			34: __ccgo_ts + 13881,
+			35: __ccgo_ts + 13919,
+			36: __ccgo_ts + 13936,
+			37: __ccgo_ts + 13985,
+			38: __ccgo_ts + 14011,
+			39: __ccgo_ts + 14040,
+			40: __ccgo_ts + 14075,
+			41: __ccgo_ts + 14118,
+			42: __ccgo_ts + 14159,
+			43: __ccgo_ts + 14211,
+			44: __ccgo_ts + 14268,
+			45: __ccgo_ts + 14297,
+			46: __ccgo_ts + 14333,
+			47: __ccgo_ts + 14394,
+			48: __ccgo_ts + 14425,
+			49: __ccgo_ts + 14452,
+			50: __ccgo_ts + 14467,
+			51: __ccgo_ts + 14527,
+			52: __ccgo_ts + 14579,
+			53: __ccgo_ts + 14619,
+			54: __ccgo_ts + 14644,
+			55: __ccgo_ts + 14692,
+			56: __ccgo_ts + 14773,
+			57: __ccgo_ts + 14822,
+			58: __ccgo_ts + 14873,
+			59: __ccgo_ts + 14937,
+			60: __ccgo_ts + 14991,
+			61: __ccgo_ts + 15041,
+			62: __ccgo_ts + 15087,
+			63: __ccgo_ts + 15138,
+			64: __ccgo_ts + 15174,
+			65: __ccgo_ts + 15234,
+			66: __ccgo_ts + 15313,
+			67: __ccgo_ts + 15379,
+			68: __ccgo_ts + 15425,
+			69: __ccgo_ts + 15465,
+			70: __ccgo_ts + 15506,
+			71: __ccgo_ts + 15573,
+			72: __ccgo_ts + 15625,
+			73: __ccgo_ts + 15677,
+			74: __ccgo_ts + 15734,
+			75: __ccgo_ts + 15777,
+			76: __ccgo_ts + 15835,
+			77: __ccgo_ts + 15884,
+			78: __ccgo_ts + 15934,
+			79: __ccgo_ts + 15981,
+			80: __ccgo_ts + 16037,
+			81: __ccgo_ts + 16120,
+			82: __ccgo_ts + 16185,
+			83: __ccgo_ts + 16249,
+			84: __ccgo_ts + 16344,
+			85: __ccgo_ts + 16385,
+			86: __ccgo_ts + 16409,
+			87: __ccgo_ts + 16448,
+			88: __ccgo_ts + 16495,
 		},
 		fatalmsg: [13]uintptr{
-			0:  __ccgo_ts + 16487,
-			1:  __ccgo_ts + 16516,
-			2:  __ccgo_ts + 16544,
-			3:  __ccgo_ts + 16566,
-			4:  __ccgo_ts + 16587,
-			5:  __ccgo_ts + 16623,
-			6:  __ccgo_ts + 16661,
-			7:  __ccgo_ts + 16722,
-			8:  __ccgo_ts + 16759,
-			9:  __ccgo_ts + 16792,
-			10: __ccgo_ts + 16812,
-			11: __ccgo_ts + 16834,
-			12: __ccgo_ts + 16850,
+			0:  __ccgo_ts + 16524,
+			1:  __ccgo_ts + 16553,
+			2:  __ccgo_ts + 16581,
+			3:  __ccgo_ts + 16603,
+			4:  __ccgo_ts + 16624,
+			5:  __ccgo_ts + 16660,
+			6:  __ccgo_ts + 16698,
+			7:  __ccgo_ts + 16759,
+			8:  __ccgo_ts + 16796,
+			9:  __ccgo_ts + 16829,
+			10: __ccgo_ts + 16849,
+			11: __ccgo_ts + 16871,
+			12: __ccgo_ts + 16887,
 		},
 		warnmsg: [35]uintptr{
-			0:  __ccgo_ts + 16908,
-			1:  __ccgo_ts + 16951,
-			2:  __ccgo_ts + 16440,
-			3:  __ccgo_ts + 16997,
-			4:  __ccgo_ts + 17025,
-			5:  __ccgo_ts + 17078,
-			6:  __ccgo_ts + 17123,
-			7:  __ccgo_ts + 17172,
-			8:  __ccgo_ts + 17189,
-			9:  __ccgo_ts + 17255,
-			10: __ccgo_ts + 17292,
-			11: __ccgo_ts + 17344,
-			12: __ccgo_ts + 17376,
-			13: __ccgo_ts + 17415,
-			14: __ccgo_ts + 17429,
-			15: __ccgo_ts + 17483,
-			16: __ccgo_ts + 17509,
-			17: __ccgo_ts + 17525,
-			18: __ccgo_ts + 17544,
-			19: __ccgo_ts + 17597,
-			20: __ccgo_ts + 17658,
-			21: __ccgo_ts + 17720,
-			22: __ccgo_ts + 17754,
-			23: __ccgo_ts + 17806,
-			24: __ccgo_ts + 17867,
-			25: __ccgo_ts + 17930,
-			26: __ccgo_ts + 17948,
-			27: __ccgo_ts + 17996,
-			28: __ccgo_ts + 18031,
-			29: __ccgo_ts + 18084,
-			30: __ccgo_ts + 18118,
-			31: __ccgo_ts + 18182,
-			32: __ccgo_ts + 18237,
-			33: __ccgo_ts + 18297,
-			34: __ccgo_ts + 18338,
+			0:  __ccgo_ts + 16945,
+			1:  __ccgo_ts + 16988,
+			2:  __ccgo_ts + 16448,
+			3:  __ccgo_ts + 17034,
+			4:  __ccgo_ts + 17062,
+			5:  __ccgo_ts + 17115,
+			6:  __ccgo_ts + 17160,
+			7:  __ccgo_ts + 17209,
+			8:  __ccgo_ts + 17226,
+			9:  __ccgo_ts + 17292,
+			10: __ccgo_ts + 17329,
+			11: __ccgo_ts + 17381,
+			12: __ccgo_ts + 17413,
+			13: __ccgo_ts + 17452,
+			14: __ccgo_ts + 17466,
+			15: __ccgo_ts + 17520,
+			16: __ccgo_ts + 17546,
+			17: __ccgo_ts + 17562,
+			18: __ccgo_ts + 17581,
+			19: __ccgo_ts + 17634,
+			20: __ccgo_ts + 17695,
+			21: __ccgo_ts + 17757,
+			22: __ccgo_ts + 17791,
+			23: __ccgo_ts + 17843,
+			24: __ccgo_ts + 17904,
+			25: __ccgo_ts + 17967,
+			26: __ccgo_ts + 17985,
+			27: __ccgo_ts + 18033,
+			28: __ccgo_ts + 18068,
+			29: __ccgo_ts + 18121,
+			30: __ccgo_ts + 18155,
+			31: __ccgo_ts + 18219,
+			32: __ccgo_ts + 18274,
+			33: __ccgo_ts + 18334,
+			34: __ccgo_ts + 18375,
 		},
 		prefix: [3]uintptr{
-			0: __ccgo_ts + 18363,
-			1: __ccgo_ts + 18369,
-			2: __ccgo_ts + 18381,
+			0: __ccgo_ts + 18400,
+			1: __ccgo_ts + 18406,
+			2: __ccgo_ts + 8808,
 		},
 		stgbuf:        libc.UintptrFromInt32(0),
 		stgmax:        int32(0),
@@ -24133,9 +24148,9 @@ func initialCoreState() coreState {
 		wordtablesize: uint32(0),
 		wordtabletop:  uint32(0),
 		prefix1: [3]uintptr{
-			0: __ccgo_ts + 18363,
-			1: __ccgo_ts + 18369,
-			2: __ccgo_ts + 18381,
+			0: __ccgo_ts + 18400,
+			1: __ccgo_ts + 18406,
+			2: __ccgo_ts + 8808,
 		},
 		libname_tab: constvalue{
 			Fname: [64]uint8{},

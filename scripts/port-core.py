@@ -126,6 +126,7 @@ def adapt(text, windows):
     text = text[:start] + producer + text[end:]
     replaced = (
         "append_dbginfo", "insert_dbgfile", "insert_dbgline", "get_dbgstring", "delete_dbgstringtable",
+        "warning_options", "warning_pragma",
         "setconfig", "inst_datetime_defines",
         "pc_opensrc", "pc_createsrc", "pc_closesrc", "pc_resetsrc",
         "pc_readsrc", "pc_writesrc", "pc_getpossrc", "pc_eofsrc",

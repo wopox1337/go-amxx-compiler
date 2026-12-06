@@ -35,6 +35,18 @@ amxxpc plugin.sma --diagnostics=rich
 amxxpc plugin.sma --diagnostics=json > diagnostics.jsonl
 ```
 
+Use `#pragma warning disable <number>` or `#pragma warning enable <number>` to
+change one warning from that point onward. `push` saves the current settings and
+`pop` restores them. The compiler starts each pass with the command-line warning
+settings and reapplies the source directives in order.
+
+```pawn
+#pragma warning push
+#pragma warning disable 203
+// Declarations with intentionally unused symbols go here.
+#pragma warning pop
+```
+
 ## WebAssembly
 
 The WASI build provides `amxxpc.wasm`. The native archives also include

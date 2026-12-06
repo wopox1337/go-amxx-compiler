@@ -79,6 +79,7 @@ var diagnosticHelp = map[int]string{
 	1:   "Check this line and the previous line for a missing separator or closing delimiter.",
 	17:  "Check the spelling and scope of this name. If an include declares it, add the corresponding #include.",
 	21:  "Find the earlier declaration and rename or remove the duplicate.",
+	89:  "Use push, pop, disable <warning number>, or enable <warning number>.",
 	100: "Check the filename and letter case. Use -i<path> to add an include directory.",
 	203: "Remove the declaration if it is unnecessary, or use the symbol where it is needed.",
 	204: "Read the assigned value before replacing it, or remove the unnecessary assignment.",
