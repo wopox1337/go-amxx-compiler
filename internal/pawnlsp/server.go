@@ -173,6 +173,8 @@ func (s *server) handle(raw []byte) (any, bool) {
 					"change":    1, // Full, not incremental
 				},
 				"documentFormattingProvider": true,
+				"definitionProvider":         true,
+				"hoverProvider":              true,
 			},
 			"serverInfo": map[string]string{"name": "pawnls"},
 		}), false
@@ -181,6 +183,8 @@ func (s *server) handle(raw []byte) (any, bool) {
 	case m.Method == "shutdown":
 		s.shutdown = true
 		return ok(m.ID, nil), false
+	case m.Method == "textDocument/definition" || m.Method == "textDocument/hover":
+		return s.navigate(m), false
 	case m.Method == "textDocument/formatting":
 		return s.format(m), false
 	default:
