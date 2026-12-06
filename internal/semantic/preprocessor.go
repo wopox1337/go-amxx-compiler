@@ -27,6 +27,8 @@ const (
 	IncludeOpaque      IncludeStatus = "nonliteral"
 	IncludeCycle       IncludeStatus = "cycle"
 	IncludeLimited     IncludeStatus = "limit"
+	IncludeInactive    IncludeStatus = "inactive"
+	IncludeDeferred    IncludeStatus = "conditional"
 )
 
 type Include struct {
@@ -50,9 +52,10 @@ type Macro struct {
 }
 
 type macroEvent struct {
-	id    MacroID // zero means #undef
-	order int
-	guard GuardID
+	id        MacroID // zero means #undef
+	order     int
+	guard     GuardID
+	uncertain bool
 }
 
 func (b *builder) directive(n *Node, words []lexeme) {
@@ -95,6 +98,16 @@ func (b *builder) directive(n *Node, words []lexeme) {
 			Pattern: Location{file, pattern}, Replacement: Location{file, replace}, Guard: n.Guard,
 			Patterned: pattern.End != name.item.End})
 		b.addMacroEvent(name.text, MacroID(len(b.Macros)), n.Guard)
+	case "endinput", "endscript", "error":
+		// A possibly reached #endinput cuts off this file only. An
+		// observable fatal/unit termination remains opaque after return.
+		if b.opts.EvaluateConditions && b.activity(n.Guard) != ActivityInactive {
+			if words[1].text == "endinput" {
+				b.opaqueFlow = true
+			} else {
+				b.opaqueUnit = true
+			}
+		}
 	case "undef":
 		if len(words) >= 3 && ident(words[2]) {
 			b.addMacroEvent(words[2].text, 0, n.Guard)
@@ -108,7 +121,7 @@ func (b *builder) directive(n *Node, words []lexeme) {
 
 func (b *builder) addMacroEvent(name string, id MacroID, guard GuardID) {
 	b.order++
-	b.macroEvents[name] = append(b.macroEvents[name], macroEvent{id, b.order, guard})
+	b.macroEvents[name] = append(b.macroEvents[name], macroEvent{id: id, order: b.order, guard: guard, uncertain: b.opaqueFlow || b.opaqueUnit})
 }
 
 func (b *builder) include(n *Node, words []lexeme, optional bool) {
@@ -135,9 +148,17 @@ func (b *builder) include(n *Node, words []lexeme, optional bool) {
 		}
 	}
 
+	if b.opts.EvaluateConditions {
+		switch b.activity(n.Guard) {
+		case ActivityInactive:
+			rec.Status = IncludeInactive
+		case ActivityUnknown:
+			rec.Status = IncludeDeferred
+		}
+	}
 	b.Includes = append(b.Includes, rec)
 	id := IncludeID(len(b.Includes))
-	if rec.Request.Path != "" {
+	if rec.Status == IncludeOpaque && rec.Request.Path != "" {
 		rec.Status = IncludeUnavailable
 	}
 	if rec.Status == IncludeUnavailable && b.opts.ResolveInclude != nil {
@@ -162,7 +183,7 @@ func (b *builder) include(n *Node, words []lexeme, optional bool) {
 	b.Includes[id-1] = rec
 	if rec.Status == IncludeLoaded {
 		b.walkFile(rec.File, n.Scope, n.Guard)
-	} else {
+	} else if rec.Status != IncludeInactive {
 		b.order++
 		b.unknownIncludes = append(b.unknownIncludes, unknownInclude{b.order, n.Guard})
 	}

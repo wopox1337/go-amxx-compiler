@@ -17,6 +17,7 @@ type builder struct {
 	symbolOrder, refOrder               []int
 	order, includeBytes, includeLookups int
 	unknownIncludes                     []unknownInclude
+	opaqueFlow, opaqueUnit              bool
 }
 
 type unknownInclude struct {
@@ -33,7 +34,10 @@ func (b *builder) open(src Source, includedBy IncludeID) FileID {
 func (b *builder) walkFile(file FileID, scope ScopeID, guard GuardID) {
 	f := b.Files[file-1]
 	b.active[f.Name] = true
+	previousFlow := b.opaqueFlow
+	b.opaqueFlow = false
 	ast := b.walk(file, f.Syntax.Root, scope, guard)
+	b.opaqueFlow = previousFlow
 	delete(b.active, f.Name)
 	b.Files[file-1].AST = ast
 }
@@ -131,16 +135,7 @@ func (b *builder) visit(file FileID, raw *syntax.Node, scope ScopeID, guard Guar
 		b.directive(n, b.direct(file, raw))
 		return n
 	case syntax.ConditionalNode:
-		for _, c := range raw.Children {
-			cg := guard
-			if c.Kind == syntax.BranchNode {
-				b.Guards = append(b.Guards, Guard{Parent: guard, Conditional: n.Location, Arm: Location{file, c.Span}})
-				cg = GuardID(len(b.Guards))
-			}
-			if cn := b.walk(file, c, scope, cg); cn != nil {
-				n.Children = append(n.Children, cn)
-			}
-		}
+		b.walkConditional(n, raw)
 		return n
 	case syntax.FunctionNode:
 		words := b.functionHeader(file, raw)

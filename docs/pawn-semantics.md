@@ -50,13 +50,47 @@ continued operand may remain opaque.
   and input byte slices as immutable. Prefer locations and names when
   correlating results with a subsequent parse.
 
-Neither branch conditions nor include guards are evaluated, even for
-`#if 0`. It is not safe to emit a compiler-equivalent finding or perform a
-rename solely based on this index. A compilation-aware overlay still needs to
-provide the effective conditional path, exact nested/argument macro expansions
-with cross-file provenance, and compiler semantics for operator overloads,
-automata, inferred tags, and declarations created by preprocessing. CST
-recovery remains visible rather than being presented as valid source.
+## Opt in to conditional selection
 
-Run `go test ./internal/semantic` to verify the checked-in scope,
-include and preprocessor fixtures.
+By default the index does not evaluate conditions. Enable
+`Options.EvaluateConditions` for a conservative active-arm view:
+
+- `Guard.Activity` marks known active, known inactive, and unknown arms.
+  It is selection if the directive is reached, not proof that the plugin
+  compiles. The complete raw tree survives. A known inactive arm is excluded
+  from active symbol lookups, but remains available for source navigation.
+- `Model.Conditions` records each `#if` and `#elseif` decision with exact
+  location, plus ordered identifier reads and candidate macro definitions.
+  A scalar alias read has its location in the referring replacement and can
+  lead to a definition in a different included file.
+- The evaluator understands nonnegative integer literals within the signed
+  32-bit cell range, unary `!`, `~`, and `-`, parentheses, comparisons
+  (including Pawn chains), bitwise `&`, `^`, and `|`, and boolean operations.
+  It follows source-ordered integer macros, single-token aliases, and
+  `#undef`. A `defined(NAME)` test can prove true from a visible macro
+  (including a pattern); no visible macro does not prove false, because Pawn
+  also checks its compiler symbol table. It does not import CLI predefines.
+- The resolver is called only for known-active literal includes in this mode.
+  Include edges in inactive arms are `IncludeInactive`; unresolved possible
+  edges are `IncludeDeferred`. A missing or deferred include can make a later
+  macro read unknown. A reachable `#endinput` makes the rest of that file
+  opaque; a possible `#error` or `#endscript` also limits unit-wide claims.
+- The evaluator bails out on malformed conditionals, unsupported literals
+  or operators, unresolved reads, recursive aliases, and length/depth limits.
+  It does not reinterpret a multi-token replacement as if Pawn inserted
+  parentheses, nor infer a boolean result by short-circuiting across an
+  unknown substitution.
+
+It is not safe to emit a compiler-equivalent finding or perform a rename
+solely based on this index. A compilation-aware overlay still needs exact
+nested and argument macro expansion provenance, compiler-level symbol inputs
+to conditions, and semantics for operator overloads, automata, inferred tags,
+and declarations created by preprocessing. CST recovery remains visible.
+
+Run `go test ./internal/semantic` for source-model fixtures. The conditional
+fixture is also compiled and verified against the actual AMXX exports:
+
+```sh
+go test ./internal/compat -run '^TestActiveArmCompilerParity$'
+AMXX_REFERENCE=/path/to/pinned/amxxpc go test ./internal/compat -run '^TestActiveArmCompilerParity$'
+```
