@@ -1,6 +1,7 @@
 package driver
 
 import (
+	"context"
 	"fmt"
 	"io"
 
@@ -12,7 +13,12 @@ import (
 // success for all three output modes.
 func Worker(argv []string, stdout io.Writer) int {
 	out := console.TextWriter{Writer: stdout}
-	result, err := engine.Compile(argv, stdout)
+	argv, options, err := reproducibilityArguments(argv)
+	if err != nil {
+		fmt.Fprintln(out, err)
+		return 2
+	}
+	result, err := engine.CompileReproducibleContext(context.Background(), argv, stdout, nil, engine.DefaultLimits(), options)
 	if err != nil {
 		fmt.Fprintln(out, err)
 		return 1

@@ -111,6 +111,19 @@ def adapt(text, windows):
         "\n\t}"
     ) + text[start:]
 
+    # Apply artifact-only path mappings before falling back to Pawn's original
+    # basename behavior. File lookup and diagnostics still use physical paths.
+    for name, hook in (
+        ("inst_file_name", "mappedSourceMacro(tls, file, strip_path)"),
+        ("inst_binary_name", 'mappedFileMacro(tls, "__BINARY__", binfname)'),
+    ):
+        start = text.index("\n", text.index(f"func {name}("))
+        text = text[:start] + (
+            f"\n\tif {hook} {{"
+            "\n\t\treturn\n\t}"
+        ) + text[start:]
+    text = replace_once(text, "pc_writeasm(tls, outf, name)", "writeListingPath(tls, name)")
+
     # Debug structures must use their packed wire layout on every platform.
     text = replace_once(text, "append_dbginfo(tls, fout)", "appendDebugInfo(tls, fout)")
     # Keep the symbol formatter and store its result directly in the Go table.

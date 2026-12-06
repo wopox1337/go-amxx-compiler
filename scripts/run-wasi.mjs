@@ -15,7 +15,12 @@ if (!modulePath) {
   const wasi = new WASI({
     version: "preview1",
     args: ["/amxxpc", ...args],
-    env: { PWD: "/" },
+    env: {
+      PWD: "/",
+      ...(process.env.SOURCE_DATE_EPOCH !== undefined
+        ? { SOURCE_DATE_EPOCH: process.env.SOURCE_DATE_EPOCH }
+        : {}),
+    },
     preopens,
     returnOnExit: true,
   });

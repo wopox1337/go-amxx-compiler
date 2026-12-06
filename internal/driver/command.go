@@ -17,6 +17,10 @@ const help = `Options:
 	--max-source-bytes=<n> --max-input-bytes=<n> --max-source-reads=<n>
 	--max-output-bytes=<n> --timeout=<duration>
 	          configure resource limits (zero disables that limit)
+	--source-date-epoch=<seconds> (or SOURCE_DATE_EPOCH)
+	          fix __DATE__ and __TIME__ to an explicit UTC timestamp
+	--file-prefix-map=FROM=TO
+	          rewrite embedded file paths (may be repeated)
 	-A<num>   alignment in bytes of the data segment and the stack
 	-a        output assembler code
 	-C[+/-]   compact encoding for output file (default=-)
@@ -70,13 +74,18 @@ func Run(args []string, input io.Reader, stdout, stderr io.Writer) int {
 		return 0
 	}
 
+	args, reproducibility, err := reproducibilityArguments(args)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
+	}
 	ctx := context.Background()
 	if timeout > 0 {
 		deadline, cancel := context.WithTimeout(ctx, timeout)
 		defer cancel()
 		ctx = deadline
 	}
-	output, err := engine.CompileContext(ctx, args, messages, report, limits)
+	output, err := engine.CompileReproducibleContext(ctx, args, messages, report, limits, reproducibility)
 	if err != nil {
 		fmt.Fprintln(out, err)
 		return 1

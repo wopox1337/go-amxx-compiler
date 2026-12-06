@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"html"
 	"io"
 	"os"
 	"unsafe"
@@ -22,7 +23,12 @@ func writeReport(tls *compilerContext, path uintptr) {
 		defer file.Close()
 		output = file // XML reports are written in binary mode on Windows.
 	}
-	make_report(tls, uintptr(unsafe.Pointer(&tls.state.glbtab)), output, get_sourcefile(tls, 0))
+	source := get_sourcefile(tls, 0)
+	if name, mapped := tls.artifactName(libc.GoString(source)); mapped {
+		source = compilerString(tls, html.EscapeString(name))
+		defer libc.Xfree(tls.TLS, source)
+	}
+	make_report(tls, uintptr(unsafe.Pointer(&tls.state.glbtab)), output, source)
 }
 
 func writeReportText(output io.Writer, text uintptr) {

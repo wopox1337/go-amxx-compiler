@@ -54657,6 +54657,9 @@ type HashEntry = struct {
 //	/* main documentation */
 
 func inst_file_name(tls *compilerContext, file uintptr, strip_path int32) {
+	if mappedSourceMacro(tls, file, strip_path) {
+		return
+	}
 	bp := tls.Alloc(288)
 	defer tls.Free(288)
 	var fileptr uintptr
@@ -54692,6 +54695,9 @@ func inst_file_name(tls *compilerContext, file uintptr, strip_path int32) {
 }
 
 func inst_binary_name(tls *compilerContext, binfname uintptr) {
+	if mappedFileMacro(tls, "__BINARY__", binfname) {
+		return
+	}
 	bp := tls.Alloc(288)
 	defer tls.Free(288)
 	var binptr uintptr
@@ -69616,7 +69622,7 @@ func setfiledirect(tls *compilerContext, name uintptr) {
 		}
 		_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 		pc_writeasm(tls, tls.state.outf, __ccgo_ts+110)
-		pc_writeasm(tls, tls.state.outf, name)
+		writeListingPath(tls, name)
 		pc_writeasm(tls, tls.state.outf, __ccgo_ts+117)
 	} /* if */
 }

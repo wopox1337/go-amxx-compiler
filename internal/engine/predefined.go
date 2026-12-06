@@ -8,7 +8,12 @@ import (
 )
 
 func inst_datetime_defines(tls *compilerContext) {
-	now := time.Now()
+	var now time.Time
+	if tls.reproducibility.Timestamp != nil {
+		now = tls.reproducibility.Timestamp.UTC()
+	} else {
+		now = time.Now()
+	}
 	defineString(tls, "__DATE__", now.Format(`"01/02/2006"`))
 	defineString(tls, "__TIME__", now.Format(`"15:04:05"`))
 }
