@@ -12,11 +12,8 @@ type position struct {
 }
 
 type textEdit struct {
-	Range struct {
-		Start position `json:"start"`
-		End   position `json:"end"`
-	} `json:"range"`
-	NewText string `json:"newText"`
+	Range   documentRange `json:"range"`
+	NewText string        `json:"newText"`
 }
 
 func (s *server) format(m message) *response {

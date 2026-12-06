@@ -43,13 +43,17 @@ type response struct {
 }
 
 type document struct {
-	version int32
-	text    string
+	version        int32
+	text           string
+	revision       uint64
+	fixDiagnostics map[documentRange]diagnostic
 }
 
 type server struct {
 	initialized        bool
 	diagnosticVersions bool
+	quickFixes         bool
+	lastRevision       uint64
 	lint               *pawnlint.Engine
 	shutdown           bool
 	docs               map[string]document
@@ -156,27 +160,48 @@ func (s *server) handle(raw []byte) (any, bool) {
 				TextDocument struct {
 					PublishDiagnostics struct {
 						VersionSupport bool `json:"versionSupport"`
+						DataSupport    bool `json:"dataSupport"`
 					} `json:"publishDiagnostics"`
+					CodeAction struct {
+						LiteralSupport *struct {
+							CodeActionKind struct {
+								ValueSet []string `json:"valueSet"`
+							} `json:"codeActionKind"`
+						} `json:"codeActionLiteralSupport"`
+					} `json:"codeAction"`
 				} `json:"textDocument"`
+				Workspace struct {
+					WorkspaceEdit struct {
+						DocumentChanges bool `json:"documentChanges"`
+					} `json:"workspaceEdit"`
+				} `json:"workspace"`
 			} `json:"capabilities"`
 		}
 		if !object(m.Params, &p) {
 			return fail(m.ID, -32602, "Invalid initialize parameters"), false
 		}
 		s.initialized = true
-		s.diagnosticVersions = p.Capabilities.TextDocument.PublishDiagnostics.VersionSupport
-		return ok(m.ID, map[string]any{
-			"capabilities": map[string]any{
-				"positionEncoding": "utf-16",
-				"textDocumentSync": map[string]any{
-					"openClose": true,
-					"change":    1, // Full, not incremental
-				},
-				"documentFormattingProvider": true,
-				"definitionProvider":         true,
-				"hoverProvider":              true,
+		d := p.Capabilities.TextDocument
+		s.diagnosticVersions = d.PublishDiagnostics.VersionSupport
+		literal := d.CodeAction.LiteralSupport
+		s.quickFixes = d.PublishDiagnostics.DataSupport && p.Capabilities.Workspace.WorkspaceEdit.DocumentChanges &&
+			literal != nil && permitsQuickFix(literal.CodeActionKind.ValueSet)
+		capabilities := map[string]any{
+			"positionEncoding": "utf-16",
+			"textDocumentSync": map[string]any{
+				"openClose": true,
+				"change":    1, // Full, not incremental
 			},
-			"serverInfo": map[string]string{"name": "pawnls"},
+			"documentFormattingProvider": true,
+			"definitionProvider":         true,
+			"hoverProvider":              true,
+		}
+		if s.quickFixes {
+			capabilities["codeActionProvider"] = map[string][]string{"codeActionKinds": {quickFixKind}}
+		}
+		return ok(m.ID, map[string]any{
+			"capabilities": capabilities,
+			"serverInfo":   map[string]string{"name": "pawnls"},
 		}), false
 	case !s.initialized:
 		return fail(m.ID, -32002, "Server not initialized"), false
@@ -185,6 +210,8 @@ func (s *server) handle(raw []byte) (any, bool) {
 		return ok(m.ID, nil), false
 	case m.Method == "textDocument/definition" || m.Method == "textDocument/hover":
 		return s.navigate(m), false
+	case m.Method == "textDocument/codeAction" && s.quickFixes:
+		return s.codeAction(m), false
 	case m.Method == "textDocument/formatting":
 		return s.format(m), false
 	default:
@@ -277,6 +304,7 @@ func (s *server) put(uri string, version int32, text string) bool {
 		return false
 	}
 	s.bytes = total
-	s.docs[uri] = document{version, text}
+	s.lastRevision++
+	s.docs[uri] = document{version: version, text: text, revision: s.lastRevision}
 	return true
 }

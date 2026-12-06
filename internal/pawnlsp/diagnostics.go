@@ -17,14 +17,12 @@ const (
 )
 
 type diagnostic struct {
-	Range struct {
-		Start position `json:"start"`
-		End   position `json:"end"`
-	} `json:"range"`
+	Range    documentRange   `json:"range"`
 	Severity int             `json:"severity"`
 	Code     pawnlint.RuleID `json:"code"`
 	Source   string          `json:"source"`
 	Message  string          `json:"message"`
+	Data     *fixContext     `json:"data,omitempty"`
 }
 
 type diagnosticsNotification struct {
@@ -71,6 +69,22 @@ func (s *server) publishDiagnostics(uri string, version *int32, source string) d
 		return n // Do not retain earlier diagnostics for an unanalyzable snapshot.
 	}
 	n.Params.Diagnostics = diagnosticsFor(source, findings)
+	if s.quickFixes && diagnosticPath(uri) == "buffer.sma" {
+		d := s.docs[uri]
+		d.fixDiagnostics = nil
+		for i := range n.Params.Diagnostics {
+			item := &n.Params.Diagnostics[i]
+			if item.Code != pawnlint.RepeatedTagCast {
+				continue
+			}
+			if d.fixDiagnostics == nil {
+				d.fixDiagnostics = make(map[documentRange]diagnostic)
+			}
+			item.Data = &fixContext{Revision: d.revision, Version: d.version}
+			d.fixDiagnostics[item.Range] = *item
+		}
+		s.docs[uri] = d
+	}
 	return n
 }
 
