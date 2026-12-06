@@ -1,4 +1,4 @@
-package main
+package pawnlintcli
 
 import (
 	"bytes"
@@ -30,7 +30,7 @@ func put(t *testing.T, root, name, contents string) {
 func invoke(t *testing.T, stdin string, args ...string) (int, string, string) {
 	t.Helper()
 	var out, errOut bytes.Buffer
-	code := run(args, strings.NewReader(stdin), &out, &errOut)
+	code := Run("pawnlint", args, strings.NewReader(stdin), &out, &errOut)
 	return code, out.String(), errOut.String()
 }
 
@@ -194,7 +194,7 @@ func TestProcessStatusAndStreams(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		exe += ".exe"
 	}
-	b := exec.CommandContext(t.Context(), "go", "build", "-o", exe, ".")
+	b := exec.CommandContext(t.Context(), "go", "build", "-o", exe, "../../cmd/pawnlint")
 	if out, err := b.CombinedOutput(); err != nil {
 		t.Fatalf("build CLI: %v\n%s", err, out)
 	}
@@ -215,7 +215,7 @@ func TestReadLimitAndWriteError(t *testing.T) {
 		t.Fatal("strict read limit expected")
 	}
 	root := t.TempDir()
-	if code := run([]string{"-root", root, "-format", "json"}, strings.NewReader(""), failingWriter{}, io.Discard); code != 2 {
+	if code := Run("pawnlint", []string{"-root", root, "-format", "json"}, strings.NewReader(""), failingWriter{}, io.Discard); code != 2 {
 		t.Fatalf("write error exit = %d", code)
 	}
 	if got := printable("a\x1b[31m\u202eb"); got != `a\x1b[31m\u202eb` {
