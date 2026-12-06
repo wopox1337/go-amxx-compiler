@@ -110,23 +110,23 @@ func Run(name string, args []string, stdin io.Reader, stdout, stderr io.Writer) 
 	}
 	if *fix || *dryRun {
 		for i, file := range files {
-			edits, err := engine.PlanSafeEdits(file)
+			preview, err := engine.PreviewSafeEdits(file)
 			if err != nil {
 				return fail(err)
 			}
-			if len(edits) == 0 {
+			if len(preview.Edits) == 0 {
 				continue
 			}
 			if *dryRun {
-				for _, edit := range edits {
+				for _, edit := range preview.Edits {
 					if _, err := fmt.Fprintf(stderr, "%s: %s: remove repeated tag at bytes [%d,%d)\n",
-						name, printable(file.Path), edit.Start, edit.End); err != nil {
+						name, printable(preview.Path), edit.Start, edit.End); err != nil {
 						return fail(err)
 					}
 				}
 				continue
 			}
-			updated, err := pawnlint.ApplySafeEdits(file.Source, edits)
+			updated, err := preview.ApplyTo(file)
 			if err != nil {
 				return fail(err)
 			}
