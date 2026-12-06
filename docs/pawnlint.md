@@ -1,6 +1,6 @@
 # pawnlint command
 
-`pawnlint` reports findings from the [Pawn lint rule engine](pawnlint-core.md). It reads, but never edits, source files. It does not compile source, load includes, or run plugins.
+`pawnlint` reports findings from the [Pawn lint rule engine](pawnlint-core.md). It reads source without changing it by default. It does not compile source, load includes, or run plugins.
 
 ```sh
 go build -o bin/pawnlint ./cmd/pawnlint
@@ -32,3 +32,33 @@ Reports are ordered by path and position. Report data goes to stdout; CLI, confi
 | `2` | Invalid flags/config/path or another analysis/read/write error. |
 
 The threshold only changes the exit code: lower-severity findings are still reported, and `-fail-on off` reports everything without returning 1.
+
+## Preview or apply a safe fix
+
+Enable the source rule first:
+
+```json
+{"rules":{"tags.repeated-cast":"warning"}}
+```
+
+```sh
+bin/pawnlint -config pawnlint.json --dry-run scripting/
+bin/pawnlint -config pawnlint.json --fix scripting/example.sma
+```
+
+`--dry-run` adds planned removals with zero-based, end-exclusive byte ranges
+to stderr. The normal report and exit code still describe the original
+source. `--fix` requires one explicitly named regular `.sma` file, preserves
+its permission bits, and reports remaining findings after applying a fix.
+It checks that the original file has not changed before replacing it. The
+two flags are mutually exclusive. WASI Preview 1 can preview, not write,
+because it cannot preserve file permissions.
+
+The first fix collapses directly adjacent copies of the **same resolved
+named tag**: `Badge:Badge:value` becomes `Badge:value`. A run with no eligible
+edit leaves the source untouched. Rules that are off or suppressed are not
+fixed. The fixer skips includes, macros, conditional directives, syntax
+recovery, other pragma modes, and cast prefixes separated by whitespace or
+comments. Run this only on standalone sources that do not rely on an implicit
+compiler prefix or externally supplied macros. Other rule findings are
+report-only; no unsafe edits are implemented.
