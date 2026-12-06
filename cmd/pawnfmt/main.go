@@ -38,6 +38,7 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	write := flags.Bool("write", false, "replace changed files atomically")
 	check := flags.Bool("check", false, "print paths that need formatting and exit 1 if any differ")
 	diff := flags.Bool("diff", false, "print a unified diff without writing files")
+	style := flags.String("style", "default", "base style preset: default or stock-tabs")
 	indent := flags.String("indent", "spaces", "indent style: spaces or tabs")
 	width := flags.Int("width", 4, "number of spaces per indent level (1–16)")
 	braces := flags.String("braces", "preserve", "inline brace style: preserve or space")
@@ -82,11 +83,23 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	default:
 		return fail(fmt.Errorf("unknown escape mode %q", *escape))
 	}
-	opts := pawnfmt.Options{
-		Indent: pawnfmt.IndentStyle(*indent), Width: *width, Braces: pawnfmt.BraceStyle(*braces),
-		Parse: syntax.ParseOptions{Options: syntax.Options{InitialEscape: escapeByte}, StrictSemicolons: *strict},
+	opts, err := pawnfmt.Preset(*style)
+	if err != nil {
+		return fail(err)
 	}
-	if *width < 1 || *width > 16 {
+	opts.Parse = syntax.ParseOptions{Options: syntax.Options{InitialEscape: escapeByte}, StrictSemicolons: *strict}
+	// Explicit formatting flags override the preset regardless of argument order.
+	flags.Visit(func(f *flag.Flag) {
+		switch f.Name {
+		case "indent":
+			opts.Indent = pawnfmt.IndentStyle(*indent)
+		case "width":
+			opts.Width = *width
+		case "braces":
+			opts.Braces = pawnfmt.BraceStyle(*braces)
+		}
+	})
+	if opts.Width < 1 || opts.Width > 16 {
 		return fail(errors.New("width must be from 1 to 16"))
 	}
 	// Validate options even for an empty selection.

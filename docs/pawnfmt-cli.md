@@ -5,7 +5,7 @@ into your Go binary directory with `go install ./cmd/pawnfmt`.
 
 ```sh
 pawnfmt < plugin.sma > formatted.sma
-pawnfmt --indent=tabs plugin.sma
+pawnfmt --style=stock-tabs plugin.sma
 pawnfmt --diff scripting/
 pawnfmt --check scripting/
 pawnfmt --write --width=2 --braces=space plugin.sma include/
@@ -49,8 +49,24 @@ workspace. WASI Preview 1 supports the read-only modes but not `--write`,
 since it cannot preserve file permissions. Ownership, extended attributes and hard-link identity are not
 copied. Review with `--diff` first when formatting a large tree.
 
-Formatting uses the [conservative core](pawnfmt-core.md). `--indent=spaces`
-and `--width=4` are defaults; `--indent=tabs` writes one tab per level.
-`--braces=space` adds space before eligible inline opening braces without
-changing which physical line they occupy. Use `--escape=backslash` or
-`--strict-semicolons` to match non-default compiler invocations.
+## Styles
+
+| Preset | Indentation | Opening braces |
+| --- | --- | --- |
+| `default` (when `--style` is omitted) | Four spaces per level | Keep existing spacing and physical lines |
+| `stock-tabs` | One literal tab per level | Keep existing spacing and physical lines |
+
+`stock-tabs` matches the indentation seen in the pinned stock [Admin
+Base](https://github.com/alliedmodders/amxmodx/blob/edfa842d75d261bce362d40642a8c9731f75529e/plugins/admin.sma#L42-L60)
+and [Next Map](https://github.com/alliedmodders/amxmodx/blob/edfa842d75d261bce362d40642a8c9731f75529e/plugins/nextmap.sma#L37-L47)
+plugins. It does not enforce brace placement, semicolons or naming. There
+is no official HLDS.run preset in this version. Choosing a preset is
+explicit; filenames, paths and source text do not select a style.
+
+Explicit `--indent`, `--width` and `--braces` options override the selected
+preset in either argument order. `--width` sets the number of spaces per
+level, not the display width of tabs. `--braces=space` adds space before
+eligible inline opening braces without moving them. Use
+`--escape=backslash` or `--strict-semicolons` to match non-default compiler
+invocations; style presets do not change dialect options. All presets use
+the same [conservative formatter](pawnfmt-core.md) and safety checks.
