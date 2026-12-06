@@ -414,6 +414,11 @@ func runCompiler(t *testing.T, compiler, dir string, args []string) result {
 	if err != nil {
 		if exit, ok := err.(*exec.ExitError); ok {
 			code = exit.ExitCode()
+			if code < 0 {
+				// On Unix, -1 loses the signal from the process status.
+				// Continue collecting artifacts for the differential report.
+				t.Errorf("%s %q: abnormal compiler termination: %s", compiler, args, exit.ProcessState)
+			}
 		} else {
 			t.Fatal(err)
 		}
