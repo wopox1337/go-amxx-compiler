@@ -78,10 +78,10 @@ func validRuleID(id RuleID) bool {
 	return true
 }
 
-// New registers the built-in demonstration rule and any extra rules.
+// New registers the built-in rules and any extra rules.
 func New(config Config, extra ...Rule) (*Engine, error) {
 	e := &Engine{ruleIDs: map[RuleID]bool{}}
-	e.rules = append([]Rule{{ID: TODOComment, Default: Off, Check: checkTODO}}, extra...)
+	e.rules = append(append([]Rule{{ID: TODOComment, Default: Off, Check: checkTODO}}, languageRules()...), extra...)
 	for _, r := range e.rules {
 		if !validRuleID(r.ID) || strings.HasPrefix(string(r.ID), "pawnlint.") ||
 			!r.Default.valid() || r.Check == nil {
@@ -166,6 +166,7 @@ func (e *Engine) Analyze(files ...File) ([]Finding, error) {
 		}
 		tree := syntax.Parse(f.Path, f.Source, f.Options)
 		c := newContext(&tree)
+		c.prepareLanguage(f.Options, severity)
 		c.readSuppressions(e.ruleIDs, &out)
 		for _, r := range e.rules {
 			if severity[r.ID] == Off {
@@ -194,6 +195,7 @@ func compareFindings(a, b Finding) int {
 // only during the call to Rule.Check. This is raw syntax, not semantic proof.
 type Context struct {
 	Tree     *syntax.Tree
+	language *languageFacts
 	excluded []syntax.Span
 	muted    map[int]map[RuleID]bool
 	rule     RuleID

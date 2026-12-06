@@ -1,0 +1,8 @@
+{
+  "rules": {
+    "scope.unused-private-stock": "info",
+    "scope.parameter-shadows-function": "warning",
+    "flow.unreachable-after-branch": "error",
+    "tags.repeated-cast": "info"
+  }
+}
