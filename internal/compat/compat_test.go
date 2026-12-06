@@ -305,6 +305,33 @@ public after_disable() { new last_suppressed; return 0; }
 	}
 }
 
+func TestRuntimeProbeArtifacts(t *testing.T) {
+	compiler := buildCompiler(t)
+	source, err := os.ReadFile(filepath.Join("testdata", "vm_probe.sma"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, mode := range []string{"-d0", "-d1", "-d2", "-d3", "-C+"} {
+		t.Run(mode, func(t *testing.T) {
+			dir := t.TempDir()
+			writeFile(t, filepath.Join(dir, "source.sma"), string(source))
+			got := runCompiler(t, compiler, dir, []string{"source.sma", "-oresult", "-E", mode})
+			if got.exit != 0 {
+				t.Fatalf("exit %d, want success\n%s", got.exit, got.stdout)
+			}
+			_, image := decodePlugin(t, got.files["result.amxx"])
+			flags := binary.LittleEndian.Uint16(image[8:10])
+			if flags&2 != 0 {
+				if end := debugEnd(t, image); end != len(image) {
+					t.Errorf("debug records end at %d, image has %d bytes", end, len(image))
+				}
+			} else if mode == "-d2" || mode == "-d3" {
+				t.Error("missing debug tables")
+			}
+		})
+	}
+}
+
 func TestIncludeBesideExecutable(t *testing.T) {
 	binaryPath := buildCompiler(t)
 	root := t.TempDir()

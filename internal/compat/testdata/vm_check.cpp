@@ -46,6 +46,10 @@ int main(int argc, char **argv) {
     {"pawn_logic", 1, 11},
     {"pawn_shadow", 0, 29},
     {"pawn_global", 0, 11},
+    {"pawn_state", 5, 8},
+    {"pawn_float", 0, 0x40480000},
+    {"pawn_float", 1, 0x3f800000},
+    {"pawn_operator", 3, 5},
   };
   for (const auto &probe : cases) {
     int index = 0;

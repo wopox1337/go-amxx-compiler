@@ -79,7 +79,7 @@ jobs:
           exec node --no-warnings "$AMXX_WASI_LAUNCHER" "$AMXX_WASI_BINARY" "$@"
           EOF
           chmod +x "$AMXX_GO_COMPILER"
-          go test -run '^(TestCompiler|TestCompilerOutputPaths|TestDiagnosticFormats|TestPawnRegression|TestWarningPragmas|TestUpstreamCorpus)$' -count=1 -parallel 2 ./internal/compat
+          go test -run '^(TestCompiler|TestCompilerOutputPaths|TestDiagnosticFormats|TestPawnRegression|TestWarningPragmas|TestRuntimeProbeArtifacts|TestUpstreamCorpus)$' -count=1 -parallel 2 ./internal/compat
           scripts/check-vm.sh "$AMXX_UPSTREAM" "$AMXX_GO_COMPILER"
       - name: Execute the plugin in the original AMX VM
         run: scripts/check-vm.sh "$RUNNER_TEMP/amxx-upstream" "$RUNNER_TEMP/amxxpc"

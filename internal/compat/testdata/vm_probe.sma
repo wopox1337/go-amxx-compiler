@@ -40,3 +40,39 @@ public pawn_shadow(addend) {
 public pawn_global(addend) {
     return Limit + addend;
 }
+
+public pawn_step() <motor:ready> {
+    state motor:running;
+    return 1;
+}
+
+public pawn_step() <motor:running> {
+    return 2;
+}
+
+public pawn_step() <> {
+    return 0;
+}
+
+public pawn_state(addend) {
+    state motor:ready;
+    return pawn_step() + pawn_step() + addend;
+}
+
+#pragma rational Float
+
+public Float:pawn_float(value) {
+    if (value) {
+        return 1.0;
+    }
+    return 3.125;
+}
+
+ProbeValue:operator+(ProbeValue:a, ProbeValue:b) {
+    return ProbeValue:(_:a + _:b);
+}
+
+public pawn_operator(increment) {
+    new ProbeValue:value = ProbeValue:2;
+    return _:(value + ProbeValue:increment);
+}
