@@ -156,7 +156,7 @@ func TestPinnedAMXXPlaygroundArchive(t *testing.T) {
 	for name, text := range src {
 		c.Headers = append(c.Headers, header(name, text))
 	}
-	got, err := Build(c, Options{Roots: []string{"amxmodx.inc", "sockets.inc"}})
+	got, err := Build(c, Options{Roots: []string{"amxmodx.inc", "sockets.inc", "lang.inc"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -173,13 +173,17 @@ func TestPinnedAMXXPlaygroundArchive(t *testing.T) {
 		{"md5", pawn.Native, "amxmodx.inc", true},
 		{"socket_change", pawn.Native, "sockets.inc", true},
 		{"socket_is_readable", pawn.Native, "sockets.inc", false},
+		{"LookupLangKey", pawn.Native, "lang.inc", false},
 	} {
 		d, ok := m[w.name]
 		if !ok || d.Kind != w.kind || d.Path != w.file || (d.Deprecated != nil) != w.deprecated {
 			t.Errorf("%s: got %+v, present=%t (catalog %d declarations, %d gaps)", w.name, d, ok, len(got.Declarations), len(got.IncludeGaps))
 		}
 	}
-	t.Logf("%d source declarations, %d include gaps", len(got.Declarations), len(got.IncludeGaps))
+	if got := m["LookupLangKey"].Signature; got != "native LookupLangKey(Output[], OutputSize, const Key[], const &id);" {
+		t.Errorf("reference parameter was not recovered exactly: %q", got)
+	}
+	checkInventory(t, c, 66, 1266, 75, 12)
 }
 
 func TestPinnedReAPIIncludes(t *testing.T) {
@@ -189,9 +193,15 @@ func TestPinnedReAPIIncludes(t *testing.T) {
 	}
 	s := Snapshot{SDK: "reapi-5.29.0.358", Revision: "1c448d06e8c1cebaea061d6b81b94e85f6262649"}
 	for name, h := range map[string]string{
-		"reapi.inc":         "b704a522cf4fef7d1d2885c453f541d40dcb11b34d40c8847a72dbe5712379f1",
-		"reapi_engine.inc":  "193238175a53206928d8b60d3c36c85bf82f3e09fcae1a564284cbc22a48f610",
-		"reapi_gamedll.inc": "aba4fd8ffb97d040354b4a3d6e0c2f76a09e418aa4fe743775e080405568aed5",
+		"cssdk_const.inc":         "88bfe602a7c01414436f49c8e38e6b6d82dea62fd398c4e9ba9bde94eedf3041",
+		"reapi.inc":               "b704a522cf4fef7d1d2885c453f541d40dcb11b34d40c8847a72dbe5712379f1",
+		"reapi_engine.inc":        "193238175a53206928d8b60d3c36c85bf82f3e09fcae1a564284cbc22a48f610",
+		"reapi_engine_const.inc":  "5e5350230d96823153113dfb35ffdbcfbe7065561f56396b6a6cd5f940c0332d",
+		"reapi_gamedll.inc":       "aba4fd8ffb97d040354b4a3d6e0c2f76a09e418aa4fe743775e080405568aed5",
+		"reapi_gamedll_const.inc": "94db9c8c32799e05e43c07eb92434e42db7450e6a3ff1ccc363e77fbb552ab66",
+		"reapi_rechecker.inc":     "5936efcaa1e80d69235ba942bd357ec60cba2ee460886a665fda84224eb8c177",
+		"reapi_reunion.inc":       "0622b6a0365e33c4399dba6d90791748c6e8a6c11be61fc7794fc3de582b15d2",
+		"reapi_vtc.inc":           "ff03d8612961065584745004bd0ba570669ebcf4139c8ac4a58f6010739f71a3",
 	} {
 		src, err := os.ReadFile(filepath.Join(root, name))
 		if err != nil {
@@ -212,7 +222,7 @@ func TestPinnedReAPIIncludes(t *testing.T) {
 			t.Errorf("%s: %+v", k, d)
 		}
 	}
-	t.Logf("%d source declarations, %d include gaps", len(got.Declarations), len(got.IncludeGaps))
+	checkInventory(t, s, 9, 185, 2, 0)
 }
 
 func TestLookupOrderAndSDKRevisions(t *testing.T) {
@@ -235,5 +245,70 @@ func TestLookupOrderAndSDKRevisions(t *testing.T) {
 	if err != nil || v2.Revision != "v2" || byName(v2)["cwd_priority"].Signature != "native cwd_priority(v2, other);" ||
 		v1.Revision != "v1" || byName(v1)["cwd_priority"].Signature != "native cwd_priority(v1);" {
 		t.Fatalf("v1: %+v; v2: %+v; %v", v1, v2, err)
+	}
+}
+
+func TestLayeredCustomCatalog(t *testing.T) {
+	s := Snapshot{SDK: "amxx+third-party", Revision: "workspace-v2", Headers: []Header{
+		header("app/main.inc", "#include <amxmodx>\n#include \"bridge\"\n"),
+		header("sdk/amxx/amxmodx.inc", "#if defined SDK_INCLUDE_GUARD\n#endinput\n#endif\n#define SDK_INCLUDE_GUARD\nforward plugin_init();\n"),
+		header("app/bridge.inc", "#include <reapi>\n#include \"private/api\"\n"),
+		header("sdk/reapi/reapi.inc", "#include \"reapi_version\"\n#pragma deprecated Use modern_api()\nnative old_api();\n"),
+		header("sdk/reapi/reapi_version.inc", "#define REAPI_VERSION_NUM 529\n"),
+		header("sdk/amxx/reapi.p", "native wrong_sdk();\n"),
+		header("app/private/api.pawn", "#if REAPI_VERSION_NUM >= 529\nnative custom_new();\n#else\nnative custom_old();\n#endif\n"),
+	}}
+	o := Options{Roots: []string{"app/main.inc"}, IncludeDirs: []string{"sdk/reapi", "sdk/amxx"}}
+	got, err := Build(s, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := byName(got)
+	if len(got.Declarations) != 3 || len(got.IncludeGaps) != 0 ||
+		d["plugin_init"].Availability != Conditional || d["old_api"].Deprecated == nil ||
+		d["old_api"].Path != "sdk/reapi/reapi.inc" || d["custom_new"].Path != "app/private/api.pawn" {
+		t.Fatalf("unexpected catalog without initial guard evidence: %+v", got)
+	}
+	o.Conditions.Absent = map[string]bool{"SDK_INCLUDE_GUARD": true}
+	got, err = Build(s, o)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d = byName(got)
+	if len(got.Declarations) != 3 || len(got.IncludeGaps) != 0 || d["plugin_init"].Availability != Observed ||
+		d["custom_new"].Availability != Observed || d["old_api"].Availability != Observed {
+		t.Fatalf("unexpected catalog with initial guard evidence: %+v", got)
+	}
+}
+
+// The pinned fixture census analyzes every header as its own root and counts
+// declarations in that header only, independent of resolution in other roots.
+func checkInventory(t *testing.T, s Snapshot, headers, natives, forwards, deprecated int) {
+	t.Helper()
+	var nativeCount, forwardCount, deprecatedCount int
+	for _, h := range s.Headers {
+		c, err := Build(s, Options{Roots: []string{h.Path}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range c.Declarations {
+			if d.Path != h.Path {
+				continue
+			}
+			switch d.Kind {
+			case pawn.Native:
+				nativeCount++
+			case pawn.Forward:
+				forwardCount++
+			}
+			if d.Deprecated != nil {
+				deprecatedCount++
+			}
+		}
+	}
+	got := [4]int{len(s.Headers), nativeCount, forwardCount, deprecatedCount}
+	want := [4]int{headers, natives, forwards, deprecated}
+	if got != want {
+		t.Errorf("header, native, forward, annotated counts = %v; want %v", got, want)
 	}
 }

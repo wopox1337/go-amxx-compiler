@@ -153,8 +153,11 @@ func (p *cstParser) variables() parsed {
 func (p *cstParser) declarator(kind NodeKind, soft bool) parsed {
 	lo := p.sig()
 	var children []parsed
-	p.eat("&")
-	p.eat("const")
+	referenceFirst := p.eat("&")
+	if p.eat("const") && kind == ParameterNode && !referenceFirst {
+		// Stock lang.inc uses const &id for a read-only reference.
+		p.eat("&")
+	}
 	if p.at() == "{" && soft {
 		// Tagged variadic/formal parameters: {Float,_}:...
 		children = append(children, p.collection("{", "}", InitializerNode))

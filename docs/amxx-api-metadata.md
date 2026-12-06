@@ -44,8 +44,17 @@ accepts the stock AMX Mod X 1.10.0.5490 Playground `includes.json.gz` through
 `AMXX_METADATA_SDK_GZIP` and verifies the archive digest before indexing.
 A second accepts `AMXX_METADATA_REAPI_INCLUDES`, the public include directory
 from ReAPI 5.29.0.358 commit `1c448d06e8c1cebaea061d6b81b94e85f6262649`;
-it verifies each selected header independently. Neither fixture is copied
+it verifies each of the nine upstream include files independently. The pinned
+per-header census checks 1,266 natives, 75 forwards and 12 explicit deprecations
+in 66 stock headers, and 185 natives and 2 forwards in the nine ReAPI headers.
+These are raw declaration counts, not counts of loaded or available APIs.
+Neither fixture is copied
 into this repository and the tests never fetch them.
 
-This is the source indexing slice. Wiring calls to SDK symbols and applying
-deprecation/compatibility judgments in the linter are separate steps.
+The catalog can load SDK and project headers from the same pinned logical
+workspace, using caller-provided include-directory order. The layered test
+covers a local include that pulls in a ReAPI-like SDK header, uses its version
+macro and selects a project declaration. The linter can separately diagnose
+an exact deprecated native binding in the proof-checked stock AMX Mod X
+SDK; see [the linter source model](pawnlint-core.md). The catalog itself
+does not enable compiler, ReAPI or custom-workspace lint diagnostics.

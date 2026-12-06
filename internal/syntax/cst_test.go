@@ -220,3 +220,20 @@ func TestCSTUpstreamSDK(t *testing.T) {
 	}
 	t.Logf("%d scripts and %d includes preserved byte-for-byte; %d files had parser recovery diagnostics", scripts, includes, recovered)
 }
+
+func TestCSTConstReferenceParameter(t *testing.T) {
+	s := []byte("native stock_probe(const &id, &other);\nforward state_changed(const &Float:time);\n")
+	tree := Parse("stock-reference.inc", s, ParseOptions{})
+	c := checkTree(t, s, tree)
+	if len(tree.Diagnostics) != 0 || c[FunctionNode] != 2 || c[ParameterNode] != 3 {
+		t.Fatalf("reference parameter recovery: %+v; counts: %v", tree.Diagnostics, c)
+	}
+	for _, src := range []string{"native bad(const &&id);\n", "native bad(const & &id);\n"} {
+		b := []byte(src)
+		tree := Parse("invalid.inc", b, ParseOptions{})
+		checkTree(t, b, tree)
+		if len(tree.Diagnostics) == 0 {
+			t.Fatalf("expected diagnostics for %q", src)
+		}
+	}
+}
