@@ -27,6 +27,7 @@ locally with `scripts/package.sh v0.2.0 dist`.
 
 The WASI build provides `amxxpc.wasm`. The native archives also include
 `compile` and its terminal UI. Use the same SDK include files with both builds.
+The bundled launcher in `v0.2.0` uses Node.js 20 or later.
 
 ```sh
 GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -o amxxpc.wasm ./cmd/amxxpc
@@ -152,5 +153,17 @@ uses independent processes for cancellation and to keep those effects local.
 To compare batch behavior, set `AMXX_BATCH_REFERENCE` to the upstream
 `plugins/compile.sh` on Unix or `compiler/compile/compile.exe` on Windows and
 run `go test -run TestBatchAgainstReference -count=1 ./internal/compat`.
+
+## Test coverage
+
+Generate a statement coverage profile for unit tests and the `amxxpc` and
+`compile` subprocesses. Set `AMXX_REFERENCE`, `AMXX_UPSTREAM`, and
+`AMXX_BATCH_REFERENCE` as above to include the differential tests in the run.
+
+```sh
+scripts/coverage.sh /tmp/amxx.cover
+go tool cover -html=/tmp/amxx.cover
+go test ./internal/amxx -run '^$' -fuzz '^FuzzWritePlugin$' -fuzztime=15s
+```
 
 See [LICENSE](LICENSE) and [NOTICE](NOTICE) for licensing and upstream attribution.

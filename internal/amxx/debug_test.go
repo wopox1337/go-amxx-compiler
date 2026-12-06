@@ -3,6 +3,7 @@ package amxx
 import (
 	"bytes"
 	"encoding/hex"
+	"math"
 	"testing"
 )
 
@@ -32,5 +33,18 @@ func TestDebugInfoMatchesReferenceTables(t *testing.T) {
 	}
 	if !bytes.Equal(got, want) {
 		t.Fatalf("debug chunk = %x, want %x", got, want)
+	}
+}
+
+func TestDebugInfoRejectsInvalidPadding(t *testing.T) {
+	for _, symbols := range [][]DebugSymbol{
+		{{LegacyPadding: -1}},
+		{{LegacyPadding: math.MaxInt32}},
+		{{LegacyPadding: math.MaxInt32}, {LegacyPadding: 1}},
+	} {
+		debug := DebugInfo{Symbols: symbols}
+		if data, err := debug.MarshalBinary(); err == nil || data != nil {
+			t.Errorf("symbols with invalid padding produced %d bytes and error %v", len(data), err)
+		}
 	}
 }

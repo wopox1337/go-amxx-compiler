@@ -36,17 +36,33 @@ int main(int argc, char **argv) {
     fprintf(stderr, "amx_Register: %d\n", err);
     return 8;
   }
-  int index = 0;
-  if (int err = amx_FindPublic(&vm, "pawn_probe", &index)) {
-    fprintf(stderr, "amx_FindPublic: %d\n", err);
-    return 8;
-  }
-  cell result = 0;
-  int err = amx_Exec(&vm, &result, index);
-  if (err || result != 29) {
-    fprintf(stderr, "amx_Exec: %d, result: %d\n", err, result);
-    return 9;
+  const struct { const char *name; cell input; cell expected; } cases[] = {
+    {"pawn_probe", 8, 29},
+    {"pawn_arrays", 5, 32},
+    {"pawn_switch", 6, 106},
+    {"pawn_switch", 9, 209},
+    {"pawn_switch", 7, -7},
+    {"pawn_logic", 0, 0},
+    {"pawn_logic", 1, 11},
+  };
+  for (const auto &probe : cases) {
+    int index = 0;
+    if (int err = amx_FindPublic(&vm, probe.name, &index)) {
+      fprintf(stderr, "amx_FindPublic(%s): %d\n", probe.name, err);
+      return 8;
+    }
+    if (int err = amx_Push(&vm, probe.input)) {
+      fprintf(stderr, "amx_Push(%s): %d\n", probe.name, err);
+      return 9;
+    }
+    cell result = 0;
+    int err = amx_Exec(&vm, &result, index);
+    if (err || result != probe.expected) {
+      fprintf(stderr, "%s(%d): status %d, result %d, expected %d\n",
+              probe.name, probe.input, err, result, probe.expected);
+      return 10;
+    }
+    printf("AMX VM executed %s(%d) and returned %d\n", probe.name, probe.input, result);
   }
   amx_Cleanup(&vm);
-  printf("AMX VM executed pawn_probe and returned %d\n", result);
 }
