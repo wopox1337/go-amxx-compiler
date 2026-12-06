@@ -169,21 +169,25 @@ func (e *Engine) Analyze(files ...File) ([]Finding, error) {
 		c := newContext(&tree)
 		c.prepareLanguage(f.Options, severity)
 		c.readSuppressions(e.ruleIDs, &out)
-		var stockFlow *Context
-		if c.language == nil && severity[UnreachableAfterBranch] != Off && verifiedStockFlow(&tree, f.Options, f.StockIncludes) {
-			proved := newContextWithResolvedModes(&tree, true)
-			proved.language = &languageFacts{stockFlow: true}
-			var ignored []Finding
-			proved.readSuppressions(e.ruleIDs, &ignored)
-			stockFlow = &proved
+		var stock *Context
+		wantStockSymbols := severity[DeprecatedNative] != Off && stockBindingsEligible(&tree, f.StockIncludes)
+		wantStockFlow := c.language == nil && severity[UnreachableAfterBranch] != Off
+		if wantStockSymbols || wantStockFlow {
+			if verified, model := stockLintFacts(&tree, f.Options, f.StockIncludes, wantStockSymbols); verified {
+				proved := newContextWithResolvedModes(&tree, true)
+				proved.language = &languageFacts{stockFlow: true, stockSymbols: model}
+				var ignored []Finding
+				proved.readSuppressions(e.ruleIDs, &ignored)
+				stock = &proved
+			}
 		}
 		for _, r := range e.rules {
 			if severity[r.ID] == Off {
 				continue
 			}
 			ctx := c
-			if r.ID == UnreachableAfterBranch && stockFlow != nil {
-				ctx = *stockFlow
+			if stock != nil && (r.ID == UnreachableAfterBranch || r.ID == DeprecatedNative) {
+				ctx = *stock
 			}
 			ctx.rule, ctx.severity = r.ID, severity[r.ID]
 			r.Check(&ctx)

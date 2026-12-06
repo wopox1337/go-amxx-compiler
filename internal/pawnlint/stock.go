@@ -21,6 +21,9 @@ type StockIncludes struct {
 	SDK              string
 	NoImplicitPrefix bool
 	ReadResolved     func(name string) ([]byte, bool)
+	// NoExternalSymbols additionally asserts no command-line or injected
+	// preprocessor symbols. Required for SDK symbol binding, not stock flow.
+	NoExternalSymbols bool
 }
 
 func verifiedStockFlow(root *syntax.Tree, opts syntax.ParseOptions, sdk *StockIncludes) bool {

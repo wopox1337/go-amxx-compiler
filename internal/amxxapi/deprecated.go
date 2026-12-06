@@ -64,3 +64,41 @@ func adjacent(src string, end, start int) bool {
 	gap := src[end:start]
 	return strings.TrimSpace(gap) == "" && strings.Count(gap, "\n") <= 1
 }
+
+// NativeDeprecation returns the source annotation on a native's exact bound
+// declaration in a translation-unit analysis. The caller must establish that
+// the symbol is visible and the preprocessor inputs are known; this helper does
+// not resolve a name or claim its availability by itself.
+func NativeDeprecation(a *pawn.Analysis, id pawn.SymbolID) (Deprecation, bool) {
+	s, ok := a.Declaration(id)
+	if !ok || s.Kind != pawn.Native || s.Location.File <= 0 || int(s.Location.File) > len(a.Files) {
+		return Deprecation{}, false
+	}
+	f := a.Files[s.Location.File-1]
+	var visit func(*pawn.Node) *Deprecation
+	visit = func(n *pawn.Node) *Deprecation {
+		if n == nil || n.Location.Start > s.Location.Start || n.Location.End < s.Location.End {
+			return nil
+		}
+		if n.Kind == pawn.NodeFunction {
+			for _, declared := range n.Symbols {
+				if declared == id && clean(f, n.Location.Span) {
+					return deprecated(f, n.Location.Start)
+				}
+			}
+			return nil
+		}
+		if n.Kind == pawn.NodeFile || n.Kind == pawn.NodeConditional || n.Kind == pawn.NodeBranch {
+			for _, child := range n.Children {
+				if d := visit(child); d != nil {
+					return d
+				}
+			}
+		}
+		return nil
+	}
+	if d := visit(f.AST); d != nil {
+		return *d, true
+	}
+	return Deprecation{}, false
+}

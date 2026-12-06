@@ -13,6 +13,7 @@ const (
 	UnusedPrivateStock       RuleID = "scope.unused-private-stock"
 	ParameterShadowsFunction RuleID = "scope.parameter-shadows-function"
 	UnreachableAfterBranch   RuleID = "flow.unreachable-after-branch"
+	DeprecatedNative         RuleID = "amxx.deprecated-native"
 	RepeatedTagCast          RuleID = "tags.repeated-cast"
 )
 
@@ -22,14 +23,16 @@ func languageRules() []Rule {
 		{ParameterShadowsFunction, Off, checkParameterShadow},
 		{UnreachableAfterBranch, Off, checkUnreachableAfterBranch},
 		{RepeatedTagCast, Off, checkRepeatedTagCast},
+		{DeprecatedNative, Off, checkDeprecatedNative},
 	}
 }
 
 // Shared per-input facts are built only when one of the opt-in rules needs
 // them. Checks cannot mutate the source or run a compiler.
 type languageFacts struct {
-	symbols   *pawn.Analysis
-	stockFlow bool
+	symbols      *pawn.Analysis
+	stockSymbols *pawn.Analysis
+	stockFlow    bool
 }
 
 func (c *Context) prepareLanguage(opts syntax.ParseOptions, severity map[RuleID]Severity) {

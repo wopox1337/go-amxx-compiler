@@ -1,6 +1,6 @@
 # pawnlint core
 
-The core applies rules to a raw Pawn concrete syntax tree. It is an internal Go package for the future CLI/editor integrations, not a new command in this change. It makes no compiler changes and does not search the filesystem, expand macros, resolve includes or evaluate preprocessor branches.
+The core applies rules to a raw Pawn concrete syntax tree. It is an internal Go package for the future CLI/editor integrations, not a new command in this change. It does not change the compiler or read files from disk. Its raw rules do not expand macros or guess which preprocessor branches run. An embedder can separately provide exact stock SDK include evidence for a small subset of rules.
 
 ## Configuration
 
@@ -45,6 +45,7 @@ Provide comma-separated rule IDs and a nonempty reason after `--`. The suppressi
 | `scope.unused-private-stock` | A `static stock` function without any source reference in a self-contained `.sma`. Ordinary unused declarations (compiler warnings 203/204) and reusable stocks in includes are not reported. |
 | `scope.parameter-shadows-function` | A parameter whose spelling hides a unique, known file-scope function. Ordinary variable shadowing is left to compiler warning 219. |
 | `flow.unreachable-after-branch` | The statement after a simple two-arm `if` when one arm returns and the other exits. Direct returns and two branches that both return remain the compiler's warning 225. Functions containing labels or `goto` are excluded. |
+| `amxx.deprecated-native` | A call bound to an explicitly deprecated native in a byte-verified stock SDK. Requires the opt-in evidence below. |
 | `tags.repeated-cast` | Two consecutive casts to the same resolved source tag, such as `Badge:Badge:value`. This is not a compiler tag mismatch. |
 
 All are off by default. Enable them by ID in project configuration or an
@@ -58,14 +59,16 @@ The existing comment rule is independent of these semantic gates.
 
 ## Optional stock SDK include evidence
 
-An embedder can attach `File.StockIncludes` to enable the narrow
-`flow.unreachable-after-branch` check in a file with known includes:
+An embedder can attach `File.StockIncludes` to enable
+`flow.unreachable-after-branch` and `amxx.deprecated-native` in a file
+with known includes:
 
 ```go
 file.StockIncludes = &pawnlint.StockIncludes{
     SDK:              pawnlint.StockAMXX1105490,
     NoImplicitPrefix: true,
-    ReadResolved:     selectedAngleInclude,
+    ReadResolved:      selectedAngleInclude,
+    NoExternalSymbols: true, // required only for SDK symbol analysis
 }
 ```
 
@@ -84,8 +87,17 @@ recognized. Other byte variants are not considered equivalent. All macro prefixe
 unknown SDK branches. A root prefix collision, altered or missing header,
 quoted/custom dependency, unsupported directive, or late include makes this
 rule decline. It also declines affected procedures with implicit terminators
-or recovered syntax. It does not evaluate arbitrary SDK semantics. No other
-language rule is enabled by this proof.
+or recovered syntax. The deprecation rule additionally needs
+`NoExternalSymbols`: set it only if the compiler receives no extra symbols
+or defines from flags, configuration, or the embedder. It analyzes an entry
+`.sma` up to 32 KiB and warns only when a call has one unambiguous SDK native
+binding and its original declaration has an adjacent deprecation annotation.
+For example, the pinned `<amxmodx>` marks `md5()` deprecated in favor of
+`hash_string()`. The finding points at the callee and includes the annotation,
+without suggesting an automatic rewrite or replacing the compiler's own
+deprecation warning. Unverified include closures, name collisions, conditional
+or macro-generated calls, and incomplete bindings produce no warning. No
+other language rule is enabled by this proof.
 
 This option is an embedding API, not a JSON setting. The CLI and Playground
 do not gain SDK resolution automatically from this change. Check the
@@ -95,4 +107,11 @@ engine fixture with a pinned include directory:
 AMXX_STOCK_INCLUDE_DIR=/path/to/stock/include \
 AMXX_REFERENCE=/path/to/amxxpc \
 go test ./internal/pawnlint -run '^TestStockAMXX1105490Flow$'
+```
+
+To check the native-binding path against the exact browser SDK package:
+
+```sh
+AMXX_METADATA_SDK_GZIP=/path/to/includes.json.gz \
+go test ./internal/pawnlint -run '^TestStockAMXX1105490DeprecatedNative$'
 ```
