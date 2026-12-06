@@ -13,6 +13,7 @@ import (
 	"unsafe"
 
 	"github.com/wopox1337/go-amxx-compiler/internal/console"
+	"github.com/wopox1337/go-amxx-compiler/internal/identity"
 	"golang.org/x/sys/windows"
 )
 
@@ -59,7 +60,8 @@ type ageCache interface {
 
 func (l Legacy) runWindows(ctx context.Context, sources []string, cache ageCache) int {
 	out := console.TextWriter{Writer: l.Stdout}
-	fmt.Fprint(out, "//AMXXPC compile.exe\n// by the AMX Mod X Dev Team\n\n")
+	fmt.Fprint(out, "//AMXXPC compile.exe\n// by the AMX Mod X Dev Team\n")
+	fmt.Fprintf(out, "// %s\n// %s\n// %s\n\n", identity.Name, identity.Copyright, identity.Port)
 	exit := func() int {
 		fmt.Fprint(out, "\nPress enter to exit ...")
 		_, _ = bufio.NewReader(l.Input).ReadString('\n')

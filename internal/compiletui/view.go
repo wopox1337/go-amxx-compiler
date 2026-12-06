@@ -8,6 +8,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/wopox1337/go-amxx-compiler/internal/identity"
 )
 
 var (
@@ -40,7 +41,7 @@ func (m *model) View() tea.View {
 func (m *model) sourcesView() []string {
 	folder := clean(m.options.Directory)
 	lines := []string{
-		titleStyle.Render("AMXX  /  Compile"),
+		titleStyle.Render(identity.Name + "  /  Sources"),
 		folder,
 		fmt.Sprintf("%d of %d selected  ·  %s", m.selectedCount(), len(m.files), modes[m.options.Mode]),
 		"",
@@ -74,7 +75,7 @@ func (m *model) sourcesView() []string {
 }
 
 func (m *model) settingsView() []string {
-	lines := []string{titleStyle.Render("AMXX  /  Compiler options"), ""}
+	lines := []string{titleStyle.Render(identity.Name + "  /  Compiler options"), identity.Copyright + "  ·  Go port"}
 	names := [...]string{
 		"Source directory", "Output directory", "Include directories (; separated)", "Prefix file",
 		"Output format", "Debug and optimization", "Compact encoding", "Warnings as errors", "Extra arguments (one per line)",
@@ -127,7 +128,7 @@ func (m *model) buildView() []string {
 	case m.canceled:
 		state = "Canceled  ·  " + state
 	}
-	lines := []string{titleStyle.Render("AMXX  /  Build log"), state, ""}
+	lines := []string{titleStyle.Render(identity.Name + "  /  Build log"), state, ""}
 	lines = append(lines, strings.Split(m.viewer.View(), "\n")...)
 	return append(lines, "", errorStyle.Render(clean(m.message)), action)
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/wopox1337/go-amxx-compiler/internal/batch"
 	"github.com/wopox1337/go-amxx-compiler/internal/compiletui"
 	"github.com/wopox1337/go-amxx-compiler/internal/driver"
+	"github.com/wopox1337/go-amxx-compiler/internal/identity"
 )
 
 func main() {
@@ -24,8 +25,8 @@ func run(argv []string) int {
 		switch args[0] {
 		case batch.WorkerFlag:
 			return driver.Worker(append([]string{argv[0]}, args[1:]...), os.Stdout)
-		case "--help", "-h":
-			fmt.Print("Usage: compile [file.sma ...]\n       compile --tui [file.sma ...]\n\nWith no files, compile uses the Pawn sources in the current directory.\n--tui opens source selection, build options and the compilation log.\n")
+		case "--help", "-h", "-?":
+			fmt.Print(identity.Banner, "Usage: compile [file.sma ...]\n       compile --tui [file.sma ...]\n\nWith no files, compile uses the Pawn sources in the current directory.\n--tui opens source selection, build options and the compilation log.\n")
 			return 0
 		}
 	}

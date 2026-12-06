@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/wopox1337/go-amxx-compiler/internal/batch"
+	"github.com/wopox1337/go-amxx-compiler/internal/identity"
 )
 
 const batchSource = "public plugin_init() {\n    return 17;\n}\n"
@@ -67,6 +68,10 @@ func TestBatchAgainstReference(t *testing.T) {
 	}
 	want := batchRun(t, refDir, refArgs...)
 	got := batchRun(t, goDir, candidate)
+	if runtime.GOOS == "windows" {
+		header := "// " + identity.Name + "\r\n// " + identity.Copyright + "\r\n// " + identity.Port + "\r\n"
+		got = strings.Replace(got, header, "", 1)
+	}
 	elapsed := regexp.MustCompile(`Compilation Time: [^\r\n]+ sec`)
 	if elapsed.ReplaceAllString(want, "Compilation Time: <elapsed>") != elapsed.ReplaceAllString(got, "Compilation Time: <elapsed>") {
 		t.Fatalf("batch output differs\nwant:\n%s\ngot:\n%s", want, got)

@@ -9,13 +9,8 @@ import (
 
 	"github.com/wopox1337/go-amxx-compiler/internal/console"
 	"github.com/wopox1337/go-amxx-compiler/internal/engine"
+	"github.com/wopox1337/go-amxx-compiler/internal/identity"
 )
-
-const banner = `AMX Mod X Compiler 1.10.0
-Copyright (c) 1997-2006 ITB CompuPhase
-Copyright (c) 2004-2013 AMX Mod X Team
-
-`
 
 const help = `Options:
 	-A<num>   alignment in bytes of the data segment and the stack
@@ -40,7 +35,7 @@ const help = `Options:
 // Legacy runs amxxpc with the original banner, filename lookup and exit status.
 func Legacy(args []string, input io.Reader, stdout io.Writer) int {
 	out := console.TextWriter{Writer: stdout}
-	fmt.Fprint(out, banner)
+	fmt.Fprint(out, identity.Banner)
 	if len(args) < 2 {
 		fmt.Fprint(out, "Usage: <file.sma> [options]\nUse -? or --help to see full options\n\n")
 		waitForKey(input)

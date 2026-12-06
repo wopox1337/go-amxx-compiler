@@ -65,5 +65,21 @@ jobs:
           export AMXX_REFERENCE="$RUNNER_TEMP/amxx-reference/amxxpc"
           export AMXX_BATCH_REFERENCE="$RUNNER_TEMP/amxx-upstream/plugins/compile.sh"
           go test -count=1 ./internal/compat
+      - name: Compare WASI compiler output
+        run: |
+          export AMXX_WASI_BINARY="$RUNNER_TEMP/amxxpc.wasm"
+          export AMXX_WASI_LAUNCHER="$PWD/scripts/run-wasi.mjs"
+          export AMXX_UPSTREAM="$RUNNER_TEMP/amxx-upstream"
+          export AMXX_WASI_SDK="$AMXX_UPSTREAM"
+          export AMXX_REFERENCE="$RUNNER_TEMP/amxx-reference/amxxpc"
+          GOOS=wasip1 GOARCH=wasm go build -o "$AMXX_WASI_BINARY" ./cmd/amxxpc
+          export AMXX_GO_COMPILER="$RUNNER_TEMP/amxxpc-wasi"
+          cat > "$AMXX_GO_COMPILER" <<'EOF'
+          #!/bin/sh
+          exec node --no-warnings "$AMXX_WASI_LAUNCHER" "$AMXX_WASI_BINARY" "$@"
+          EOF
+          chmod +x "$AMXX_GO_COMPILER"
+          go test -run '^(TestCompiler|TestUpstreamCorpus)$' -count=1 ./internal/compat
+          scripts/check-vm.sh "$AMXX_UPSTREAM" "$AMXX_GO_COMPILER"
       - name: Execute the plugin in the original AMX VM
         run: scripts/check-vm.sh "$RUNNER_TEMP/amxx-upstream" "$RUNNER_TEMP/amxxpc"

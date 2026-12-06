@@ -1,13 +1,15 @@
-# AMX Mod X Pawn compiler in Go
+# AMX Mod X Compiler 1.10.0 (Go)
 
-Go implementations of the AMX Mod X Pawn compiler `amxxpc` and its batch frontend `compile`. The comparison baseline
-is AMX Mod X 1.10.0 at
+A Go compatibility copy of AMX Mod X Compiler 1.10.0 and its batch frontend
+`compile`. Copyright (c) 2026 wopox1337. This release preserves the output of
+the original Pawn compiler and gives later compiler changes a fixed reference.
+The comparison baseline is
 [alliedmodders/amxmodx@edfa842](https://github.com/alliedmodders/amxmodx/tree/edfa842d75d261bce362d40642a8c9731f75529e).
 
 ## Build and use
 
 Go 1.26 or later is required. The current build targets Linux and macOS on
-amd64 and arm64, and Windows on amd64.
+amd64 and arm64, Windows on amd64, and WebAssembly via WASI Preview 1.
 
 ```sh
 CGO_ENABLED=0 go build -o bin/ ./cmd/amxxpc ./cmd/compile
@@ -20,6 +22,20 @@ container with 32-bit Pawn cells.
 
 Versioned archives include both executables and license texts. Build them
 locally with `scripts/package.sh v0.2.0 dist`.
+
+## WebAssembly
+
+The WASI build provides `amxxpc.wasm`. The native archives also include
+`compile` and its terminal UI. Use the same SDK include files with both builds.
+
+```sh
+GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -o amxxpc.wasm ./cmd/amxxpc
+node --no-warnings scripts/run-wasi.mjs amxxpc.wasm plugin.sma -iinclude -oplugin.amxx
+```
+
+The launcher preopens the current directory as the guest filesystem root.
+Keep sources and outputs under that directory. Set `AMXX_WASI_SDK` to mount an
+additional SDK directory at its absolute path.
 
 ## Batch compilation
 
@@ -68,7 +84,10 @@ and failed or canceled jobs preserve the existing output.
   parser, code generator, optimizer and assembler. Each invocation owns its
   mutable state, report writers, file streams and diagnostic destination.
   The handwritten callbacks implement these boundaries.
-- `internal/amxx` encodes debug tables and the compressed AMXX container.
+- `internal/amxx` encodes debug tables and the AMXX container.
+  `internal/deflate` implements the original zlib stream in Go, and
+  `internal/ccruntime` provides the C ABI operations used by that translation
+  and the WASI compiler.
 - `internal/compat` compares both command-line programs with the originals
   and checks that every interactive output mode creates the intended artifact.
 
@@ -79,6 +98,7 @@ Regeneration uses the upstream sources, Go, Python 3 and a host C preprocessor.
 git clone https://github.com/alliedmodders/amxmodx.git ../amxx-upstream
 git -C ../amxx-upstream checkout edfa842d75d261bce362d40642a8c9731f75529e
 scripts/generate-engine.sh ../amxx-upstream
+scripts/generate-deflate.sh ../amxx-upstream
 AMXX_MINGW_CC=x86_64-w64-mingw32-clang \
   scripts/generate-engine.sh ../amxx-upstream windows/amd64
 ```
@@ -100,9 +120,10 @@ On Linux amd64, `scripts/check-vm.sh ../amxx-upstream bin/amxxpc` also executes 
 plugin in the original 32-bit AMX virtual machine.
 
 Comparison covers ordinary and compact AMX images, debug records, diagnostics,
-exit codes, and assembler and listing output. The port uses Go's zlib encoder,
-so compressed bytes can differ while the decompressed AMX image is equivalent.
-Debug padding is initialized to zero. The legacy command's output lookup and
+exit codes, and assembler and listing output. The compatibility tests require
+byte-identical AMXX files when the complete AMX images match. Unused debug
+padding is initialized to zero. The original C++ wrapper sometimes filled
+that padding with uninitialized memory. The legacy command's output lookup and
 status for `-a` and `-l` are preserved when no previous output file exists.
 
 Engine entry points retain serialization around compatibility runtime and

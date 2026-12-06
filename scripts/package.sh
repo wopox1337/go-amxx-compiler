@@ -25,6 +25,10 @@ for target in $targets; do
         ./cmd/amxxpc ./cmd/compile >> "$scratch/modules"
 done
 
+CGO_ENABLED=0 GOOS=wasip1 GOARCH=wasm \
+    go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}' \
+    ./cmd/amxxpc >> "$scratch/modules"
+
 notices="$scratch/THIRD-PARTY-NOTICES.txt"
 printf '%s\n\n' 'Go standard library and runtime' > "$notices"
 goroot=$(go env GOROOT)
@@ -33,6 +37,8 @@ if [ -f "$goroot/LICENSE" ]; then
 else
     cat "$goroot/../LICENSE" >> "$notices"
 fi
+printf '\nBundled zlib compressor (translated to Go)\n\n' >> "$notices"
+cat internal/deflate/LICENSE.zlib >> "$notices"
 sort -u "$scratch/modules" | while read -r module version directory; do
     if [ -z "$directory" ]; then
         continue
@@ -63,6 +69,13 @@ for target in $targets; do
         tar -C "$scratch" -czf "$output/$name.tar.gz" amxxpc compile LICENSE NOTICE THIRD-PARTY-NOTICES.txt README.md
     fi
 done
+
+CGO_ENABLED=0 GOOS=wasip1 GOARCH=wasm \
+    go build -trimpath -o "$scratch/amxxpc.wasm" ./cmd/amxxpc
+cp scripts/run-wasi.mjs "$scratch/"
+cp "$scratch/amxxpc.wasm" "$output/amxxpc-$version-wasip1-wasm.wasm"
+tar -C "$scratch" -czf "$output/amxxpc-$version-wasip1-wasm.tar.gz" \
+    amxxpc.wasm run-wasi.mjs LICENSE NOTICE THIRD-PARTY-NOTICES.txt README.md
 
 cd "$output"
 shasum -a 256 amxxpc-"$version"-* > SHA256SUMS

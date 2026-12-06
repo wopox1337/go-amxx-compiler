@@ -14,6 +14,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/wopox1337/go-amxx-compiler/internal/identity"
 )
 
 const source = `#include "numbers.inc"
@@ -184,7 +186,7 @@ func compare(t *testing.T, got, want result) {
 	if got.exit != want.exit {
 		t.Errorf("exit %d, want %d", got.exit, want.exit)
 	}
-	if got.stdout != want.stdout {
+	if stripGoBanner(got.stdout) != want.stdout {
 		t.Errorf("output\ngot:\n%s\nwant:\n%s", got.stdout, want.stdout)
 	}
 	for name, expected := range want.files {
@@ -198,6 +200,9 @@ func compare(t *testing.T, got, want result) {
 			expectedMeta, expectedImage := decodePlugin(t, expected)
 			if actualMeta != expectedMeta {
 				t.Errorf("metadata %v, want %v", actualMeta, expectedMeta)
+			}
+			if bytes.Equal(actualImage, expectedImage) && !bytes.Equal(actual, expected) {
+				t.Errorf("%s differs byte-for-byte despite identical input to zlib", name)
 			}
 			end := debugEnd(t, expectedImage)
 			for _, b := range actualImage[min(end, len(actualImage)):] {
@@ -223,6 +228,18 @@ func compare(t *testing.T, got, want result) {
 			t.Errorf("unexpected artifact %s", name)
 		}
 	}
+}
+
+// The diagnostics retain upstream wording. The only branding delta is in the
+// front matter with the Go port attribution.
+func stripGoBanner(output string) string {
+	for _, eol := range []string{"\r\n", "\n"} {
+		brand := identity.Copyright + eol + identity.Port + eol
+		if i := strings.Index(output, brand); i >= 0 {
+			return output[:i] + output[i+len(brand):]
+		}
+	}
+	return output
 }
 
 func decodePlugin(t *testing.T, data []byte) ([8]byte, []byte) {
