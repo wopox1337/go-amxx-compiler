@@ -2,6 +2,7 @@
 package driver
 
 import (
+	"context"
 	"fmt"
 	"io"
 
@@ -13,6 +14,9 @@ import (
 const help = `Options:
 	--diagnostics=legacy|rich|json
 	          choose legacy text, source excerpts, or JSON diagnostics
+	--max-source-bytes=<n> --max-input-bytes=<n> --max-source-reads=<n>
+	--max-output-bytes=<n> --timeout=<duration>
+	          configure resource limits (zero disables that limit)
 	-A<num>   alignment in bytes of the data segment and the stack
 	-a        output assembler code
 	-C[+/-]   compact encoding for output file (default=-)
@@ -39,6 +43,11 @@ func Run(args []string, input io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, err)
 		return 2
 	}
+	args, limits, timeout, err := limitArguments(args)
+	if err != nil {
+		fmt.Fprintln(stderr, err)
+		return 2
+	}
 	messages := stdout
 	var report func(engine.Diagnostic)
 	switch format {
@@ -61,7 +70,13 @@ func Run(args []string, input io.Reader, stdout, stderr io.Writer) int {
 		return 0
 	}
 
-	output, err := engine.CompileWithDiagnostics(args, messages, report)
+	ctx := context.Background()
+	if timeout > 0 {
+		deadline, cancel := context.WithTimeout(ctx, timeout)
+		defer cancel()
+		ctx = deadline
+	}
+	output, err := engine.CompileContext(ctx, args, messages, report, limits)
 	if err != nil {
 		fmt.Fprintln(out, err)
 		return 1
