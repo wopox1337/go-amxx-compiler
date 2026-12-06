@@ -8,7 +8,7 @@ if (!modulePath) {
 } else {
   const wasi = new WASI({
     version: "preview1",
-    args: ["compiler.test", "-test.v", "-test.run", "^TestVirtual(Workspace|DeterministicDiagnostics|PathsAndCancellation|AMXXGolden|Reproducible)$"],
+    args: ["compiler.test", "-test.v", "-test.run", "^Test(Virtual(Workspace|DeterministicDiagnostics|PathsAndCancellation|AMXXGolden|Reproducible)|ParallelVirtualInvocations)$"],
     preopens: {},
   });
   const wasm = await WebAssembly.instantiate(await readFile(modulePath), wasi.getImportObject());

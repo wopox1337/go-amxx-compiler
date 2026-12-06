@@ -39,7 +39,7 @@ func setconfig(tls *compilerContext, invokedAs uintptr) {
 }
 
 func compilerString(tls *compilerContext, value string) uintptr {
-	ptr, err := libc.CString(value)
+	ptr, err := libc.CStringFor(tls.TLS, value)
 	if err != nil {
 		error1(tls, 103, 0)
 	}

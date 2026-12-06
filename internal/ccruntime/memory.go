@@ -12,10 +12,11 @@ import (
 )
 
 type TLS struct {
-	stack []frame
-	depth int
-	files map[uintptr]*os.File
-	next  uintptr
+	stack  []frame
+	depth  int
+	files  map[uintptr]*os.File
+	blocks map[uintptr][]byte
+	next   uintptr
 }
 
 type frame struct {
@@ -24,7 +25,7 @@ type frame struct {
 }
 
 func NewTLS() *TLS {
-	return &TLS{files: make(map[uintptr]*os.File)}
+	return &TLS{files: make(map[uintptr]*os.File), blocks: make(map[uintptr][]byte)}
 }
 
 func (t *TLS) Close() {
@@ -32,6 +33,8 @@ func (t *TLS) Close() {
 		_ = file.Close()
 	}
 	clear(t.files)
+	// Release ordinary C allocation roots even on an aborted invocation.
+	clear(t.blocks)
 	t.stack = nil
 	t.depth = 0
 }
@@ -56,7 +59,8 @@ func (t *TLS) Free(size int) {
 	}
 }
 
-var heap = struct {
+// Only allocations without a TLS use the shared registry.
+var sharedHeap = struct {
 	sync.Mutex
 	blocks map[uintptr][]byte
 }{blocks: make(map[uintptr][]byte)}
@@ -83,15 +87,19 @@ func CString(s string) (uintptr, error) {
 	return p, nil
 }
 
-func Xmalloc(_ *TLS, size uint64) uintptr {
+func Xmalloc(t *TLS, size uint64) uintptr {
 	if size > math.MaxInt32 {
 		return 0
 	}
 	data := make([]byte, max(1, int(size)))
 	address := uintptr(unsafe.Pointer(unsafe.SliceData(data)))
-	heap.Lock()
-	heap.blocks[address] = data
-	heap.Unlock()
+	if t != nil {
+		t.blocks[address] = data
+	} else {
+		sharedHeap.Lock()
+		sharedHeap.blocks[address] = data
+		sharedHeap.Unlock()
+	}
 	return address
 }
 
@@ -103,10 +111,21 @@ func Xcalloc(t *TLS, count, size uint64) uintptr {
 	return Xmalloc(t, low)
 }
 
-func Xfree(_ *TLS, address uintptr) {
-	heap.Lock()
-	delete(heap.blocks, address)
-	heap.Unlock()
+func Xfree(t *TLS, address uintptr) {
+	if address == 0 {
+		return
+	}
+	if t != nil {
+		if _, ok := t.blocks[address]; ok {
+			delete(t.blocks, address)
+			return
+		}
+	}
+	// The libc-compatible CString entry point allocates without a TLS, but
+	// generated code may free that pointer from its current invocation.
+	sharedHeap.Lock()
+	delete(sharedHeap.blocks, address)
+	sharedHeap.Unlock()
 }
 
 func Xrealloc(t *TLS, address uintptr, size uint64) uintptr {
@@ -117,14 +136,26 @@ func Xrealloc(t *TLS, address uintptr, size uint64) uintptr {
 		Xfree(t, address)
 		return 0
 	}
-	p := Xmalloc(t, size)
+	if t != nil {
+		if old, ok := t.blocks[address]; ok {
+			p := Xmalloc(t, size)
+			if p == 0 {
+				return 0
+			}
+			copy(t.blocks[p], old)
+			delete(t.blocks, address)
+			return p
+		}
+	}
+	// Preserve ownership when resizing a process-owned C string.
+	p := Xmalloc(nil, size)
 	if p == 0 {
 		return 0
 	}
-	heap.Lock()
-	copy(heap.blocks[p], heap.blocks[address])
-	delete(heap.blocks, address)
-	heap.Unlock()
+	sharedHeap.Lock()
+	copy(sharedHeap.blocks[p], sharedHeap.blocks[address])
+	delete(sharedHeap.blocks, address)
+	sharedHeap.Unlock()
 	return p
 }
 
