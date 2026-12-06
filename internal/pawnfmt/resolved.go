@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/wopox1337/go-amxx-compiler/internal/stockamxx"
 	"github.com/wopox1337/go-amxx-compiler/internal/syntax"
 )
 
@@ -38,7 +39,8 @@ func VerifyIncludes(snapshot IncludeSnapshot) IncludeProof {
 		return IncludeProof{}
 	}
 	for name, digest := range amxx5490Closure {
-		if snapshot.SDKDigests[name] != digest {
+		got := snapshot.SDKDigests[name]
+		if got != digest && (name != "amxmodx_version.inc" || got != stockamxx.PlaygroundVersionSHA256) {
 			return IncludeProof{}
 		}
 	}
