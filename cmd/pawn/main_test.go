@@ -112,3 +112,44 @@ func TestInstalledPawnDoesNotNeedOtherExecutables(t *testing.T) {
 		t.Fatal("pawn build differs from standalone amxxpc")
 	}
 }
+
+func TestCheckReadonlyAndExplicit(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	body := "public plugin_init() {\r\nreturn 1\r\n}\r\n"
+	for name, source := range map[string]string{
+		"a.sma":       body,
+		"b.inc":       "// TODO: check\r\n",
+		"clean.sma":   "public plugin_init() {}\n",
+		"config.json": `{"rules":{"style.todo-comment":"warning"}}`,
+	} {
+		if err := os.WriteFile(name, []byte(source), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	execCheck := func(want int, args ...string) string {
+		t.Helper()
+		var out, errs bytes.Buffer
+		if got := run(append([]string{"check"}, args...), nil, &out, &errs); got != want {
+			t.Fatalf("%v: exit %d, want %d; stdout %q stderr %q", args, got, want, out.String(), errs.String())
+		}
+		return out.String()
+	}
+	out := execCheck(1, "--lint-config", "config.json", "b.inc", "./a.sma", "a.sma")
+	if strings.Count(out, "a.sma: needs formatting") != 1 || !strings.Contains(out, "b.inc:1:") || !strings.Contains(out, "style.todo-comment") {
+		t.Fatalf("unexpected report: %q", out)
+	}
+	if execCheck(0, "clean.sma") != "" || execCheck(0, "b.inc") != "" {
+		t.Fatal("clean or explicitly disabled rule emitted a report")
+	}
+	for _, paths := range [][]string{{}, {"--write", "a.sma"}, {"a.sma", "--fix"}, {"--", "-"}, {"."}, {"../a.sma"}, {filepath.Join(dir, "a.sma")}, {"missing.inc"}} {
+		if out := execCheck(2, paths...); out != "" {
+			t.Fatalf("reported partial results for %v: %q", paths, out)
+		}
+	}
+	got, err := os.ReadFile("a.sma")
+	entries, errRead := os.ReadDir(".")
+	if err != nil || errRead != nil || string(got) != body || len(entries) != 4 {
+		t.Fatalf("check wrote or changed input: %v / %v / %v", err, errRead, entries)
+	}
+}

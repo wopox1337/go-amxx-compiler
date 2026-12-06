@@ -18,6 +18,7 @@ Commands:
   build   Compile a Pawn translation unit (amxxpc arguments)
   fmt     Format Pawn source or check it without writing
   lint    Check Pawn source for findings
+  check   Check formatting and lint together, without writing
 
 Run pawn <command> --help for options.
 `
@@ -46,6 +47,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return driver.Run(compilerArgs, strings.NewReader(""), stdout, stderr)
 	case "fmt":
 		return pawnfmtcli.Run("pawn fmt", args[1:], stdin, stdout, stderr)
+	case "check":
+		return pawnlintcli.Check("pawn check", args[1:], stdout, stderr)
 	case "lint":
 		return pawnlintcli.Run("pawn lint", args[1:], stdin, stdout, stderr)
 	default:
