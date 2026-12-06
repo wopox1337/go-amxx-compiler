@@ -162,6 +162,18 @@ func stockReference(t *testing.T) string {
 	return path
 }
 
+// The stock launcher dlopens amxxpc32.so from the pinned SDK directory.
+// The fixture runs in a temporary working directory, not beside the launcher.
+func stockCompilerCommand(reference string, args ...string) *exec.Cmd {
+	cmd := exec.Command(reference, args...)
+	libraryPath := filepath.Dir(reference)
+	if prior := os.Getenv("LD_LIBRARY_PATH"); prior != "" {
+		libraryPath += string(os.PathListSeparator) + prior
+	}
+	cmd.Env = append(os.Environ(), "LD_LIBRARY_PATH="+libraryPath)
+	return cmd
+}
+
 func compareStockImage(t *testing.T, reference string, original, formatted []byte, opts ...string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -174,7 +186,7 @@ func compareStockImage(t *testing.T, reference string, original, formatted []byt
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 			t.Fatal(err)
 		}
-		cmd := exec.Command(reference, append([]string{"test.sma", "-otest.amxx"}, opts...)...)
+		cmd := stockCompilerCommand(reference, append([]string{"test.sma", "-otest.amxx"}, opts...)...)
 		cmd.Dir = dir
 		log, err := cmd.CombinedOutput()
 		if err != nil {

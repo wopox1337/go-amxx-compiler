@@ -3,9 +3,7 @@ package pawnfmt
 import (
 	"bytes"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 
@@ -87,13 +85,7 @@ func TestProtectedBoundaries(t *testing.T) {
 }
 
 func TestFormattingPreservesStockImage(t *testing.T) {
-	if runtime.GOOS != "linux" {
-		t.Skip("optional pinned Linux stock reference")
-	}
-	ref := os.Getenv("AMXX_REFERENCE")
-	if ref == "" {
-		t.Skip("set AMXX_REFERENCE to the pinned stock compiler")
-	}
+	ref := stockReference(t)
 	dir := t.TempDir()
 	file := filepath.Join(dir, "test.sma")
 	compile := func(data []byte) []byte {
@@ -103,7 +95,7 @@ func TestFormattingPreservesStockImage(t *testing.T) {
 		}
 		output := filepath.Join(dir, "test.amxx")
 		_ = os.Remove(output)
-		cmd := exec.Command(ref, file, "-o"+output, "-d1")
+		cmd := stockCompilerCommand(ref, file, "-o"+output, "-d1")
 		cmd.Dir = dir
 		log, err := cmd.CombinedOutput()
 		if err != nil {
