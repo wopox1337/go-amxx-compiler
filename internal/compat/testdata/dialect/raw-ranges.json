@@ -1,0 +1,13 @@
+{
+  "purpose": "Raw syntax only; not an AMXX compilation fixture.",
+  "sourceHex": "efbbbf61cf800d0a5aff",
+  "partitions": [
+    { "kind": "bom", "start": 0, "end": 3, "hex": "efbbbf" },
+    { "kind": "ascii", "start": 3, "end": 4, "hex": "61" },
+    { "kind": "utf8", "start": 4, "end": 6, "hex": "cf80" },
+    { "kind": "crlf", "start": 6, "end": 8, "hex": "0d0a" },
+    { "kind": "ascii", "start": 8, "end": 9, "hex": "5a" },
+    { "kind": "invalid-utf8-byte", "start": 9, "end": 10, "hex": "ff" }
+  ],
+  "eof": [10, 10]
+}
