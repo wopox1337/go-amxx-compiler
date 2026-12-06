@@ -9,6 +9,7 @@ import (
 
 	"github.com/wopox1337/go-amxx-compiler/internal/driver"
 	"github.com/wopox1337/go-amxx-compiler/internal/pawnfmtcli"
+	"github.com/wopox1337/go-amxx-compiler/internal/pawnlintcli"
 )
 
 const usage = `Usage: pawn <command> [options]
@@ -16,6 +17,7 @@ const usage = `Usage: pawn <command> [options]
 Commands:
   build   Compile a Pawn translation unit (amxxpc arguments)
   fmt     Format Pawn source or check it without writing
+  lint    Check Pawn source for findings
 
 Run pawn <command> --help for options.
 `
@@ -44,6 +46,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return driver.Run(compilerArgs, strings.NewReader(""), stdout, stderr)
 	case "fmt":
 		return pawnfmtcli.Run("pawn fmt", args[1:], stdin, stdout, stderr)
+	case "lint":
+		return pawnlintcli.Run("pawn lint", args[1:], stdin, stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "pawn: unknown command %q\n\n%s", args[0], usage)
 		return 2
