@@ -55568,9 +55568,9 @@ func parserespf(tls *compilerContext, filename uintptr, oname uintptr, ename uin
 		error1(tls, int32(100), libc.VaList(bp+8, filename))
 	} /* error reading input file */
 	/* load the complete file into memory */
-	libc.Xfseek(tls.TLS, fp, 0, int32(SEEK_END))
-	size = libc.Xftell(tls.TLS, fp)
-	libc.Xfseek(tls.TLS, fp, 0, SEEK_SET)
+	seekCompilerInput(tls, fp, 0, int32(SEEK_END))
+	size = int32(tellCompilerInput(tls, fp))
+	seekCompilerInput(tls, fp, 0, SEEK_SET)
 	if v2 = !!(size < libc.Int32FromInt32(__INT_MAX__)); !v2 {
 		failWindowsCompilerAssertion(__ccgo_ts+837, __ccgo_ts+104, uint32(1325))
 	}
@@ -55584,8 +55584,8 @@ func parserespf(tls *compilerContext, filename uintptr, oname uintptr, ename uin
 	 * a single '\n', so the string size may be smaller than the file
 	 * size. */
 	libc.Xmemset(tls.TLS, string1, 0, uint64(size+int32(1)))
-	libc.Xfread(tls.TLS, string1, uint64(1), uint64(size), fp)
-	libc.Xfclose(tls.TLS, fp)
+	readCompilerInput(tls, string1, uint64(size), fp)
+	closeCompilerInput(tls, fp)
 	/* allocate table for option pointers */
 	v1 = libc.Xmalloc(tls.TLS, libc.Uint64FromInt32(MAX_OPTIONS)*libc.Uint64FromInt64(8))
 	argv = v1
@@ -75639,7 +75639,7 @@ func cp_readline(tls *compilerContext, fp uintptr, string1 unsafe.Pointer, size 
 	}
 	_ = v1 || libc.Bool(libc.Int32FromInt32(0) != 0)
 	for {
-		v2 = libc.Xfgetc(tls.TLS, fp)
+		v2 = getCompilerInputByte(tls, fp)
 		c = v2
 		if !(v2 != -int32(1) && count < size-uint64(1)) {
 			break
@@ -75916,7 +75916,7 @@ func cp_set(tls *compilerContext, name uintptr) (r int32) {
 			} /* if */
 		} /* if */
 	} /* while */
-	libc.Xfclose(tls.TLS, fp)
+	closeCompilerInput(tls, fp)
 	return int32(TRUE)
 }
 

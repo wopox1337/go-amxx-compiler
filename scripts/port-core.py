@@ -32,7 +32,54 @@ def route_output(text):
     return text
 
 
-def adapt(text, windows):
+def route_auxiliary_inputs(text, windows):
+    # Old native stream helpers have already been removed. Only these three
+    # translated functions may still own or read an auxiliary C FILE.
+    find_calls = {
+        "parserespf": (
+            ("libc.Xfopen(tls, ", "openCompilerInput(tls, ", 1),
+            ("libc.Xfseek(tls, ", "seekCompilerInput(tls, ", 2),
+            ("libc.Xftell(tls, fp)", "int32(tellCompilerInput(tls, fp))" if windows else "tellCompilerInput(tls, fp)", 1),
+            ("libc.Xfread(tls, string1, uint64(1), ", "readCompilerInput(tls, string1, ", 1),
+            ("libc.Xfclose(tls, ", "closeCompilerInput(tls, ", 1),
+        ),
+        "cp_readline": (("libc.Xfgetc(tls, ", "getCompilerInputByte(tls, ", 1),),
+        "cp_set": (
+            ("libc.Xfopen(tls, ", "openCompilerInput(tls, ", 5),
+            ("libc.Xfclose(tls, ", "closeCompilerInput(tls, ", 1),
+        ),
+    }
+    for name, calls in find_calls.items():
+        def replace_calls(match):
+            body = match[0]
+            for old, replacement, expected in calls:
+                count = body.count(old)
+                if count != expected:
+                    raise ValueError(f"{name}: expected {expected} {old!r} calls, found {count}")
+                body = body.replace(old, replacement)
+            return body
+
+        text, count = re.subn(rf"(?ms)^func {name}\(.*?^}}", replace_calls, text)
+        if count != 1:
+            raise ValueError(f"could not locate {name} for auxiliary input routing")
+    residual = re.search(r"libc\.X(?:fopen|fclose|fseek|ftell|fread|fgetc)\(tls, ", text)
+    if residual:
+        raise ValueError(f"unclassified C FILE call after auxiliary input routing: {residual[0]}")
+    return text
+
+
+def route_codepage_scan(text):
+    start = text.index("func cp_set(")
+    end = text.index("func cp_translate(", start)
+    codepage, count = re.subn(
+        r"libc\.Xsscanf\(tls, ptr, __ccgo_ts\+\d+, libc\.VaList\(bp\+\d+, (bp\+\d+), (bp\+\d+)\)\)",
+        r"scanCompilerCodepageEntry(ptr, \1, \2)", text[start:end])
+    if count != 1:
+        raise ValueError("could not redirect Darwin/Windows codepage integer scanning")
+    return text[:start] + codepage + text[end:]
+
+
+def adapt(text, windows, darwin=False):
     text = text.replace("tls.Longjmp(", "jump(")
     text = text.replace("libc.Xvprintf(tls,", "writeDiagnostic(tls,")
     text = text.replace("libc.Xstrtok(tls,", "pawn_strtok(tls,")
@@ -194,28 +241,24 @@ def adapt(text, windows):
         # modernc's Windows _assert does not print the predicate or location.
         # Keep the fatal failure, but include that context in the Go panic.
         text = text.replace("libc.X_assert(tls, ", "failWindowsCompilerAssertion(")
-        # Windows -D affects subsequent reads without changing the process CWD.
-        if text.count("libc.Xfopen(tls, ") != 6:
-            raise ValueError("unexpected Windows response/codepage file reader count")
-        text = text.replace("libc.Xfopen(tls, ", "openCompilerInput(tls, ")
+        # Windows -D affects config probing without changing the process CWD.
         text = replace_once(text, "libc.Xaccess(tls, ", "accessCompilerInput(tls, ")
-        start = text.index("func cp_set(")
-        end = text.index("func cp_translate(", start)
-        codepage, count = re.subn(
-            r"libc\.Xsscanf\(tls, ptr, __ccgo_ts\+\d+, libc\.VaList\(bp\+\d+, (bp\+\d+), (bp\+\d+)\)\)",
-            r"scanCompilerCodepageEntry(ptr, \1, \2)", text[start:end])
-        if count != 1:
-            raise ValueError("could not redirect Windows codepage integer scanning")
-        text = text[:start] + codepage + text[end:]
         replaced += ("pawn_temp_source", "pawn_strtok", "pawn_notify", "pawn_changedir", "pawn_iswindow")
+    if windows or darwin:
+        # These modernc targets do not support scanf %i for codepage rows.
+        text = route_codepage_scan(text)
     for name in replaced:
         text, count = re.subn(rf"(?ms)^func {name}\(.*?^}}\n\n", "", text)
         if count != 1:
             raise ValueError(f"could not replace {name}")
 
+    # Old native stream helpers still contain FILE calls until their bodies
+    # are removed above. Redirect only the remaining auxiliary reads.
+    text = route_auxiliary_inputs(text, windows)
     return replace_once(text, "delete_dbgstringtable(tls)", "resetDebugInfo(tls)")
 
 
 if __name__ == "__main__":
     path = Path(sys.argv[1])
-    path.write_text(adapt(path.read_text(), path.name.startswith("core_windows_")))
+    path.write_text(adapt(path.read_text(), path.name.startswith("core_windows_"),
+                          path.name.startswith("core_darwin_")))

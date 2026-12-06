@@ -1,6 +1,11 @@
 package engine
 
-import "testing"
+import (
+	"encoding/binary"
+	"testing"
+
+	libc "github.com/wopox1337/go-amxx-compiler/internal/cabi"
+)
 
 func TestParseCodepageEntry(t *testing.T) {
 	for _, tc := range []struct {
@@ -27,5 +32,32 @@ func TestParseCodepageEntry(t *testing.T) {
 		if a != tc.a || b != tc.b || n != tc.n {
 			t.Errorf("%q: got %d,%d (%d), want %d,%d (%d)", tc.row, a, b, n, tc.a, tc.b, tc.n)
 		}
+	}
+}
+
+func TestScanCompilerCodepageEntryRetainsDBCSLead(t *testing.T) {
+	tls := libc.NewTLS()
+	defer tls.Close()
+	slots := tls.Alloc(8)
+	defer tls.Free(8)
+	mem := libc.GoBytes(slots, 8)
+	scan := func(text string) int32 {
+		t.Helper()
+		address, err := libc.CStringFor(tls, text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer libc.Xfree(tls, address)
+		return scanCompilerCodepageEntry(address, slots, slots+4)
+	}
+	binary.LittleEndian.PutUint32(mem[4:], 0xfffe)
+	if n := scan("0x81"); n != 1 || binary.LittleEndian.Uint32(mem) != 0x81 || binary.LittleEndian.Uint32(mem[4:]) != 0xfffe {
+		t.Fatalf("single numeric field must leave lead marker unchanged: % x (%d)", mem, n)
+	}
+	if n := scan("0x8140 0x3000"); n != 2 || binary.LittleEndian.Uint32(mem) != 0x8140 || binary.LittleEndian.Uint32(mem[4:]) != 0x3000 {
+		t.Fatalf("double numeric field must write both cells: % x (%d)", mem, n)
+	}
+	if n := scan("  "); n != -1 || binary.LittleEndian.Uint32(mem) != 0x8140 || binary.LittleEndian.Uint32(mem[4:]) != 0x3000 {
+		t.Fatalf("end of input must leave both cells unchanged: % x (%d)", mem, n)
 	}
 }
