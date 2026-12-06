@@ -17,8 +17,12 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
+      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6.4.0
+        with:
+          node-version: '24'
       - run: go test ./...
       - run: scripts/package.sh "$GITHUB_REF_NAME" dist
+      - run: scripts/test-release-package.sh "$GITHUB_REF_NAME" dist
       - name: Publish release archives
         env:
           GH_TOKEN: ${{ github.token }}

@@ -20,8 +20,12 @@ The executable uses the AMX Mod X include files from the installed SDK.
 It accepts the legacy option spelling and produces a version 0x0300 AMXX
 container with 32-bit Pawn cells.
 
-Versioned archives include both executables and license texts. Package the
-current checkout locally with `scripts/package.sh dev dist`.
+New native release archives include `amxxpc`, `compile`, `pawn`, `pawnfmt`, and
+`pawnlint`, plus usage guides and license notices. The historical v0.2.0
+archives are unchanged. Verify downloads from the archive directory with
+`shasum -a 256 -c SHA256SUMS`; keep the manifest alongside the release assets.
+To create a local package, use `scripts/package.sh dev dist` with Go, zip,
+tar, and shasum installed.
 
 ## Resource limits
 
@@ -97,13 +101,18 @@ settings and reapplies the source directives in order.
 
 ## WebAssembly
 
-The WASI build provides `amxxpc.wasm`. The native archives also include
-`compile` and its terminal UI. Use the same SDK include files with both builds.
-The bundled launcher in `v0.2.0` uses Node.js 20 or later.
+New WASI archives include `amxxpc.wasm`, `pawn.wasm`, `pawnfmt.wasm`, and
+`pawnlint.wasm`, plus the Node launcher. The standalone compiler WASM asset
+keeps its existing name. Use the same SDK include files as on native;
+`compile` and its terminal UI remain native only.
 
 ```sh
 GOOS=wasip1 GOARCH=wasm CGO_ENABLED=0 go build -o amxxpc.wasm ./cmd/amxxpc
 node --no-warnings scripts/run-wasi.mjs amxxpc.wasm plugin.sma -iinclude -oplugin.amxx
+# From an extracted WASI archive:
+node --no-warnings run-wasi.mjs pawn.wasm check plugin.sma
+node --no-warnings run-wasi.mjs pawnfmt.wasm --check plugin.sma
+node --no-warnings run-wasi.mjs pawnlint.wasm plugin.sma
 ```
 
 The launcher preopens the current directory as the guest filesystem root.
