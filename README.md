@@ -105,11 +105,34 @@ AMXX_MINGW_CC=x86_64-w64-mingw32-clang \
 
 ## Compatibility
 
+Use the [v0.2.0 compatibility release](https://github.com/wopox1337/go-amxx-compiler/releases/tag/v0.2.0)
+if you need the original AMX Mod X 1.10.0 compiler's output. This release stays
+available alongside newer versions, including native and WASI builds. Each asset
+has a published SHA-256 checksum.
+
+At this tag, [`TestUpstreamCorpus`](internal/compat/compat_test.go) checks 74
+upstream scripts under `-d0`, `-d2`, `-d3`, and `-C+`. All 296 cases matched the
+original compiler's diagnostics and exit code after removing the Go attribution
+from the banner. The suite compares every meaningful byte of the AMX image,
+including bytecode and debug records, and requires identical AMXX files whenever
+the complete decompressed images are identical. CI runs the same comparison on
+Linux and WASI and loads the compiled plugin in the original AMX virtual machine.
+
+With `-d0`, all 74 `.amxx` files produced in the corpus match byte for byte. With
+debugging enabled, the original calculates a debug section size that can exceed
+what it writes and [compresses that many bytes](https://github.com/alliedmodders/amxmodx/blob/edfa842d75d261bce362d40642a8c9731f75529e/compiler/amxxpc/amxxpc.cpp#L239-L258).
+The Go release zero-fills those unused bytes. The compression stream and file
+checksum can differ when the original's unused bytes are nonzero. The AMX
+bytecode and parsed debug records match in either case.
+
+To repeat the comparison, use the upstream checkout from the regeneration
+instructions and run the test from the `v0.2.0` tag.
+
 ```sh
-go test ./...
 scripts/build-reference.sh ../amxx-upstream bin/reference
 AMXX_REFERENCE="$PWD/bin/reference/amxxpc" \
-AMXX_UPSTREAM="$PWD/../amxx-upstream" go test -count=1 ./internal/compat
+AMXX_UPSTREAM="$PWD/../amxx-upstream" \
+  go test -count=1 -run '^TestUpstreamCorpus$' -v ./internal/compat
 ```
 
 The Linux reference build uses the 32-bit C ABI and requires multilib and
@@ -119,12 +142,8 @@ can be built with MinGW by passing `windows/amd64` after the output directory.
 On Linux amd64, `scripts/check-vm.sh ../amxx-upstream bin/amxxpc` also executes a
 plugin in the original 32-bit AMX virtual machine.
 
-Comparison covers ordinary and compact AMX images, debug records, diagnostics,
-exit codes, and assembler and listing output. The compatibility tests require
-byte-identical AMXX files when the complete AMX images match. Unused debug
-padding is initialized to zero. The original C++ wrapper sometimes filled
-that padding with uninitialized memory. The legacy command's output lookup and
-status for `-a` and `-l` are preserved when no previous output file exists.
+The compatibility tests also compare assembler and listing output. At this tag,
+`amxxpc -a` and `amxxpc -l` preserve the legacy output lookup and command status.
 
 Engine entry points retain serialization around compatibility runtime and
 process-wide operations such as the Windows working-directory option. The TUI
