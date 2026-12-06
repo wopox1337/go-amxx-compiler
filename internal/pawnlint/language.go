@@ -13,6 +13,7 @@ const (
 	UnusedPrivateStock       RuleID = "scope.unused-private-stock"
 	ParameterShadowsFunction RuleID = "scope.parameter-shadows-function"
 	UnreachableAfterBranch   RuleID = "flow.unreachable-after-branch"
+	LiteralFormat            RuleID = "amxx.literal-format"
 	MissingLiteralCallback   RuleID = "amxx.missing-literal-callback"
 	DeprecatedNative         RuleID = "amxx.deprecated-native"
 	RepeatedTagCast          RuleID = "tags.repeated-cast"
@@ -26,6 +27,7 @@ func languageRules() []Rule {
 		{RepeatedTagCast, Off, checkRepeatedTagCast},
 		{DeprecatedNative, Off, checkDeprecatedNative},
 		{MissingLiteralCallback, Off, checkMissingLiteralCallback},
+		{LiteralFormat, Off, checkLiteralFormat},
 	}
 }
 

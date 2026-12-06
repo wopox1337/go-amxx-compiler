@@ -1,0 +1,139 @@
+package pawnlint
+
+import (
+	"compress/gzip"
+	"encoding/json"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/wopox1337/go-amxx-compiler/internal/syntax"
+)
+
+func TestCountFormatOperands(t *testing.T) {
+	for _, tc := range []struct {
+		format string
+		want   int // -1 when refusing to model the literal.
+	}{
+		{"", 0}, {"progress: 100%%", 0}, {"%08x %-12s %.2f %%", 3},
+		{"%%%d", 1}, {"%c %b %i %u %X %n %N", 7}, {"%.f", 1},
+		{"%L %d", -1}, {"%l", -1}, {"%q %d", -1}, {"%a", -1},
+		{"%*d", -1}, {"%+d", -1}, {"%", -1}, {"%0000000d", -1},
+		{"%d ^0", -1}, {"%d \\0", -1}, {"%d \x00", -1},
+	} {
+		got, known := countFormatOperands(tc.format)
+		if known != (tc.want >= 0) || known && got != tc.want {
+			t.Errorf("%q: got %d/%t; want %d", tc.format, got, known, tc.want)
+		}
+	}
+}
+
+func TestLiteralFormatBinding(t *testing.T) {
+	headers := map[string][]byte{
+		"layer.inc":  []byte("#include <string>\n"),
+		"string.inc": []byte("const MAX_FMT_LENGTH = 16;\nnative [MAX_FMT_LENGTH]fmt(const text[], any:...);\nnative format(buffer[], length, const text[], any:...);\nnative formatex(buffer[], length, const text[], any:...);\nnative vformat(buffer[], length, const text[], pos);\n"),
+	}
+	for _, tc := range []struct {
+		name, source, want string
+	}{
+		{"format", `format(buf, 31, "%d");`, `"%d"`},
+		{"formatex", `formatex(buf, 31, "%d %s", 1);`, `"%d %s"`},
+		{"fmt", `fmt("%f");`, `"%f"`},
+		{"fmt nested", `consume(fmt("%d %d", choose(1,2)));`, `"%d %d"`},
+		{"positive positional", `format(buf, 31, "%d %% %s", 2, "text");`, ""},
+		{"extra operands", `fmt("report", 1, 2);`, ""},
+		{"named operands", `format(.buffer = buf, .length = 31, .text = "%d");`, ""},
+		{"default placeholder", `format(buf, _, "%d");`, ""},
+		{"forwarded vector", `vformat(buf, 31, "%d %d", 2);`, ""},
+		{"lookup table", `fmt("%L %d");`, ""},
+		{"unknown specifier", `fmt("%z %s");`, ""},
+		{"dynamic builtin", `fmt(buf);`, ""},
+		{"concatenated literal", `fmt("%d" + "%d");`, ""},
+		{"shadowed shape", `new fmt; fmt("%d");`, ""},
+		{"name without call", `new ignored = fmt;`, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source := "#include <layer>\npublic run() { new buf[32]; " + tc.source + " }\n"
+			tree := syntax.Parse("test.sma", []byte(source), syntax.ParseOptions{})
+			if len(tree.Diagnostics) != 0 {
+				t.Fatalf("invalid fixture: %+v", tree.Diagnostics)
+			}
+			c := newContextWithResolvedModes(&tree, true)
+			c.language = &languageFacts{stockSymbols: analyzeStockBindings(&tree, syntax.ParseOptions{}, headers)}
+			c.rule, c.severity = LiteralFormat, Warning
+			checkLiteralFormat(&c)
+			assertLiteralFormat(t, source, c.findings, tc.want)
+		})
+	}
+}
+
+func assertLiteralFormat(t *testing.T, source string, got []Finding, want string) {
+	t.Helper()
+	if want == "" {
+		if len(got) != 0 {
+			t.Fatalf("unexpected findings %+v", got)
+		}
+		return
+	}
+	if len(got) != 1 || got[0].Rule != LiteralFormat || got[0].Severity != Warning ||
+		source[got[0].Start.Offset:got[0].End.Offset] != want ||
+		!strings.Contains(got[0].Message, "variadic arguments") {
+		t.Fatalf("want finding for %s; got %+v", want, got)
+	}
+}
+
+func TestStockAMXX1105490LiteralFormat(t *testing.T) {
+	path := os.Getenv("AMXX_METADATA_SDK_GZIP")
+	if path == "" {
+		t.Skip("set AMXX_METADATA_SDK_GZIP to the pinned stock Playground includes.json.gz")
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	z, err := gzip.NewReader(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer z.Close()
+	var headers map[string]string
+	if err := json.NewDecoder(z).Decode(&headers); err != nil {
+		t.Fatal(err)
+	}
+	stock := &StockIncludes{SDK: StockAMXX1105490, NoImplicitPrefix: true, NoExternalSymbols: true, ReadResolved: func(name string) ([]byte, bool) {
+		data, ok := headers[name]
+		return []byte(data), ok
+	}}
+	override := *stock
+	override.ReadResolved = func(name string) ([]byte, bool) {
+		data, ok := stock.ReadResolved(name)
+		if name == "string.inc" {
+			data = append(data, ' ')
+		}
+		return data, ok
+	}
+	engine := configured(t, `{"rules":{"amxx.literal-format":"warning"}}`)
+	for _, tc := range []struct {
+		name, body, want string
+		sdk              *StockIncludes
+	}{
+		{"format", `format(buf, 31, "%d");`, `"%d"`, stock},
+		{"formatex", `formatex(buf, 31, "%d %s", 1);`, `"%d %s"`, stock},
+		{"fmt", `fmt("%f");`, `"%f"`, stock},
+		{"fmt supplied", `fmt("%f", 1.0);`, "", stock},
+		{"unverified string header", `fmt("%f");`, "", &override},
+		{"no SDK proof", `fmt("%f");`, "", nil},
+		{"rule suppression", "// pawnlint-disable-next-line amxx.literal-format -- test\n" + `fmt("%f");`, "", stock},
+		{"forwarded vector", `vformat(buf, 31, "%d %d", 2);`, "", stock},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source := "#include <amxmodx>\npublic plugin_init() {\nnew buf[32];\n" + tc.body + "\n}\n"
+			got, err := engine.Analyze(File{Path: "test.sma", Source: []byte(source), StockIncludes: tc.sdk})
+			if err != nil {
+				t.Fatal(err)
+			}
+			assertLiteralFormat(t, source, got, tc.want)
+		})
+	}
+}
