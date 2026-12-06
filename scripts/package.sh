@@ -18,7 +18,34 @@ trap 'rm -rf "$scratch"' EXIT HUP INT TERM
 
 cd "$root"
 cp LICENSE NOTICE README.md "$scratch"
-for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; do
+targets='linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64'
+for target in $targets; do
+    CGO_ENABLED=0 GOOS="${target%/*}" GOARCH="${target#*/}" \
+        go list -deps -f '{{with .Module}}{{if not .Main}}{{.Path}} {{.Version}} {{.Dir}}{{end}}{{end}}' \
+        ./cmd/amxxpc ./cmd/compile >> "$scratch/modules"
+done
+
+notices="$scratch/THIRD-PARTY-NOTICES.txt"
+printf '%s\n\n' 'Go standard library and runtime' > "$notices"
+goroot=$(go env GOROOT)
+if [ -f "$goroot/LICENSE" ]; then
+    cat "$goroot/LICENSE" >> "$notices"
+else
+    cat "$goroot/../LICENSE" >> "$notices"
+fi
+sort -u "$scratch/modules" | while read -r module version directory; do
+    if [ -z "$directory" ]; then
+        continue
+    fi
+    for license in "$directory"/LICENSE* "$directory"/COPYING* "$directory"/NOTICE*; do
+        if [ -f "$license" ]; then
+            printf '\n%s %s — %s\n\n' "$module" "$version" "${license##*/}"
+            cat "$license"
+        fi
+    done
+done >> "$notices"
+
+for target in $targets; do
     goos=${target%/*}
     goarch=${target#*/}
     name=amxxpc-$version-$goos-$goarch
@@ -31,9 +58,9 @@ for target in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64 windows/amd64; d
             go build -trimpath -o "$scratch/$command$extension" "./cmd/$command"
     done
     if [ "$goos" = windows ]; then
-        (cd "$scratch" && zip -q "$output/$name.zip" amxxpc.exe compile.exe LICENSE NOTICE README.md)
+        (cd "$scratch" && zip -q "$output/$name.zip" amxxpc.exe compile.exe LICENSE NOTICE THIRD-PARTY-NOTICES.txt README.md)
     else
-        tar -C "$scratch" -czf "$output/$name.tar.gz" amxxpc compile LICENSE NOTICE README.md
+        tar -C "$scratch" -czf "$output/$name.tar.gz" amxxpc compile LICENSE NOTICE THIRD-PARTY-NOTICES.txt README.md
     fi
 done
 
