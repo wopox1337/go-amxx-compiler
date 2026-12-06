@@ -2,11 +2,11 @@
 package engine
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
-	"sync"
 	"unsafe"
 
 	"github.com/wopox1337/go-amxx-compiler/internal/amxx"
@@ -45,6 +45,7 @@ type compilerContext struct {
 	report      func(Diagnostic)
 	debug       amxx.DebugInfo
 	warnings    warningPragmas
+	resources   limitState
 
 	// Used by the Windows compatibility callbacks.
 	responseToken   uintptr
@@ -52,7 +53,7 @@ type compilerContext struct {
 }
 
 // Some libc functions used by the translated engine retain process state.
-var compileMu sync.Mutex
+var compileSlot = make(chan struct{}, 1)
 
 // Compile runs the Pawn compiler with argv including its program name.
 func Compile(argv []string, diagnostics io.Writer) (Output, error) {
@@ -62,19 +63,36 @@ func Compile(argv []string, diagnostics io.Writer) (Output, error) {
 // CompileWithDiagnostics sends numbered diagnostics to report. Other compiler
 // output and unnumbered messages still go to output.
 func CompileWithDiagnostics(argv []string, output io.Writer, report func(Diagnostic)) (Output, error) {
+	return CompileContext(context.Background(), argv, output, report, DefaultLimits())
+}
+
+// CompileContext compiles with optional cancellation and resource limits.
+// Cancellation is cooperative while the translated compiler is running.
+func CompileContext(ctx context.Context, argv []string, output io.Writer, report func(Diagnostic), limits Limits) (Output, error) {
 	if len(argv) == 0 {
 		return Output{}, errors.New("missing compiler program name")
 	}
 	if output == nil {
 		output = io.Discard
 	}
-	compileMu.Lock()
-	defer compileMu.Unlock()
+	if limits.SourceBytes < 0 || limits.InputBytes < 0 || limits.SourceReads < 0 || limits.OutputBytes < 0 {
+		return Output{}, errors.New("compiler resource limits must not be negative")
+	}
+	select {
+	case <-ctx.Done():
+		return Output{}, ctx.Err()
+	case compileSlot <- struct{}{}:
+	}
+	defer func() { <-compileSlot }()
+	if err := ctx.Err(); err != nil {
+		return Output{}, err
+	}
 	tls := &compilerContext{
 		TLS:         libc.NewTLS(),
 		state:       initialCoreState(),
 		diagnostics: output,
 		report:      report,
+		resources:   limitState{ctx: ctx, limits: limits},
 		files:       compilerFiles{sources: make(map[uintptr]*sourceFile)},
 	}
 	defer tls.Close()
@@ -106,6 +124,9 @@ func CompileWithDiagnostics(argv []string, output io.Writer, report func(Diagnos
 	}
 
 	result := Output{Code: int(pc_compile(tls, int32(len(argv)), argvAddress))}
+	if tls.resources.err != nil {
+		return result, tls.resources.err
+	}
 	if result.Code > 1 {
 		return result, nil
 	}
