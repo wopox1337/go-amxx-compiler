@@ -18,6 +18,8 @@ name allows both grammars to be installed at once.
   such as `case 0..6:`.
 - `public stock const` declarations, ordinary identifiers named `String`, and
   packed cell-size expressions such as `(17 char)`.
+- Empty dimension selectors in expressions such as `sizeof table[]` and
+  macro calls in array initializers without assuming a macro expansion.
 - Syntax trees for incomplete files, including malformed inactive branches.
 
 The parser deliberately does not resolve includes, evaluate conditionals or
@@ -50,7 +52,7 @@ at least one Tree-sitter error or missing node.
 | Grammar | Scripts | Includes | Total |
 | --- | ---: | ---: | ---: |
 | Upstream SourcePawn `2ef2d38` | 44 / 74 | 9 / 66 | 53 / 140 |
-| AMXX Pawn preview | 18 / 74 | 3 / 66 | 21 / 140 |
+| AMXX Pawn preview | 3 / 74 | 2 / 66 | 5 / 140 |
 
 This is a structural recovery metric, not a measure of full dialect
 compatibility. Remaining examples include optional statement boundaries and

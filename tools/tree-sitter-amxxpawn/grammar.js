@@ -830,7 +830,7 @@ module.exports = grammar({
         token.immediate(":"),
       ),
 
-    dimension: ($) => seq("[", "]"),
+    dimension: ($) => prec(1, seq("[", "]")),
 
     fixed_dimension: ($) =>
       seq(
@@ -1093,7 +1093,7 @@ module.exports = grammar({
           choice($.identifier, $.array_indexed_access, $.field_access),
         ),
         "[",
-        field("index", $._expression),
+        field("index", optional($._expression)),
         "]",
       ),
 
@@ -1258,7 +1258,7 @@ module.exports = grammar({
         10,
         seq(
           "{",
-          commaSep1(choice($.view_as, $.old_type_cast, $._preproc_expression)),
+          commaSep1(choice($.view_as, $.old_type_cast, $.call_expression, $._preproc_expression)),
           optional(seq(",", optional($.rest_operator))),
           "}",
         ),
