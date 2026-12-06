@@ -62,3 +62,32 @@ Use full text changes, not incremental edits. Individual buffers are capped at
 buffers are not formatted. The next valid full replacement can recover a
 tracked document without reopening it. Cross-file navigation and
 other code actions are not yet supported.
+
+## Launch and verify the stdio connection
+
+In an editor with a configurable language client, set the command to the
+absolute path of the `pawnls` executable you built, with no arguments, and
+select **stdio** as the transport. Associate the client with Pawn buffers
+(`.sma` and the `.inc` files you edit as Pawn). Set the executable path in
+your own editor settings, not in an untrusted repository. VS Code
+requires an LSP client extension for this: a terminal or build task does
+not connect the protocol, and this repository does not ship a VS Code extension.
+
+The command-level protocol test drives a running `pawnls` process over
+stdio. It runs in the native `go test ./...` matrix and verifies document
+sync, navigation, outline, formatting, diagnostics, a versioned quick fix,
+and clean shutdown; it is not a GUI test. To run it directly:
+
+```sh
+go test ./cmd/pawnls -run '^TestPawnLSPExecutableTranscript$' -count=1
+```
+
+With a Node.js WASI runtime, replay the recorded protocol conversation
+against the WASI build and compare the results byte for byte. The replay
+uses an inherited input file, not live LSP over Node's possibly nonblocking
+stdin pipe, and gives the module no preopened directories:
+
+```sh
+GOOS=wasip1 GOARCH=wasm go build -o "${PWD}/pawnls.wasm" ./cmd/pawnls
+PAWNLS_TEST_WASI_BINARY="${PWD}/pawnls.wasm" go test ./cmd/pawnls -run '^TestPawnLSPExecutableTranscript$' -count=1
+```
