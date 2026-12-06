@@ -1,6 +1,6 @@
 # pawnlint command
 
-`pawnlint` reports findings from the [Pawn lint rule engine](pawnlint-core.md). It reads source without changing it by default. It does not compile source, load includes, or run plugins.
+`pawnlint` reports findings from the [Pawn lint rule engine](pawnlint-core.md). It reads source without changing it by default. It does not compile source or run plugins. By default it does not read includes.
 
 ```sh
 go build -o bin/pawnlint ./cmd/pawnlint
@@ -32,6 +32,30 @@ Reports are ordered by path and position. Report data goes to stdout; CLI, confi
 | `2` | Invalid flags/config/path or another analysis/read/write error. |
 
 The threshold only changes the exit code: lower-severity findings are still reported, and `-fail-on off` reports everything without returning 1.
+
+## Check against stock AMX Mod X headers (native CLI)
+
+Enable one or more SDK rules in the explicit JSON config:
+
+```json
+{"rules":{"amxx.missing-literal-callback":"warning","amxx.deprecated-native":"warning"}}
+```
+
+```sh
+bin/pawnlint -config pawnlint.json -stock-amxx-include /path/to/amxmodx/scripting/include scripting/example.sma
+```
+
+Use the local **AMX Mod X 1.10.0.5490** `include` directory. A relative SDK
+path is relative to the current working directory, not `-root`; an SDK can
+live outside the project. This flag opts into the model where these are the
+compiler's only angle includes, without a prefix include or external defines.
+Do not use it to lint a build that has an earlier include override, a compiler
+preamble, or injected defines. The flag supplies evidence; it does not enable
+any rules. Missing or modified headers, unexpected directives, and
+custom/ReAPI dependencies cause the [SDK proof](pawnlint-core.md#optional-stock-sdk-include-evidence)
+to abstain, not to fall back to another copy. This code never looks up an SDK
+automatically or downloads headers. WASI Preview 1 does not accept this flag;
+a WASI embedder can supply bytes from its own virtual workspace instead.
 
 ## Preview or apply a safe fix
 
