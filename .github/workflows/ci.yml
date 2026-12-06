@@ -57,11 +57,23 @@ jobs:
           git -C "$RUNNER_TEMP/amxx-upstream" fetch --depth 1 https://github.com/alliedmodders/amxmodx.git edfa842d75d261bce362d40642a8c9731f75529e
           git -C "$RUNNER_TEMP/amxx-upstream" checkout --detach FETCH_HEAD
           scripts/build-reference.sh "$RUNNER_TEMP/amxx-upstream" "$RUNNER_TEMP/amxx-reference"
+      - name: Fetch historical SDK snapshots
+        run: |
+          source="$RUNNER_TEMP/amxx-historical"
+          old=3db718799fe42796475e90a7a95df6a3100c53d5
+          newer=b88b763a63bc7165f48e326c226eb05f9db0e54a
+          git init "$source"
+          git -C "$source" fetch --no-tags --depth=1 https://github.com/alliedmodders/amxmodx.git "$old" "$newer"
+          mkdir "$RUNNER_TEMP/amxx-1.8.2" "$RUNNER_TEMP/amxx-1.9.0.5303"
+          git -C "$source" archive "$old" plugins | tar -xf - -C "$RUNNER_TEMP/amxx-1.8.2"
+          git -C "$source" archive "$newer" plugins | tar -xf - -C "$RUNNER_TEMP/amxx-1.9.0.5303"
       - name: Compare compiler behavior
         run: |
           go build -o "$RUNNER_TEMP/amxxpc" ./cmd/amxxpc
           export AMXX_GO_COMPILER="$RUNNER_TEMP/amxxpc"
           export AMXX_UPSTREAM="$RUNNER_TEMP/amxx-upstream"
+          export AMXX_UPSTREAM_182="$RUNNER_TEMP/amxx-1.8.2"
+          export AMXX_UPSTREAM_190="$RUNNER_TEMP/amxx-1.9.0.5303"
           export AMXX_REFERENCE="$RUNNER_TEMP/amxx-reference/amxxpc"
           export AMXX_BATCH_REFERENCE="$RUNNER_TEMP/amxx-upstream/plugins/compile.sh"
           go test -count=1 ./internal/compat
@@ -70,6 +82,8 @@ jobs:
           export AMXX_WASI_BINARY="$RUNNER_TEMP/amxxpc.wasm"
           export AMXX_WASI_LAUNCHER="$PWD/scripts/run-wasi.mjs"
           export AMXX_UPSTREAM="$RUNNER_TEMP/amxx-upstream"
+          export AMXX_UPSTREAM_182="$RUNNER_TEMP/amxx-1.8.2"
+          export AMXX_UPSTREAM_190="$RUNNER_TEMP/amxx-1.9.0.5303"
           export AMXX_WASI_SDK="$AMXX_UPSTREAM"
           export AMXX_REFERENCE="$RUNNER_TEMP/amxx-reference/amxxpc"
           GOOS=wasip1 GOARCH=wasm go build -o "$AMXX_WASI_BINARY" ./cmd/amxxpc
@@ -79,7 +93,9 @@ jobs:
           exec node --no-warnings "$AMXX_WASI_LAUNCHER" "$AMXX_WASI_BINARY" "$@"
           EOF
           chmod +x "$AMXX_GO_COMPILER"
-          go test -run '^(TestCompiler|TestCompilerOutputPaths|TestDiagnosticFormats|TestPawnRegression|TestWarningPragmas|TestRuntimeProbeArtifacts|TestUpstreamCorpus)$' -count=1 -parallel 2 ./internal/compat
-          scripts/check-vm.sh "$AMXX_UPSTREAM" "$AMXX_GO_COMPILER"
+          go test -run '^(TestCompiler|TestCompilerOutputPaths|TestDiagnosticFormats|TestPawnRegression|TestWarningPragmas|TestRuntimeProbeArtifacts|TestUpstreamCorpus|TestHistoricalSDKCorpus)$' -count=1 -parallel 2 ./internal/compat
+          AMXX_VM_REFERENCE="$AMXX_REFERENCE" scripts/check-vm.sh "$AMXX_UPSTREAM" "$AMXX_GO_COMPILER"
       - name: Execute the plugin in the original AMX VM
-        run: scripts/check-vm.sh "$RUNNER_TEMP/amxx-upstream" "$RUNNER_TEMP/amxxpc"
+        run: |
+          AMXX_VM_REFERENCE="$RUNNER_TEMP/amxx-reference/amxxpc" \
+            scripts/check-vm.sh "$RUNNER_TEMP/amxx-upstream" "$RUNNER_TEMP/amxxpc"
