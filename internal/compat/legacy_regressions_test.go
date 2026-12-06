@@ -3,6 +3,7 @@ package compat
 import (
 	"bytes"
 	"encoding/binary"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -56,42 +57,6 @@ public probe(slot, which) {
 			t.Fatalf("AMX DATA cells = %v; want %v", got, want)
 		}
 	})
-	t.Run("1074_typed_array_index", func(t *testing.T) {
-		// Isolate tag propagation from the SDK and VM. The two overloads
-		// distinguish a mixed-tag addition from Float+Float.
-		const declarations = `#pragma rational Float
-native Float:to_float(value);
-native Float:add_floats(Float:left, Float:right);
-native Float:operator+(Float:left, Float:right) = add_floats;
-stock Float:operator+(Float:left, right) {
-    return add_floats(left, to_float(right));
-}
-enum Axis { AxisFirst, AxisSecond, AxisThird }
-`
-		for _, tc := range []struct {
-			index    string
-			warnings int
-			natives  []string
-		}{
-			{"AxisFirst", 2, []string{"to_float", "add_floats"}},
-			{"_:AxisFirst", 0, []string{"to_float", "add_floats"}},
-			{"0", 0, []string{"add_floats"}},
-		} {
-			r := build(t, declarations+`public probe() {
-    new Float:coordinates[3];
-    coordinates[`+tc.index+`] = 5.0;
-    coordinates[`+tc.index+`] += 5.0;
-    return _:coordinates[0];
-}
-`)
-			if got := strings.Count(r.stdout, "warning 213:"); got != tc.warnings {
-				t.Fatalf("%s: warning 213 count = %d, want %d\n%s", tc.index, got, tc.warnings, r.stdout)
-			}
-			if got := regressionNatives(t, success(t, r)); !slices.Equal(got, tc.natives) {
-				t.Fatalf("%s: linked natives = %v; want %v", tc.index, got, tc.natives)
-			}
-		}
-	})
 	t.Run("820_dialect_quote_escape", func(t *testing.T) {
 		const body = `public probe(slot) { return greeting[slot]; }
 `
@@ -118,6 +83,108 @@ new greeting[] = "say \"hello\"";
 			t.Fatalf("unconfigured backslash escape was not rejected: %s", bad.stdout)
 		}
 	})
+}
+
+// An enum constant used as an offset into a homogeneous array must
+// not change the stored element's tag or select a different overload.
+func TestCompilerEnumIndexTags(t *testing.T) {
+	compiler := buildCompiler(t)
+	reference := os.Getenv("AMXX_REFERENCE")
+	if reference != "" {
+		reference = absolute(t, reference)
+	}
+	const declarations = `#pragma rational Float
+native Float:to_float(value);
+native Float:add_floats(Float:left, Float:right);
+native Float:operator+(Float:left, Float:right) = add_floats;
+stock Float:operator+(Float:left, right) {
+    return add_floats(left, to_float(right));
+}
+enum Axis { AxisFirst, AxisSecond, AxisThird }
+enum { AnonymousFirst, AnonymousSecond, AnonymousThird }
+enum Record { Float:Distance[2], Count }
+enum _:PlainRecord { Float:PlainDistance, PlainCount }
+`
+	floatNatives := []string{"add_floats"}
+	mixedNatives := []string{"to_float", "add_floats"}
+	build := func(t *testing.T, executable, source string, warnings int, natives []string) []byte {
+		t.Helper()
+		dir := t.TempDir()
+		writeFile(t, filepath.Join(dir, "index.sma"), declarations+source)
+		r := runCompiler(t, executable, dir, []string{"index.sma", "-oresult", "-d0"})
+		if r.exit != 0 || len(r.files["result.amxx"]) == 0 {
+			t.Fatalf("compile exit %d: %s", r.exit, r.stdout)
+		}
+		if got := strings.Count(r.stdout, "warning "); got != warnings ||
+			strings.Count(r.stdout, "warning 213:") != warnings {
+			t.Fatalf("want %d warning 213 diagnostic(s), got:\n%s", warnings, r.stdout)
+		}
+		_, image := decodePlugin(t, r.files["result.amxx"])
+		if got := regressionNatives(t, image); !slices.Equal(got, natives) {
+			t.Fatalf("linked natives = %v; want %v", got, natives)
+		}
+		return image
+	}
+	homogeneous := func(index string) string {
+		return `public probe() {
+    new Float:coordinates[3];
+    coordinates[` + index + `] = 5.0;
+    coordinates[` + index + `] += 5.0;
+    return _:coordinates[0];
+}
+`
+	}
+	numeric := build(t, compiler, homogeneous("0"), 0, floatNatives)
+	for _, tc := range []struct {
+		index    string
+		warnings int
+	}{
+		{"AxisFirst", 2},
+		{"_:AxisFirst", 0},
+		{"AnonymousFirst", 0},
+	} {
+		t.Run(tc.index, func(t *testing.T) {
+			source := homogeneous(tc.index)
+			got := build(t, compiler, source, tc.warnings, floatNatives)
+			if !bytes.Equal(got, numeric) {
+				t.Fatal("enum offset should emit the same AMX image as a numeric offset")
+			}
+			if reference != "" {
+				legacy := build(t, reference, source, tc.warnings, mixedNatives)
+				if bytes.Equal(legacy, got) {
+					t.Fatal("expected historical compiler to select the mixed overload")
+				}
+			}
+		})
+	}
+
+	for _, tc := range []struct {
+		name, body string
+		natives    []string
+	}{
+		{"tagged_field", `new data[Record];
+    data[Distance][1] = 3.0;
+    data[Distance][1] += 5.0;
+    return _:data[Distance][1];`, floatNatives},
+		{"untyped_field", `new data[Axis];
+    data[AxisFirst] = 3;
+    return _:(5.0 + data[AxisFirst]);`, mixedNatives},
+		{"untagged_shape", `new data[PlainRecord];
+    data[PlainDistance] = 3.0;
+    data[PlainDistance] += 5.0;
+    return _:data[PlainDistance];`, floatNatives},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source := "public probe() {\n    " + tc.body + "\n}\n"
+			got := build(t, compiler, source, 0, tc.natives)
+			if reference != "" {
+				legacy := build(t, reference, source, 0, tc.natives)
+				if !bytes.Equal(legacy, got) {
+					t.Fatal("genuine enum-shaped array differs from the reference compiler")
+				}
+			}
+		})
+	}
 }
 
 func regressionData(t *testing.T, image []byte) []byte {
