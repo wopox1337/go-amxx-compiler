@@ -228,7 +228,21 @@ func (p *planner) visit(n *syntax.Node, depth int) {
 func (p *planner) isBody(n *syntax.Node, index int) bool {
 	c := n.Children[index]
 	switch c.Kind {
-	case syntax.IfNode, syntax.LoopNode, syntax.SwitchNode, syntax.StatementNode, syntax.JumpNode, syntax.LabelNode:
+	case syntax.IfNode:
+		if n.Kind == syntax.IfNode {
+			// A conventional inline "else if" is parsed as an IfNode
+			// nested in the else arm, but its branch body should align
+			// with the original if's body. A separate-line if remains a
+			// normally indented nested statement.
+			for i := index - 1; i >= 0; i-- {
+				previous := n.Children[i]
+				if previous.Kind != syntax.TokenNode || !p.lex.Items[previous.Token].Kind.IsTrivia() {
+					return !p.isToken(previous, "else") || p.line(previous.Start) != p.line(c.Start)
+				}
+			}
+		}
+		return true
+	case syntax.LoopNode, syntax.SwitchNode, syntax.StatementNode, syntax.JumpNode, syntax.LabelNode:
 		return true
 	case syntax.VariableNode:
 		if n.Kind != syntax.LoopNode {

@@ -1,0 +1,18 @@
+public fine() {
+  return 10
+}
+
+public broken()
+{
+if (1 {
+    return 40
+}
+  new values[2 = { 1, 2 }
+
+#if UNKNOWN
+  /* leave malformed branches untouched */
+  if ( 0 {
+#else
+      bad{0
+#endif
+}

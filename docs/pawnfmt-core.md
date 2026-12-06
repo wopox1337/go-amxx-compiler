@@ -55,3 +55,36 @@ go test ./internal/pawnfmt
 go test ./internal/pawnfmt -run '^$' -fuzz FuzzFormatIdempotent -fuzztime 15s
 AMXX_REFERENCE=/path/to/stock/amxxpc go test ./internal/pawnfmt -run TestFormattingPreservesStockImage
 ```
+
+## Golden and compiler parity suite
+
+The original fixtures in `internal/pawnfmt/testdata/golden` cover an AMXX
+menu callback, optional and required semicolons, both escape modes, continued
+macros, unknown conditional branches, `__LINE__`, packed access, inline
+`else if` versus a nested next-line `if`, and malformed input. Each fixture
+runs with LF, CRLF with BOM, and CRLF/CR without a final line break. The
+matrix checks the golden bytes, raw token spellings and flags, edit ranges,
+and a second pass with zero edits.
+
+To also compare the pinned Linux C compiler's artifacts:
+
+```sh
+AMXX_REFERENCE=/path/to/stock/amxxpc \
+AMXX_UPSTREAM=/path/to/amxmodx \
+AMXX_UPSTREAM_182=/path/to/sdk182 \
+AMXX_UPSTREAM_190=/path/to/sdk190 \
+go test ./internal/pawnfmt -run 'TestGoldenStockImageMatrix|TestUpstreamStockImageCorpus' -v
+```
+
+The standalone fixtures exercise debug levels `-d0`, `-d2`, and `-d3`;
+the mode fixture compiles both conditional arms. One pinned compiler builds
+the menu with each supplied SDK. Comparison requires identical AMXX
+containers except for [legacy surplus after the debug
+tables](https://github.com/alliedmodders/amxmodx/issues/922). If those bytes
+differ, the executable image, memory size, and every debug record still need
+to match byte-for-byte.
+
+The optional upstream corpus reads three plugins directly from your pinned
+checkout, without vendoring them. Unresolved includes may correctly cause
+zero edits, while the authored menu fixture deliberately sets the control
+character after its include so it exercises actual plugin edits.

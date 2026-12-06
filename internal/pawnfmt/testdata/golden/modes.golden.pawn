@@ -1,0 +1,33 @@
+#pragma semicolon 1
+#define SCALE(%1) ((%1) + \
+     1)
+native notify(const text[]);
+
+#if defined EXTRA_DEMO
+  stock fallback() {
+     notify("Inactive branch");
+  }
+#else
+  stock fallback() {
+ notify("Default branch");
+   }
+#endif
+
+public run(){
+  notify("This ^"quote^" is retained");
+#if defined EXTRA_DEMO
+ notify("Alternate");
+#else
+      notify("Default");
+#endif
+  return SCALE(__LINE__);
+}
+
+#pragma ctrlchar 92
+#pragma semicolon 0
+public on_stop(){
+  notify("Switch escape: \"quote\"")
+  new data[2]
+  data{0} = 'x'
+  return __LINE__ + data{0}
+}
