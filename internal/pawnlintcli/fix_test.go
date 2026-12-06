@@ -3,6 +3,7 @@ package pawnlintcli
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -37,7 +38,11 @@ func TestSafeFixCLI(t *testing.T) {
 		t.Fatalf("plain command changed state: %d %q %q", normal, report, errLog)
 	}
 	dry, preview, log := invoke(t, "", append(args, "--dry-run", "scripting")...)
-	if dry != normal || preview != report || strings.Count(log, "remove repeated tag at bytes") != 2 || contents() != lintFixSource {
+	start := strings.Index(lintFixSource, "Badge:Badge:Badge:")
+	step := len("Badge:")
+	wantLog := fmt.Sprintf("pawnlint: %s: remove repeated tag at bytes [%d,%d)\npawnlint: %s: remove repeated tag at bytes [%d,%d)\n",
+		path, start+step, start+2*step, path, start+2*step, start+3*step)
+	if dry != normal || preview != report || log != wantLog || contents() != lintFixSource {
 		t.Fatalf("dry run: %d %q %q", dry, preview, log)
 	}
 	if code, _, log := invoke(t, lintFixSource, append(args, "--dry-run", "-")...); code != exitFindings || !strings.Contains(log, "stdin.sma: remove") {

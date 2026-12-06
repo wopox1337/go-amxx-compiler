@@ -74,9 +74,12 @@ bin/pawnlint -config pawnlint.json --fix scripting/example.sma
 to stderr. The normal report and exit code still describe the original
 source. `--fix` requires one explicitly named regular `.sma` file, preserves
 its permission bits, and reports remaining findings after applying a fix.
-It checks that the original file has not changed before replacing it. The
-two flags are mutually exclusive. WASI Preview 1 can preview, not write,
-because it cannot preserve file permissions.
+Both commands use the same safe edit planner. `--fix` computes a fresh plan
+for the exact path and source bytes, checks that a second pass needs no more
+edits, and rechecks the on-disk file before replacing it. The text preview is
+for inspection, not a patch that `--fix` reads back. The two flags are mutually
+exclusive. WASI Preview 1 can preview, not write, because it cannot preserve
+file permissions.
 
 The first fix collapses directly adjacent copies of the **same resolved
 named tag**: `Badge:Badge:value` becomes `Badge:value`. A run with no eligible
