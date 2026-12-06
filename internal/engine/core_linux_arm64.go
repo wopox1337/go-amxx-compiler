@@ -1840,10 +1840,7 @@ func pc_compile(tls *compilerContext, argc int32, argv uintptr) (r int32) {
 		}
 		_ = v2 || libc.Bool(libc.Int32FromInt32(0) != 0) /* there must be at least one source file */
 		if get_sourcefile(tls, int32(1)) != libc.UintptrFromInt32(0) {
-			buffer = libc.Xstrdup(tls.TLS, __ccgo_ts+110)
-			libc.Xclose(tls.TLS, libc.Xmkstemp(tls.TLS, buffer))
-			tname = buffer
-			ftmp = pc_createsrc(tls, tname)
+			tname, ftmp = newCombinedSource(tls)
 			fidx = 0
 			for {
 				v4 = get_sourcefile(tls, fidx)
@@ -1855,9 +1852,7 @@ func pc_compile(tls *compilerContext, argc int32, argv uintptr) (r int32) {
 				if fsrc == libc.UintptrFromInt32(0) {
 					error1(tls, int32(100), libc.VaList(bp+8496, sname))
 				}
-				pc_writesrc(tls, ftmp, __ccgo_ts+127)
-				pc_writesrc(tls, ftmp, sname)
-				pc_writesrc(tls, ftmp, __ccgo_ts+134)
+				writeCombinedSourceHeader(tls, ftmp, sname)
 				for !(pc_eofsrc(tls, fsrc) != 0) {
 					pc_readsrc(tls, fsrc, bp+8205, libc.Int32FromUint64(libc.Uint64FromInt64(129)-libc.Uint64FromInt32(1)))
 					pc_writesrc(tls, ftmp, bp+8205)
@@ -2103,9 +2098,6 @@ func pc_compile(tls *compilerContext, argc int32, argv uintptr) (r int32) {
 	}))
 
 	if tls.state.inpfname != libc.UintptrFromInt32(0) {
-		if get_sourcefile(tls, int32(1)) != libc.UintptrFromInt32(0) {
-			removeCompilerFile(tls, tls.state.inpfname)
-		} /* the "input file" was in fact a temporary file */
 		libc.Xfree(tls.TLS, tls.state.inpfname)
 	} /* if */
 	if tls.state.litq != libc.UintptrFromInt32(0) {

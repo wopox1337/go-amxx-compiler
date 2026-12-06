@@ -35,3 +35,14 @@ diagnostic counts, native dependencies, and decoded `-d0` AMX bytes;
 it does not require a live game server. The remaining language cases are
 compatible with both compilers. The debug serializer tests cover #922
 separately, without depending on legacy padding bytes.
+
+### Combining multiple source files
+
+The pinned C frontend emits an unquoted `#file` when it joins multiple
+input files, but the directive parser expects a quoted filename. Keep the
+filename quoted (including names with spaces) and separate a source that
+ends without a newline from the next directive. Cleanup removes only the
+reserved temporary file, not the current logical filename selected by
+`#file`. On WASI the compiler can create that temporary file inside the
+project if `/tmp` is not preopened; temporary-file creation errors use a
+compiler diagnostic rather than leaving a null file handle in the parser.

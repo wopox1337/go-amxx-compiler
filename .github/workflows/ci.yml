@@ -102,6 +102,21 @@ jobs:
           # Keep the same fixture matrix and per-process deadline.
           go test -run '^(TestCompiler|TestCompilerOutputPaths|TestDiagnosticFormats|TestPawnRegression|TestWarningPragmas|TestRuntimeProbeArtifacts|TestUpstreamCorpus|TestHistoricalSDKCorpus)$' -count=1 -parallel 1 ./internal/compat
           AMXX_VM_REFERENCE="$AMXX_REFERENCE" scripts/check-vm.sh "$AMXX_UPSTREAM" "$AMXX_GO_COMPILER"
+      - name: Compile multiple Pawn sources with a project-only WASI preopen
+        run: |
+          mkdir "$RUNNER_TEMP/amxx-multi-source"
+          cd "$RUNNER_TEMP/amxx-multi-source"
+          printf '%s' 'public result() { return helper() + 1; }' > 'entry point.sma'
+          printf '%s\n' 'stock helper() { return 42; }' > helper.sma
+          node --no-warnings "$GITHUB_WORKSPACE/scripts/run-wasi.mjs" "$RUNNER_TEMP/amxxpc.wasm" \
+            '/entry point.sma' /helper.sma -d2 '--file-prefix-map=/=project' -o/result.amxx
+          "$RUNNER_TEMP/amxxpc" "$PWD/entry point.sma" "$PWD/helper.sma" -d2 \
+            "--file-prefix-map=$PWD=project" -onative.amxx
+          cmp result.amxx native.amxx
+          test -s result.amxx
+          test -f 'entry point.sma'
+          test -f helper.sma
+          test -z "$(find . -name 'pawn-*.p' -print)"
       - name: Compile a virtual workspace with no WASI filesystem preopens
         run: |
           GOOS=wasip1 GOARCH=wasm go test -c -o "$RUNNER_TEMP/compiler.test.wasm" ./compiler

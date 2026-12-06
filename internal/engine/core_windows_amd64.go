@@ -54818,9 +54818,7 @@ func pc_compile(tls *compilerContext, argc int32, argv uintptr) (r int32) {
 				if fsrc == libc.UintptrFromInt32(0) {
 					error1(tls, int32(100), libc.VaList(bp+824, sname))
 				}
-				pc_writesrc(tls, ftmp, __ccgo_ts+110)
-				pc_writesrc(tls, ftmp, sname)
-				pc_writesrc(tls, ftmp, __ccgo_ts+117)
+				writeCombinedSourceHeader(tls, ftmp, sname)
 				for !(pc_eofsrc(tls, fsrc) != 0) {
 					pc_readsrc(tls, fsrc, bp+533, int32(libc.Uint64FromInt64(129)-libc.Uint64FromInt32(1)))
 					pc_writesrc(tls, ftmp, bp+533)
@@ -55066,9 +55064,6 @@ func pc_compile(tls *compilerContext, argc int32, argv uintptr) (r int32) {
 	}))
 
 	if tls.state.inpfname != libc.UintptrFromInt32(0) {
-		if get_sourcefile(tls, int32(1)) != libc.UintptrFromInt32(0) {
-			removeCompilerFile(tls, tls.state.inpfname)
-		} /* the "input file" was in fact a temporary file */
 		libc.Xfree(tls.TLS, tls.state.inpfname)
 	} /* if */
 	if tls.state.litq != libc.UintptrFromInt32(0) {

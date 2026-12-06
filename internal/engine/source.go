@@ -161,11 +161,26 @@ func (s *sourceFile) readLine(dst []byte) int {
 }
 
 func pc_writesrc(tls *compilerContext, handle, text uintptr) int32 {
-	stream := tls.files.sources[handle]
-	line := libc.GoString(text)
-	tls.limitOutput(int64(len(stream.data)) + int64(len(line)))
-	stream.data = append(stream.data, line...)
+	appendSourceText(tls, tls.files.sources[handle], libc.GoString(text))
 	return 0
+}
+
+func writeCombinedSourceHeader(tls *compilerContext, handle, filename uintptr) {
+	name := libc.GoString(filename)
+	if strings.ContainsAny(name, "\"\r\n") {
+		error1(tls, 37, 0) // Pawn's #file directive does not accept escaped quotes.
+		return
+	}
+	stream := tls.files.sources[handle]
+	if n := len(stream.data); n != 0 && stream.data[n-1] != '\n' && stream.data[n-1] != '\r' {
+		appendSourceText(tls, stream, "\n")
+	}
+	appendSourceText(tls, stream, `#file "`+name+`"`+"\n")
+}
+
+func appendSourceText(tls *compilerContext, stream *sourceFile, text string) {
+	tls.limitOutput(int64(len(stream.data)) + int64(len(text)))
+	stream.data = append(stream.data, text...)
 }
 
 type cancellableReader struct {
