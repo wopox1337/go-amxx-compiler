@@ -42,6 +42,7 @@ type compilerContext struct {
 	*libc.TLS
 	state           coreState
 	files           compilerFiles
+	auxiliary       auxiliaryInputs
 	diagnostics     io.Writer
 	report          func(Diagnostic)
 	debug           amxx.DebugInfo
@@ -54,7 +55,6 @@ type compilerContext struct {
 	workingDir      string
 	driveDirs       map[string]string
 
-	// Used by the Windows compatibility callbacks.
 	responseToken   uintptr
 	temporarySource string
 }
@@ -117,6 +117,7 @@ func CompileWithSources(ctx context.Context, argv []string, output io.Writer, re
 		files:           compilerFiles{sources: make(map[uintptr]*sourceFile)},
 	}
 	defer tls.Close()
+	defer tls.auxiliary.closeAll()
 	defer func() {
 		for handle := range tls.files.sources {
 			pc_closesrc(tls, handle)

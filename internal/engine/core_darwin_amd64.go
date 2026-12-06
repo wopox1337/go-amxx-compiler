@@ -4078,15 +4078,15 @@ func parserespf(tls *compilerContext, filename uintptr, oname uintptr, ename uin
 	var argv, fp, ptr, string1, v1 uintptr
 	var size int64
 	_, _, _, _, _, _, _ = argc, argv, fp, ptr, size, string1, v1
-	v1 = libc.Xfopen(tls.TLS, filename, __ccgo_ts+857)
+	v1 = openCompilerInput(tls, filename, __ccgo_ts+857)
 	fp = v1
 	if v1 == libc.UintptrFromInt32(0) {
 		error1(tls, int32(100), libc.VaList(bp+8, filename))
 	} /* error reading input file */
 	/* load the complete file into memory */
-	libc.Xfseek(tls.TLS, fp, 0, int32(SEEK_END))
-	size = libc.Xftell(tls.TLS, fp)
-	libc.Xfseek(tls.TLS, fp, 0, SEEK_SET)
+	seekCompilerInput(tls, fp, 0, int32(SEEK_END))
+	size = tellCompilerInput(tls, fp)
+	seekCompilerInput(tls, fp, 0, SEEK_SET)
 	if libc.BoolInt64(!(size < libc.Int64FromInt32(__INT_MAX__))) != 0 {
 		libc.X__assert_rtn(tls.TLS, uintptr(unsafe.Pointer(&__func__4)), __ccgo_ts+80, int32(1324), __ccgo_ts+859)
 	}
@@ -4099,8 +4099,8 @@ func parserespf(tls *compilerContext, filename uintptr, oname uintptr, ename uin
 	 * a single '\n', so the string size may be smaller than the file
 	 * size. */
 	libc.X__builtin___memset_chk(tls.TLS, string1, 0, libc.Uint64FromInt32(int32(size)+int32(1)), ^__predefined_size_t(0))
-	libc.Xfread(tls.TLS, string1, uint64(1), libc.Uint64FromInt32(int32(size)), fp)
-	libc.Xfclose(tls.TLS, fp)
+	readCompilerInput(tls, string1, libc.Uint64FromInt32(int32(size)), fp)
+	closeCompilerInput(tls, fp)
 	/* allocate table for option pointers */
 	v1 = libc.Xmalloc(tls.TLS, libc.Uint64FromInt32(MAX_OPTIONS)*libc.Uint64FromInt64(8))
 	argv = v1
@@ -24149,7 +24149,7 @@ func cp_readline(tls *compilerContext, fp uintptr, string1 unsafe.Pointer, size 
 		libc.X__assert_rtn(tls.TLS, uintptr(unsafe.Pointer(&__func__163)), __ccgo_ts+27811, int32(89), __ccgo_ts+27820)
 	}
 	for {
-		v1 = libc.Xfgetc(tls.TLS, fp)
+		v1 = getCompilerInputByte(tls, fp)
 		c = v1
 		if !(v1 != -int32(1) && count < size-uint64(1)) {
 			break
@@ -24284,7 +24284,7 @@ func cp_set(tls *compilerContext, name uintptr) (r int32) {
 	}
 	/* try to open the file as-is */
 	if libc.Xstrchr(tls.TLS, name, int32('/')) != libc.UintptrFromInt32(0) {
-		fp = libc.Xfopen(tls.TLS, name, __ccgo_ts+27900)
+		fp = openCompilerInput(tls, name, __ccgo_ts+27900)
 	}
 	if fp == libc.UintptrFromInt32(0) {
 		/* try opening the file in the "root path" for codepages */
@@ -24296,7 +24296,7 @@ func cp_set(tls *compilerContext, name uintptr) (r int32) {
 		}
 		libc.X__builtin___strcpy_chk(tls.TLS, bp, uintptr(unsafe.Pointer(&tls.state.cprootpath)), ^__predefined_size_t(0))
 		libc.X__builtin___strcat_chk(tls.TLS, bp, name, ^__predefined_size_t(0))
-		fp = libc.Xfopen(tls.TLS, bp, __ccgo_ts+27900)
+		fp = openCompilerInput(tls, bp, __ccgo_ts+27900)
 	} /* if */
 	if fp == libc.UintptrFromInt32(0) {
 		/* try opening the file in the "root path" for codepages, with a ".txt" extension */
@@ -24307,7 +24307,7 @@ func cp_set(tls *compilerContext, name uintptr) (r int32) {
 			libc.X__assert_rtn(tls.TLS, uintptr(unsafe.Pointer(&__func__165)), __ccgo_ts+27811, int32(191), __ccgo_ts+27945)
 		}
 		libc.X__builtin___strcat_chk(tls.TLS, bp, __ccgo_ts+27974, ^__predefined_size_t(0))
-		fp = libc.Xfopen(tls.TLS, bp, __ccgo_ts+27900)
+		fp = openCompilerInput(tls, bp, __ccgo_ts+27900)
 	} /* if */
 	if fp == libc.UintptrFromInt32(0) {
 		/* try opening the file in the "root path" for codepages, with "cp" prefixed before the name */
@@ -24320,7 +24320,7 @@ func cp_set(tls *compilerContext, name uintptr) (r int32) {
 		libc.X__builtin___strcpy_chk(tls.TLS, bp, uintptr(unsafe.Pointer(&tls.state.cprootpath)), ^__predefined_size_t(0))
 		libc.X__builtin___strcat_chk(tls.TLS, bp, __ccgo_ts+28023, ^__predefined_size_t(0))
 		libc.X__builtin___strcat_chk(tls.TLS, bp, name, ^__predefined_size_t(0))
-		fp = libc.Xfopen(tls.TLS, bp, __ccgo_ts+27900)
+		fp = openCompilerInput(tls, bp, __ccgo_ts+27900)
 	} /* if */
 	if fp == libc.UintptrFromInt32(0) {
 		/* try opening the file in the "root path" for codepages, with "cp" prefixed an ".txt" appended */
@@ -24331,7 +24331,7 @@ func cp_set(tls *compilerContext, name uintptr) (r int32) {
 			libc.X__assert_rtn(tls.TLS, uintptr(unsafe.Pointer(&__func__165)), __ccgo_ts+27811, int32(209), __ccgo_ts+27945)
 		}
 		libc.X__builtin___strcat_chk(tls.TLS, bp, __ccgo_ts+27974, ^__predefined_size_t(0))
-		fp = libc.Xfopen(tls.TLS, bp, __ccgo_ts+27900)
+		fp = openCompilerInput(tls, bp, __ccgo_ts+27900)
 	} /* if */
 	if fp == libc.UintptrFromInt32(0) {
 		return FALSE
@@ -24420,7 +24420,7 @@ func cp_set(tls *compilerContext, name uintptr) (r int32) {
 			} /* if */
 		} /* if */
 	} /* while */
-	libc.Xfclose(tls.TLS, fp)
+	closeCompilerInput(tls, fp)
 	return int32(TRUE)
 }
 

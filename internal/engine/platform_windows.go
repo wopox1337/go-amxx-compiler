@@ -109,24 +109,6 @@ func resolveWindowsPath(base, name string, driveDirs map[string]string) (string,
 	return filepath.Join(base, name), true
 }
 
-// Generated Windows response/config and codepage readers use C FILE handles.
-func openCompilerInput(tls *compilerContext, name, mode uintptr) uintptr {
-	// Pawn opens codepage tables with "rt". modernc's Windows fopen accepts
-	// "r" but panics on "rt"; its fgetc reads raw bytes in either case.
-	// Pawn's cp_readline already handles LF and CRLF itself.
-	if libc.GoString(mode) == "rt" {
-		mode = compilerString(tls, "r")
-		defer libc.Xfree(tls.TLS, mode)
-	}
-	if tls.workingDir == "" {
-		return libc.Xfopen(tls.TLS, name, mode)
-	}
-	resolved := tls.hostPath(libc.GoString(name))
-	value := compilerString(tls, resolved)
-	defer libc.Xfree(tls.TLS, value)
-	return libc.Xfopen(tls.TLS, value, mode)
-}
-
 func accessCompilerInput(tls *compilerContext, name uintptr, mode int32) int32 {
 	if tls.workingDir == "" {
 		return libc.Xaccess(tls.TLS, name, mode)

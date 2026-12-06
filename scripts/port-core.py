@@ -32,6 +32,26 @@ def route_output(text):
     return text
 
 
+def route_auxiliary_inputs(text, windows):
+    # Only response files, pawn.cfg, and codepage mapping tables survive
+    # route_output and use C FILE. Keep the stream ownership in Go.
+    for original, replacement, expected in (
+        ("libc.Xfopen", "openCompilerInput", 6),
+        ("libc.Xfclose", "closeCompilerInput", 2),
+        ("libc.Xfseek", "seekCompilerInput", 2),
+        ("libc.Xfgetc", "getCompilerInputByte", 1),
+    ):
+        old = original + "(tls, "
+        if text.count(old) != expected:
+            raise ValueError(f"unexpected auxiliary file reader count for {original}")
+        text = text.replace(old, replacement + "(tls, ")
+    tell = "tellCompilerInput(tls, fp)"
+    if windows:
+        tell = "int32(" + tell + ")"  # ftell has a 32-bit C long on Windows.
+    text = replace_once(text, "libc.Xftell(tls, fp)", tell)
+    return replace_once(text, "libc.Xfread(tls, string1, uint64(1), ", "readCompilerInput(tls, string1, ")
+
+
 def adapt(text, windows):
     text = text.replace("tls.Longjmp(", "jump(")
     text = text.replace("libc.Xvprintf(tls,", "writeDiagnostic(tls,")
@@ -190,14 +210,12 @@ def adapt(text, windows):
         "mfcreate", "mfclose", "mfdump", "mflength", "mfseek", "mfgets", "mfputs", "mfread", "mfwrite",
         "memfile_creat", "memfile_destroy", "memfile_seek", "memfile_tell", "memfile_read", "memfile_write",
     )
+    text = route_auxiliary_inputs(text, windows)
     if windows:
         # modernc's Windows _assert does not print the predicate or location.
         # Keep the fatal failure, but include that context in the Go panic.
         text = text.replace("libc.X_assert(tls, ", "failWindowsCompilerAssertion(")
-        # Windows -D affects subsequent reads without changing the process CWD.
-        if text.count("libc.Xfopen(tls, ") != 6:
-            raise ValueError("unexpected Windows response/codepage file reader count")
-        text = text.replace("libc.Xfopen(tls, ", "openCompilerInput(tls, ")
+        # Windows -D affects config probing without changing the process CWD.
         text = replace_once(text, "libc.Xaccess(tls, ", "accessCompilerInput(tls, ")
         start = text.index("func cp_set(")
         end = text.index("func cp_translate(", start)
