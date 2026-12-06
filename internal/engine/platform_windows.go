@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"encoding/binary"
 	"os"
 	"path/filepath"
 	"strings"
@@ -133,6 +134,19 @@ func accessCompilerInput(tls *compilerContext, name uintptr, mode int32) int32 {
 	value := compilerString(tls, resolved)
 	defer libc.Xfree(tls.TLS, value)
 	return libc.Xaccess(tls.TLS, value, mode)
+}
+
+// modernc's Windows scanf does not implement %i. Leave an unassigned
+// second value untouched so the caller's DBCS lead-byte marker survives.
+func scanCompilerCodepageEntry(ptr, index, value uintptr) int32 {
+	first, second, count := parseCodepageEntry(libc.GoString(ptr))
+	if count >= 1 {
+		binary.LittleEndian.PutUint32(libc.GoBytes(index, 4), first)
+	}
+	if count == 2 {
+		binary.LittleEndian.PutUint32(libc.GoBytes(value, 4), second)
+	}
+	return count
 }
 
 var (

@@ -75878,7 +75878,7 @@ func cp_set(tls *compilerContext, name uintptr) (r int32) {
 		if int32(*(*int8)(__ccgo_ptr(ptr))) != int32('\000') {
 			/* content on line */
 			*(*uint32)(__ccgo_ptr(bp + 264)) = uint32(0xfffe)
-			num = libc.Xsscanf(tls.TLS, ptr, __ccgo_ts+28475, libc.VaList(bp+280, bp+260, bp+264))
+			num = scanCompilerCodepageEntry(ptr, bp+260, bp+264)
 			/* if sscanf() returns 1 and the index is in range 0..255, then the
 			 * code is a DBCS lead byte; if sscanf() returns 2 and index>=256, this
 			 * is a double byte pair (lead byte + follower)

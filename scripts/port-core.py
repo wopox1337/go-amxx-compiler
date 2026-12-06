@@ -170,6 +170,14 @@ def adapt(text, windows):
             raise ValueError("unexpected Windows response/codepage file reader count")
         text = text.replace("libc.Xfopen(tls, ", "openCompilerInput(tls, ")
         text = replace_once(text, "libc.Xaccess(tls, ", "accessCompilerInput(tls, ")
+        start = text.index("func cp_set(")
+        end = text.index("func cp_translate(", start)
+        codepage, count = re.subn(
+            r"libc\.Xsscanf\(tls, ptr, __ccgo_ts\+\d+, libc\.VaList\(bp\+\d+, (bp\+\d+), (bp\+\d+)\)\)",
+            r"scanCompilerCodepageEntry(ptr, \1, \2)", text[start:end])
+        if count != 1:
+            raise ValueError("could not redirect Windows codepage integer scanning")
+        text = text[:start] + codepage + text[end:]
         replaced += ("pawn_temp_source", "pawn_strtok", "pawn_notify", "pawn_changedir", "pawn_iswindow")
     for name in replaced:
         text, count = re.subn(rf"(?ms)^func {name}\(.*?^}}\n\n", "", text)
