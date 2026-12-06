@@ -42,3 +42,35 @@ func compilerString(tls *compilerContext, value string) uintptr {
 	}
 	return ptr
 }
+
+func pawn_strtok(tls *compilerContext, input, delimiters uintptr) uintptr {
+	if input != 0 {
+		tls.responseToken = input
+	}
+	cursor := tls.responseToken
+	if cursor == 0 {
+		return 0
+	}
+	delimiter := libc.GoString(delimiters)
+	for strings.IndexByte(delimiter, *(*byte)(__ccgo_ptr(cursor))) >= 0 {
+		cursor++
+	}
+	start := cursor
+	for {
+		next := (*byte)(__ccgo_ptr(cursor))
+		switch {
+		case *next == 0:
+			tls.responseToken = 0
+		case strings.IndexByte(delimiter, *next) >= 0:
+			*next = 0
+			tls.responseToken = cursor + 1
+		default:
+			cursor++
+			continue
+		}
+		if cursor == start {
+			return 0
+		}
+		return start
+	}
+}

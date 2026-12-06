@@ -2,7 +2,9 @@
 package engine
 
 import (
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"sync"
 	"unsafe"
@@ -10,10 +12,21 @@ import (
 	"modernc.org/libc"
 )
 
-// Output describes the artifacts and exit status of one compiler invocation.
+// Artifact describes the file produced by the engine before AMXX packaging.
+type Artifact uint8
+
+const (
+	NoArtifact Artifact = iota
+	Image
+	Assembly
+	Listing
+)
+
+// Output reports the engine status and a successful invocation's artifact.
 type Output struct {
-	Code  int
-	Image string
+	Code int
+	Kind Artifact
+	Path string
 }
 
 type compilerFiles struct {
@@ -25,8 +38,9 @@ type compilerFiles struct {
 
 type compilerContext struct {
 	*libc.TLS
-	state coreState
-	files compilerFiles
+	state       coreState
+	files       compilerFiles
+	diagnostics io.Writer
 
 	// Used by the Windows compatibility callbacks.
 	responseToken   uintptr
@@ -37,13 +51,20 @@ type compilerContext struct {
 var compileMu sync.Mutex
 
 // Compile runs the Pawn compiler with argv including its program name.
-func Compile(argv []string) (Output, error) {
+func Compile(argv []string, diagnostics io.Writer) (Output, error) {
+	if len(argv) == 0 {
+		return Output{}, errors.New("missing compiler program name")
+	}
+	if diagnostics == nil {
+		diagnostics = io.Discard
+	}
 	compileMu.Lock()
 	defer compileMu.Unlock()
 	tls := &compilerContext{
-		TLS:   libc.NewTLS(),
-		state: initialCoreState(),
-		files: compilerFiles{sources: make(map[uintptr]*sourceFile)},
+		TLS:         libc.NewTLS(),
+		state:       initialCoreState(),
+		diagnostics: diagnostics,
+		files:       compilerFiles{sources: make(map[uintptr]*sourceFile)},
 	}
 	defer tls.Close()
 	defer func() {
@@ -74,9 +95,20 @@ func Compile(argv []string) (Output, error) {
 	}
 
 	output := Output{Code: int(pc_compile(tls, int32(len(argv)), argvAddress))}
-	if output.Code <= 1 && tls.state.sc_listing == 0 && tls.state.sc_asmfile == 0 {
-		output.Image = libc.GoString(uintptr(unsafe.Pointer(&tls.state.binfname[0])))
+	if output.Code > 1 {
+		return output, nil
 	}
+	switch {
+	case tls.state.sc_listing != 0:
+		output.Kind = Listing
+	case tls.state.sc_asmfile != 0:
+		output.Kind = Assembly
+	default:
+		output.Kind = Image
+		output.Path = libc.GoString(uintptr(unsafe.Pointer(&tls.state.binfname[0])))
+		return output, nil
+	}
+	output.Path = libc.GoString(uintptr(unsafe.Pointer(&tls.state.outfname[0])))
 	return output, nil
 }
 

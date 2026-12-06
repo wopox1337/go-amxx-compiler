@@ -3424,16 +3424,7 @@ func pc_compile(tls *compilerContext, argc int32, argv uintptr) (r int32) {
 		state_conflict(tls, uintptr(unsafe.Pointer(&tls.state.glbtab)))
 		/* write a report, if requested */
 		if tls.state.sc_makereport != 0 {
-			frep = libc.X__stdoutp
-			if libc.Xstrlen(tls.TLS, bp+1024) > uint64(0) {
-				frep = libc.Xfopen(tls.TLS, bp+1024, __ccgo_ts+245)
-			} /* avoid translation of \n to \r\n in DOS/Windows */
-			if frep != libc.UintptrFromInt32(0) {
-				make_report(tls, uintptr(unsafe.Pointer(&tls.state.glbtab)), frep, get_sourcefile(tls, 0))
-				if libc.Xstrlen(tls.TLS, bp+1024) > uint64(0) {
-					libc.Xfclose(tls.TLS, frep)
-				}
-			} /* if */
+			writeReport(tls, bp+1024)
 			if tls.state.sc_documentation != libc.UintptrFromInt32(0) {
 				libc.Xfree(tls.TLS, tls.state.sc_documentation)
 				tls.state.sc_documentation = libc.UintptrFromInt32(0)
@@ -4112,7 +4103,7 @@ func parserespf(tls *compilerContext, filename uintptr, oname uintptr, ename uin
 		error1(tls, int32(103), 0)
 	} /* insufficient memory */
 	/* fill the options table */
-	ptr = libc.Xstrtok(tls.TLS, string1, __ccgo_ts+872)
+	ptr = pawn_strtok(tls, string1, __ccgo_ts+872)
 	argc = int32(1)
 	for {
 		if !(argc < int32(MAX_OPTIONS) && ptr != libc.UintptrFromInt32(0)) {
@@ -4120,7 +4111,7 @@ func parserespf(tls *compilerContext, filename uintptr, oname uintptr, ename uin
 		}
 		/* note: the routine skips argv[0], for compatibility with main() */
 		*(*uintptr)(__ccgo_ptr(argv + uintptr(argc)*8)) = ptr
-		ptr = libc.Xstrtok(tls.TLS, libc.UintptrFromInt32(0), __ccgo_ts+872)
+		ptr = pawn_strtok(tls, libc.UintptrFromInt32(0), __ccgo_ts+872)
 		goto _4
 	_4:
 		;
@@ -7768,7 +7759,7 @@ func xmlencode(tls *compilerContext, dest uintptr, source unsafe.Pointer) (r uin
 	return dest
 }
 
-func make_report(tls *compilerContext, root uintptr, log uintptr, sourcefile uintptr) {
+func make_report(tls *compilerContext, root uintptr, log reportWriter, sourcefile uintptr) {
 	bp := tls.Alloc(176)
 	defer tls.Free(176)
 	var arg, dim, dim1, i, inner_length, outer_length, paraminfo int32
@@ -7776,28 +7767,28 @@ func make_report(tls *compilerContext, root uintptr, log uintptr, sourcefile uin
 	var _ /* symname at bp+0 */ [146]int8
 	_, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _, _ = arg, dim, dim1, enumroot, i, inner_length, inner_start, outer_length, outer_start, paraminfo, ptr, ref, stlist, sym, tagsym, tail, v2
 	/* the XML header */
-	libc.Xfprintf(tls.TLS, log, __ccgo_ts+5255, 0)
-	libc.Xfprintf(tls.TLS, log, __ccgo_ts+5300, 0)
-	libc.Xfprintf(tls.TLS, log, __ccgo_ts+5355, libc.VaList(bp+160, sourcefile))
+	writeFormatted(tls, log, __ccgo_ts+5255, 0)
+	writeFormatted(tls, log, __ccgo_ts+5300, 0)
+	writeFormatted(tls, log, __ccgo_ts+5355, libc.VaList(bp+160, sourcefile))
 	ptr = libc.Xstrrchr(tls.TLS, sourcefile, int32('/'))
 	if ptr != libc.UintptrFromInt32(0) {
 		ptr = ptr + 1
 	} else {
 		ptr = sourcefile
 	}
-	libc.Xfprintf(tls.TLS, log, __ccgo_ts+5374, libc.VaList(bp+160, ptr))
+	writeFormatted(tls, log, __ccgo_ts+5374, libc.VaList(bp+160, ptr))
 	/* attach the global documentation, if any */
 	if tls.state.sc_documentation != libc.UintptrFromInt32(0) {
-		libc.Xfprintf(tls.TLS, log, __ccgo_ts+5418, 0)
-		libc.Xfprintf(tls.TLS, log, __ccgo_ts+5438, 0)
-		libc.Xfputs(tls.TLS, tls.state.sc_documentation, log)
-		libc.Xfprintf(tls.TLS, log, __ccgo_ts+5452, 0)
+		writeFormatted(tls, log, __ccgo_ts+5418, 0)
+		writeFormatted(tls, log, __ccgo_ts+5438, 0)
+		writeReportText(log, tls.state.sc_documentation)
+		writeFormatted(tls, log, __ccgo_ts+5452, 0)
 	} /* if */
 	/* use multiple passes to print constants variables and functions in
 	 * separate sections
 	 */
-	libc.Xfprintf(tls.TLS, log, __ccgo_ts+5467, 0)
-	libc.Xfprintf(tls.TLS, log, __ccgo_ts+5479, 0)
+	writeFormatted(tls, log, __ccgo_ts+5467, 0)
+	writeFormatted(tls, log, __ccgo_ts+5479, 0)
 	sym = (*symbol)(unsafe.Pointer(root)).Fnext
 	for {
 		if !(sym != libc.UintptrFromInt32(0)) {
@@ -7815,13 +7806,13 @@ func make_report(tls *compilerContext, root uintptr, log uintptr, sourcefile uin
 		if int32((*symbol)(unsafe.Pointer(sym)).Fusage)&int32(uREAD) == 0 {
 			goto _1
 		}
-		libc.Xfprintf(tls.TLS, log, __ccgo_ts+5598, libc.VaList(bp+160, funcdisplayname(tls, bp, sym+16), int64((*symbol)(unsafe.Pointer(sym)).Faddr)))
+		writeFormatted(tls, log, __ccgo_ts+5598, libc.VaList(bp+160, funcdisplayname(tls, bp, sym+16), int64((*symbol)(unsafe.Pointer(sym)).Faddr)))
 		if (*symbol)(unsafe.Pointer(sym)).Ftag != 0 {
 			tagsym = find_tag_byval(tls, (*symbol)(unsafe.Pointer(sym)).Ftag)
 			if libc.BoolInt64(!(tagsym != libc.UintptrFromInt32(0))) != 0 {
 				libc.X__assert_rtn(tls.TLS, uintptr(unsafe.Pointer(&__func__37)), __ccgo_ts+80, int32(4116), __ccgo_ts+5634)
 			}
-			libc.Xfprintf(tls.TLS, log, __ccgo_ts+5647, libc.VaList(bp+160, tagsym+8))
+			writeFormatted(tls, log, __ccgo_ts+5647, libc.VaList(bp+160, tagsym+8))
 		} /* if */
 		/* browse through all fields */
 		v2 = *(*uintptr)(unsafe.Pointer(sym + 120))
@@ -7829,7 +7820,7 @@ func make_report(tls *compilerContext, root uintptr, log uintptr, sourcefile uin
 		if v2 != libc.UintptrFromInt32(0) {
 			enumroot = (*constvalue)(unsafe.Pointer(enumroot)).Fnext /* skip root */
 			for enumroot != libc.UintptrFromInt32(0) {
-				libc.Xfprintf(tls.TLS, log, __ccgo_ts+5673, libc.VaList(bp+160, funcdisplayname(tls, bp, enumroot+8), int64((*constvalue)(unsafe.Pointer(enumroot)).Fvalue)))
+				writeFormatted(tls, log, __ccgo_ts+5673, libc.VaList(bp+160, funcdisplayname(tls, bp, enumroot+8), int64((*constvalue)(unsafe.Pointer(enumroot)).Fvalue)))
 				/* find the constant with this name and get the tag */
 				ref = findglb(tls, enumroot+8)
 				if ref != libc.UintptrFromInt32(0) {
@@ -7838,19 +7829,19 @@ func make_report(tls *compilerContext, root uintptr, log uintptr, sourcefile uin
 						if libc.BoolInt64(!(tagsym != libc.UintptrFromInt32(0))) != 0 {
 							libc.X__assert_rtn(tls.TLS, uintptr(unsafe.Pointer(&__func__37)), __ccgo_ts+80, int32(4129), __ccgo_ts+5634)
 						}
-						libc.Xfprintf(tls.TLS, log, __ccgo_ts+5710, libc.VaList(bp+160, tagsym+8))
+						writeFormatted(tls, log, __ccgo_ts+5710, libc.VaList(bp+160, tagsym+8))
 					} /* if */
 					if (*(*struct {
 						Flength cell
 						Flevel  int16
 					})(unsafe.Pointer(ref + 120))).Flength != int32(1) {
-						libc.Xfprintf(tls.TLS, log, __ccgo_ts+5737, libc.VaList(bp+160, int64((*(*struct {
+						writeFormatted(tls, log, __ccgo_ts+5737, libc.VaList(bp+160, int64((*(*struct {
 							Flength cell
 							Flevel  int16
 						})(unsafe.Pointer(ref + 120))).Flength)))
 					}
 				} /* if */
-				libc.Xfprintf(tls.TLS, log, __ccgo_ts+5762, 0)
+				writeFormatted(tls, log, __ccgo_ts+5762, 0)
 				enumroot = (*constvalue)(unsafe.Pointer(enumroot)).Fnext
 			} /* while */
 		} /* if */
@@ -7865,7 +7856,7 @@ func make_report(tls *compilerContext, root uintptr, log uintptr, sourcefile uin
 			v2 = *(*uintptr)(__ccgo_ptr((*symbol)(unsafe.Pointer(sym)).Frefer + uintptr(i)*8))
 			ref = v2
 			if v2 != libc.UintptrFromInt32(0) {
-				libc.Xfprintf(tls.TLS, log, __ccgo_ts+5793, libc.VaList(bp+160, xmlencode(tls, bp, unsafe.Pointer(funcdisplayname(tls, bp, ref+16)))))
+				writeFormatted(tls, log, __ccgo_ts+5793, libc.VaList(bp+160, xmlencode(tls, bp, unsafe.Pointer(funcdisplayname(tls, bp, ref+16)))))
 			}
 			goto _3
 		_3:
@@ -7873,15 +7864,15 @@ func make_report(tls *compilerContext, root uintptr, log uintptr, sourcefile uin
 			i = i + 1
 		} /* for */
 		if (*symbol)(unsafe.Pointer(sym)).Fdocumentation != libc.UintptrFromInt32(0) {
-			libc.Xfprintf(tls.TLS, log, __ccgo_ts+5819, libc.VaList(bp+160, (*symbol)(unsafe.Pointer(sym)).Fdocumentation))
+			writeFormatted(tls, log, __ccgo_ts+5819, libc.VaList(bp+160, (*symbol)(unsafe.Pointer(sym)).Fdocumentation))
 		}
-		libc.Xfprintf(tls.TLS, log, __ccgo_ts+5826, 0)
+		writeFormatted(tls, log, __ccgo_ts+5826, 0)
 		goto _1
 	_1:
 		;
 		sym = (*symbol)(unsafe.Pointer(sym)).Fnext
 	} /* for */
-	libc.Xfprintf(tls.TLS, log, __ccgo_ts+5839, 0)
+	writeFormatted(tls, log, __ccgo_ts+5839, 0)
 	sym = (*symbol)(unsafe.Pointer(root)).Fnext
 	for {
 		if !(sym != libc.UintptrFromInt32(0)) {
@@ -7899,13 +7890,13 @@ func make_report(tls *compilerContext, root uintptr, log uintptr, sourcefile uin
 		if int32((*symbol)(unsafe.Pointer(sym)).Fusage)&int32(uREAD) == 0 || int32((*symbol)(unsafe.Pointer(sym)).Fusage)&(libc.Int32FromInt32(uENUMFIELD)|libc.Int32FromInt32(uENUMROOT)) != 0 {
 			goto _5
 		}
-		libc.Xfprintf(tls.TLS, log, __ccgo_ts+5862, libc.VaList(bp+160, funcdisplayname(tls, bp, sym+16), int64((*symbol)(unsafe.Pointer(sym)).Faddr)))
+		writeFormatted(tls, log, __ccgo_ts+5862, libc.VaList(bp+160, funcdisplayname(tls, bp, sym+16), int64((*symbol)(unsafe.Pointer(sym)).Faddr)))
 		if (*symbol)(unsafe.Pointer(sym)).Ftag != 0 {
 			tagsym = find_tag_byval(tls, (*symbol)(unsafe.Pointer(sym)).Ftag)
 			if libc.BoolInt64(!(tagsym != libc.UintptrFromInt32(0))) != 0 {
 				libc.X__assert_rtn(tls.TLS, uintptr(unsafe.Pointer(&__func__37)), __ccgo_ts+80, int32(4162), __ccgo_ts+5634)
 			}
-			libc.Xfprintf(tls.TLS, log, __ccgo_ts+5647, libc.VaList(bp+160, tagsym+8))
+			writeFormatted(tls, log, __ccgo_ts+5647, libc.VaList(bp+160, tagsym+8))
 		} /* if */
 		if libc.BoolInt64(!((*symbol)(unsafe.Pointer(sym)).Frefer != libc.UintptrFromInt32(0))) != 0 {
 			libc.X__assert_rtn(tls.TLS, uintptr(unsafe.Pointer(&__func__37)), __ccgo_ts+80, int32(4165), __ccgo_ts+5776)
@@ -7918,7 +7909,7 @@ func make_report(tls *compilerContext, root uintptr, log uintptr, sourcefile uin
 			v2 = *(*uintptr)(__ccgo_ptr((*symbol)(unsafe.Pointer(sym)).Frefer + uintptr(i)*8))
 			ref = v2
 			if v2 != libc.UintptrFromInt32(0) {
-				libc.Xfprintf(tls.TLS, log, __ccgo_ts+5793, libc.VaList(bp+160, xmlencode(tls, bp, unsafe.Pointer(funcdisplayname(tls, bp, ref+16)))))
+				writeFormatted(tls, log, __ccgo_ts+5793, libc.VaList(bp+160, xmlencode(tls, bp, unsafe.Pointer(funcdisplayname(tls, bp, ref+16)))))
 			}
 			goto _6
 		_6:
@@ -7926,15 +7917,15 @@ func make_report(tls *compilerContext, root uintptr, log uintptr, sourcefile uin
 			i = i + 1
 		} /* for */
 		if (*symbol)(unsafe.Pointer(sym)).Fdocumentation != libc.UintptrFromInt32(0) {
-			libc.Xfprintf(tls.TLS, log, __ccgo_ts+5819, libc.VaList(bp+160, (*symbol)(unsafe.Pointer(sym)).Fdocumentation))
+			writeFormatted(tls, log, __ccgo_ts+5819, libc.VaList(bp+160, (*symbol)(unsafe.Pointer(sym)).Fdocumentation))
 		}
-		libc.Xfprintf(tls.TLS, log, __ccgo_ts+5826, 0)
+		writeFormatted(tls, log, __ccgo_ts+5826, 0)
 		goto _5
 	_5:
 		;
 		sym = (*symbol)(unsafe.Pointer(sym)).Fnext
 	} /* for */
-	libc.Xfprintf(tls.TLS, log, __ccgo_ts+5898, 0)
+	writeFormatted(tls, log, __ccgo_ts+5898, 0)
 	sym = (*symbol)(unsafe.Pointer(root)).Fnext
 	for {
 		if !(sym != libc.UintptrFromInt32(0)) {
@@ -7946,19 +7937,19 @@ func make_report(tls *compilerContext, root uintptr, log uintptr, sourcefile uin
 		if int32((*symbol)(unsafe.Pointer(sym)).Fident) != int32(iVARIABLE) && int32((*symbol)(unsafe.Pointer(sym)).Fident) != int32(iARRAY) {
 			goto _8
 		}
-		libc.Xfprintf(tls.TLS, log, __ccgo_ts+5921, libc.VaList(bp+160, funcdisplayname(tls, bp, sym+16)))
+		writeFormatted(tls, log, __ccgo_ts+5921, libc.VaList(bp+160, funcdisplayname(tls, bp, sym+16)))
 		if (*symbol)(unsafe.Pointer(sym)).Ftag != 0 {
 			tagsym = find_tag_byval(tls, (*symbol)(unsafe.Pointer(sym)).Ftag)
 			if libc.BoolInt64(!(tagsym != libc.UintptrFromInt32(0))) != 0 {
 				libc.X__assert_rtn(tls.TLS, uintptr(unsafe.Pointer(&__func__37)), __ccgo_ts+80, int32(4184), __ccgo_ts+5634)
 			}
-			libc.Xfprintf(tls.TLS, log, __ccgo_ts+5647, libc.VaList(bp+160, tagsym+8))
+			writeFormatted(tls, log, __ccgo_ts+5647, libc.VaList(bp+160, tagsym+8))
 		} /* if */
 		if libc.BoolInt64(!((*symbol)(unsafe.Pointer(sym)).Frefer != libc.UintptrFromInt32(0))) != 0 {
 			libc.X__assert_rtn(tls.TLS, uintptr(unsafe.Pointer(&__func__37)), __ccgo_ts+80, int32(4187), __ccgo_ts+5776)
 		}
 		if int32((*symbol)(unsafe.Pointer(sym)).Fusage)&int32(uPUBLIC) != 0 {
-			libc.Xfprintf(tls.TLS, log, __ccgo_ts+5945, 0)
+			writeFormatted(tls, log, __ccgo_ts+5945, 0)
 		}
 		i = 0
 		for {
@@ -7968,7 +7959,7 @@ func make_report(tls *compilerContext, root uintptr, log uintptr, sourcefile uin
 			v2 = *(*uintptr)(__ccgo_ptr((*symbol)(unsafe.Pointer(sym)).Frefer + uintptr(i)*8))
 			ref = v2
 			if v2 != libc.UintptrFromInt32(0) {
-				libc.Xfprintf(tls.TLS, log, __ccgo_ts+5793, libc.VaList(bp+160, xmlencode(tls, bp, unsafe.Pointer(funcdisplayname(tls, bp, ref+16)))))
+				writeFormatted(tls, log, __ccgo_ts+5793, libc.VaList(bp+160, xmlencode(tls, bp, unsafe.Pointer(funcdisplayname(tls, bp, ref+16)))))
 			}
 			goto _9
 		_9:
@@ -7976,15 +7967,15 @@ func make_report(tls *compilerContext, root uintptr, log uintptr, sourcefile uin
 			i = i + 1
 		} /* for */
 		if (*symbol)(unsafe.Pointer(sym)).Fdocumentation != libc.UintptrFromInt32(0) {
-			libc.Xfprintf(tls.TLS, log, __ccgo_ts+5819, libc.VaList(bp+160, (*symbol)(unsafe.Pointer(sym)).Fdocumentation))
+			writeFormatted(tls, log, __ccgo_ts+5819, libc.VaList(bp+160, (*symbol)(unsafe.Pointer(sym)).Fdocumentation))
 		}
-		libc.Xfprintf(tls.TLS, log, __ccgo_ts+5826, 0)
+		writeFormatted(tls, log, __ccgo_ts+5826, 0)
 		goto _8
 	_8:
 		;
 		sym = (*symbol)(unsafe.Pointer(sym)).Fnext
 	} /* for */
-	libc.Xfprintf(tls.TLS, log, __ccgo_ts+5976, 0)
+	writeFormatted(tls, log, __ccgo_ts+5976, 0)
 	sym = (*symbol)(unsafe.Pointer(root)).Fnext
 	for {
 		if !(sym != libc.UintptrFromInt32(0)) {
@@ -8001,7 +7992,7 @@ func make_report(tls *compilerContext, root uintptr, log uintptr, sourcefile uin
 		} /* unused native function */
 		funcdisplayname(tls, bp, sym+16)
 		xmlencode(tls, bp, __ccgo_ptr(bp))
-		libc.Xfprintf(tls.TLS, log, __ccgo_ts+5999, libc.VaList(bp+160, bp, bp))
+		writeFormatted(tls, log, __ccgo_ts+5999, libc.VaList(bp+160, bp, bp))
 		/* print only the names of the parameters between the parentheses */
 		if libc.BoolInt64(!(*(*uintptr)(unsafe.Pointer(sym + 120)) != libc.UintptrFromInt32(0))) != 0 {
 			libc.X__assert_rtn(tls.TLS, uintptr(unsafe.Pointer(&__func__37)), __ccgo_ts+80, int32(4211), __ccgo_ts+4778)
@@ -8012,28 +8003,28 @@ func make_report(tls *compilerContext, root uintptr, log uintptr, sourcefile uin
 				break
 			}
 			if arg > 0 {
-				libc.Xfprintf(tls.TLS, log, __ccgo_ts+6033, 0)
+				writeFormatted(tls, log, __ccgo_ts+6033, 0)
 			}
 			switch int32((*(*arginfo)(__ccgo_ptr(*(*uintptr)(unsafe.Pointer(sym + 120)) + uintptr(arg)*160))).Fident) {
 			case int32(iVARIABLE):
-				libc.Xfprintf(tls.TLS, log, __ccgo_ts+6036, libc.VaList(bp+160, *(*uintptr)(unsafe.Pointer(sym + 120))+uintptr(arg)*160))
+				writeFormatted(tls, log, __ccgo_ts+6036, libc.VaList(bp+160, *(*uintptr)(unsafe.Pointer(sym + 120))+uintptr(arg)*160))
 			case int32(iREFERENCE):
-				libc.Xfprintf(tls.TLS, log, __ccgo_ts+6039, libc.VaList(bp+160, *(*uintptr)(unsafe.Pointer(sym + 120))+uintptr(arg)*160))
+				writeFormatted(tls, log, __ccgo_ts+6039, libc.VaList(bp+160, *(*uintptr)(unsafe.Pointer(sym + 120))+uintptr(arg)*160))
 			case int32(iREFARRAY):
-				libc.Xfprintf(tls.TLS, log, __ccgo_ts+6036, libc.VaList(bp+160, *(*uintptr)(unsafe.Pointer(sym + 120))+uintptr(arg)*160))
+				writeFormatted(tls, log, __ccgo_ts+6036, libc.VaList(bp+160, *(*uintptr)(unsafe.Pointer(sym + 120))+uintptr(arg)*160))
 				dim = 0
 				for {
 					if !(dim < (*(*arginfo)(__ccgo_ptr(*(*uintptr)(unsafe.Pointer(sym + 120)) + uintptr(arg)*160))).Fnumdim) {
 						break
 					}
-					libc.Xfprintf(tls.TLS, log, __ccgo_ts+6047, 0)
+					writeFormatted(tls, log, __ccgo_ts+6047, 0)
 					goto _13
 				_13:
 					;
 					dim = dim + 1
 				}
 			case int32(iVARARGS):
-				libc.Xfprintf(tls.TLS, log, __ccgo_ts+6050, 0)
+				writeFormatted(tls, log, __ccgo_ts+6050, 0)
 				break
 			} /* switch */
 			goto _12
@@ -8042,26 +8033,26 @@ func make_report(tls *compilerContext, root uintptr, log uintptr, sourcefile uin
 			arg = arg + 1
 		} /* for */
 		/* ??? should also print an "array return" size */
-		libc.Xfprintf(tls.TLS, log, __ccgo_ts+6054, 0)
+		writeFormatted(tls, log, __ccgo_ts+6054, 0)
 		if (*symbol)(unsafe.Pointer(sym)).Ftag != 0 {
 			tagsym = find_tag_byval(tls, (*symbol)(unsafe.Pointer(sym)).Ftag)
 			if libc.BoolInt64(!(tagsym != libc.UintptrFromInt32(0))) != 0 {
 				libc.X__assert_rtn(tls.TLS, uintptr(unsafe.Pointer(&__func__37)), __ccgo_ts+80, int32(4237), __ccgo_ts+5634)
 			}
-			libc.Xfprintf(tls.TLS, log, __ccgo_ts+5647, libc.VaList(bp+160, tagsym+8))
+			writeFormatted(tls, log, __ccgo_ts+5647, libc.VaList(bp+160, tagsym+8))
 		} /* if */
 		/* check whether this function is called from the outside */
 		if int32((*symbol)(unsafe.Pointer(sym)).Fusage)&int32(uNATIVE) != 0 {
-			libc.Xfprintf(tls.TLS, log, __ccgo_ts+6059, 0)
+			writeFormatted(tls, log, __ccgo_ts+6059, 0)
 		}
 		if int32((*symbol)(unsafe.Pointer(sym)).Fusage)&int32(uPUBLIC) != 0 {
-			libc.Xfprintf(tls.TLS, log, __ccgo_ts+5945, 0)
+			writeFormatted(tls, log, __ccgo_ts+5945, 0)
 		}
 		if libc.Xstrcmp(tls.TLS, sym+16, __ccgo_ts+4692) == 0 || libc.Xstrcmp(tls.TLS, sym+16, __ccgo_ts+4697) == 0 {
-			libc.Xfprintf(tls.TLS, log, __ccgo_ts+6090, 0)
+			writeFormatted(tls, log, __ccgo_ts+6090, 0)
 		}
 		if int32((*symbol)(unsafe.Pointer(sym)).Fusage)&int32(uNATIVE) == 0 {
-			libc.Xfprintf(tls.TLS, log, __ccgo_ts+6120, libc.VaList(bp+160, *(*int64)(unsafe.Pointer(sym + 112))))
+			writeFormatted(tls, log, __ccgo_ts+6120, libc.VaList(bp+160, *(*int64)(unsafe.Pointer(sym + 112))))
 		}
 		if (*symbol)(unsafe.Pointer(sym)).Fstates != libc.UintptrFromInt32(0) {
 			stlist = (*constvalue)(unsafe.Pointer((*symbol)(unsafe.Pointer(sym)).Fstates)).Fnext
@@ -8087,7 +8078,7 @@ func make_report(tls *compilerContext, root uintptr, log uintptr, sourcefile uin
 			} else {
 				v2 = __ccgo_ts + 6167
 			}
-			libc.Xfprintf(tls.TLS, log, __ccgo_ts+6179, libc.VaList(bp+160, v2))
+			writeFormatted(tls, log, __ccgo_ts+6179, libc.VaList(bp+160, v2))
 			//??? dump state decision table
 		} /* if */
 		if libc.BoolInt64(!((*symbol)(unsafe.Pointer(sym)).Frefer != libc.UintptrFromInt32(0))) != 0 {
@@ -8101,7 +8092,7 @@ func make_report(tls *compilerContext, root uintptr, log uintptr, sourcefile uin
 			v2 = *(*uintptr)(__ccgo_ptr((*symbol)(unsafe.Pointer(sym)).Frefer + uintptr(i)*8))
 			ref = v2
 			if v2 != libc.UintptrFromInt32(0) {
-				libc.Xfprintf(tls.TLS, log, __ccgo_ts+5793, libc.VaList(bp+160, xmlencode(tls, bp, unsafe.Pointer(funcdisplayname(tls, bp, ref+16)))))
+				writeFormatted(tls, log, __ccgo_ts+5793, libc.VaList(bp+160, xmlencode(tls, bp, unsafe.Pointer(funcdisplayname(tls, bp, ref+16)))))
 			}
 			goto _15
 		_15:
@@ -8123,7 +8114,7 @@ func make_report(tls *compilerContext, root uintptr, log uintptr, sourcefile uin
 					break
 				}
 				if *(*uintptr)(__ccgo_ptr((*symbol)(unsafe.Pointer(ref)).Frefer + uintptr(i)*8)) == sym {
-					libc.Xfprintf(tls.TLS, log, __ccgo_ts+6206, libc.VaList(bp+160, xmlencode(tls, bp, unsafe.Pointer(funcdisplayname(tls, bp, ref+16)))))
+					writeFormatted(tls, log, __ccgo_ts+6206, libc.VaList(bp+160, xmlencode(tls, bp, unsafe.Pointer(funcdisplayname(tls, bp, ref+16)))))
 				}
 				goto _18
 			_18:
@@ -8147,9 +8138,9 @@ func make_report(tls *compilerContext, root uintptr, log uintptr, sourcefile uin
 			outer_length = 0
 			inner_length = 0
 			if int32((*(*arginfo)(__ccgo_ptr(*(*uintptr)(unsafe.Pointer(sym + 120)) + uintptr(arg)*160))).Fident) == int32(iVARARGS) {
-				libc.Xfprintf(tls.TLS, log, __ccgo_ts+6234, 0)
+				writeFormatted(tls, log, __ccgo_ts+6234, 0)
 			} else {
-				libc.Xfprintf(tls.TLS, log, __ccgo_ts+6257, libc.VaList(bp+160, *(*uintptr)(unsafe.Pointer(sym + 120))+uintptr(arg)*160))
+				writeFormatted(tls, log, __ccgo_ts+6257, libc.VaList(bp+160, *(*uintptr)(unsafe.Pointer(sym + 120))+uintptr(arg)*160))
 			}
 			/* print the tag name(s) for each parameter */
 			if libc.BoolInt64(!((*(*arginfo)(__ccgo_ptr(*(*uintptr)(unsafe.Pointer(sym + 120)) + uintptr(arg)*160))).Fnumtags > libc.Int32FromInt32(0))) != 0 {
@@ -8160,14 +8151,14 @@ func make_report(tls *compilerContext, root uintptr, log uintptr, sourcefile uin
 			}
 			paraminfo = libc.BoolInt32((*(*arginfo)(__ccgo_ptr(*(*uintptr)(unsafe.Pointer(sym + 120)) + uintptr(arg)*160))).Fnumtags > int32(1) || *(*int32)(__ccgo_ptr((*(*arginfo)(__ccgo_ptr(*(*uintptr)(unsafe.Pointer(sym + 120)) + uintptr(arg)*160))).Ftags)) != 0 || int32((*(*arginfo)(__ccgo_ptr(*(*uintptr)(unsafe.Pointer(sym + 120)) + uintptr(arg)*160))).Fident) == int32(iREFERENCE) || int32((*(*arginfo)(__ccgo_ptr(*(*uintptr)(unsafe.Pointer(sym + 120)) + uintptr(arg)*160))).Fident) == int32(iREFARRAY))
 			if paraminfo != 0 {
-				libc.Xfprintf(tls.TLS, log, __ccgo_ts+6344, 0)
+				writeFormatted(tls, log, __ccgo_ts+6344, 0)
 			}
 			if (*(*arginfo)(__ccgo_ptr(*(*uintptr)(unsafe.Pointer(sym + 120)) + uintptr(arg)*160))).Fnumtags > int32(1) || *(*int32)(__ccgo_ptr((*(*arginfo)(__ccgo_ptr(*(*uintptr)(unsafe.Pointer(sym + 120)) + uintptr(arg)*160))).Ftags)) != 0 {
 				if libc.BoolInt64(!(paraminfo != 0)) != 0 {
 					libc.X__assert_rtn(tls.TLS, uintptr(unsafe.Pointer(&__func__37)), __ccgo_ts+80, int32(4293), __ccgo_ts+6360)
 				}
 				if (*(*arginfo)(__ccgo_ptr(*(*uintptr)(unsafe.Pointer(sym + 120)) + uintptr(arg)*160))).Fnumtags > int32(1) {
-					libc.Xfprintf(tls.TLS, log, __ccgo_ts+6370, 0)
+					writeFormatted(tls, log, __ccgo_ts+6370, 0)
 				}
 				i = 0
 				for {
@@ -8175,37 +8166,37 @@ func make_report(tls *compilerContext, root uintptr, log uintptr, sourcefile uin
 						break
 					}
 					if i > 0 {
-						libc.Xfprintf(tls.TLS, log, __ccgo_ts+6373, 0)
+						writeFormatted(tls, log, __ccgo_ts+6373, 0)
 					}
 					tagsym = find_tag_byval(tls, *(*int32)(__ccgo_ptr((*(*arginfo)(__ccgo_ptr(*(*uintptr)(unsafe.Pointer(sym + 120)) + uintptr(arg)*160))).Ftags + uintptr(i)*4)))
 					if libc.BoolInt64(!(tagsym != libc.UintptrFromInt32(0))) != 0 {
 						libc.X__assert_rtn(tls.TLS, uintptr(unsafe.Pointer(&__func__37)), __ccgo_ts+80, int32(4300), __ccgo_ts+5634)
 					}
-					libc.Xfprintf(tls.TLS, log, __ccgo_ts+6036, libc.VaList(bp+160, tagsym+8))
+					writeFormatted(tls, log, __ccgo_ts+6036, libc.VaList(bp+160, tagsym+8))
 					goto _20
 				_20:
 					;
 					i = i + 1
 				} /* for */
 				if (*(*arginfo)(__ccgo_ptr(*(*uintptr)(unsafe.Pointer(sym + 120)) + uintptr(arg)*160))).Fnumtags > int32(1) {
-					libc.Xfprintf(tls.TLS, log, __ccgo_ts+6375, 0)
+					writeFormatted(tls, log, __ccgo_ts+6375, 0)
 				}
 			} /* if */
 			switch int32((*(*arginfo)(__ccgo_ptr(*(*uintptr)(unsafe.Pointer(sym + 120)) + uintptr(arg)*160))).Fident) {
 			case int32(iREFERENCE):
-				libc.Xfprintf(tls.TLS, log, __ccgo_ts+6377, 0)
+				writeFormatted(tls, log, __ccgo_ts+6377, 0)
 			case int32(iREFARRAY):
-				libc.Xfprintf(tls.TLS, log, __ccgo_ts+3082, 0)
+				writeFormatted(tls, log, __ccgo_ts+3082, 0)
 				dim1 = 0
 				for {
 					if !(dim1 < (*(*arginfo)(__ccgo_ptr(*(*uintptr)(unsafe.Pointer(sym + 120)) + uintptr(arg)*160))).Fnumdim) {
 						break
 					}
 					if *(*int32)(__ccgo_ptr(*(*uintptr)(unsafe.Pointer(sym + 120)) + uintptr(arg)*160 + 84 + uintptr(dim1)*4)) == 0 {
-						libc.Xfprintf(tls.TLS, log, __ccgo_ts+6047, 0)
+						writeFormatted(tls, log, __ccgo_ts+6047, 0)
 					} else {
 						//??? find index tag
-						libc.Xfprintf(tls.TLS, log, __ccgo_ts+6384, libc.VaList(bp+160, *(*int32)(__ccgo_ptr(*(*uintptr)(unsafe.Pointer(sym + 120)) + uintptr(arg)*160 + 84 + uintptr(dim1)*4))))
+						writeFormatted(tls, log, __ccgo_ts+6384, libc.VaList(bp+160, *(*int32)(__ccgo_ptr(*(*uintptr)(unsafe.Pointer(sym + 120)) + uintptr(arg)*160 + 84 + uintptr(dim1)*4))))
 					} /* if */
 					goto _21
 				_21:
@@ -8215,34 +8206,34 @@ func make_report(tls *compilerContext, root uintptr, log uintptr, sourcefile uin
 				break
 			} /* switch */
 			if paraminfo != 0 {
-				libc.Xfprintf(tls.TLS, log, __ccgo_ts+6389, 0)
+				writeFormatted(tls, log, __ccgo_ts+6389, 0)
 			}
 			/* print the user description of the parameter (parse through
 			 * sym->documentation)
 			 */
 			if (*symbol)(unsafe.Pointer(sym)).Fdocumentation != libc.UintptrFromInt32(0) && find_xmltag(tls, (*symbol)(unsafe.Pointer(sym)).Fdocumentation, __ccgo_ts+6404, __ccgo_ts+6410, *(*uintptr)(unsafe.Pointer(sym + 120))+uintptr(arg)*160, unsafe.Pointer(&outer_start), unsafe.Pointer(&outer_length), unsafe.Pointer(&inner_start), unsafe.Pointer(&inner_length)) != 0 {
-				libc.Xfprintf(tls.TLS, log, __ccgo_ts+6415, libc.VaList(bp+160, inner_length, inner_start))
+				writeFormatted(tls, log, __ccgo_ts+6415, libc.VaList(bp+160, inner_length, inner_start))
 				/* delete from documentation string */
 				tail = outer_start + uintptr(outer_length)
 				libc.X__builtin___memmove_chk(tls.TLS, outer_start, tail, libc.Xstrlen(tls.TLS, tail)+uint64(1), ^__predefined_size_t(0))
 			} /* if */
-			libc.Xfprintf(tls.TLS, log, __ccgo_ts+6425, 0)
+			writeFormatted(tls, log, __ccgo_ts+6425, 0)
 			goto _19
 		_19:
 			;
 			arg = arg + 1
 		} /* for */
 		if (*symbol)(unsafe.Pointer(sym)).Fdocumentation != libc.UintptrFromInt32(0) {
-			libc.Xfprintf(tls.TLS, log, __ccgo_ts+5819, libc.VaList(bp+160, (*symbol)(unsafe.Pointer(sym)).Fdocumentation))
+			writeFormatted(tls, log, __ccgo_ts+5819, libc.VaList(bp+160, (*symbol)(unsafe.Pointer(sym)).Fdocumentation))
 		}
-		libc.Xfprintf(tls.TLS, log, __ccgo_ts+5826, 0)
+		writeFormatted(tls, log, __ccgo_ts+5826, 0)
 		goto _11
 	_11:
 		;
 		sym = (*symbol)(unsafe.Pointer(sym)).Fnext
 	} /* for */
-	libc.Xfprintf(tls.TLS, log, __ccgo_ts+6438, 0)
-	libc.Xfprintf(tls.TLS, log, __ccgo_ts+6452, 0)
+	writeFormatted(tls, log, __ccgo_ts+6438, 0)
+	writeFormatted(tls, log, __ccgo_ts+6452, 0)
 }
 
 var __func__37 = [12]int8{'m', 'a', 'k', 'e', '_', 'r', 'e', 'p', 'o', 'r', 't'}
@@ -10442,7 +10433,7 @@ func plungequalifiedfile(tls *compilerContext, name uintptr) (r int32) {
 		return FALSE
 	} /* if */
 	if tls.state.sc_showincludes != 0 && tls.state.sc_status == int32(statFIRST) {
-		libc.Xfprintf(tls.TLS, libc.X__stdoutp, __ccgo_ts+7992, libc.VaList(bp+8, name))
+		writeDiagnostic(tls, __ccgo_ts+7992, libc.VaList(bp+8, name))
 	}
 	*(*uintptr)(unsafe.Pointer(&s_)) = tls.state.inpf
 	pushstk(tls, s_)

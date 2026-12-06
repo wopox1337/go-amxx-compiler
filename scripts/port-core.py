@@ -12,9 +12,31 @@ def replace_once(text, old, new):
     return text.replace(old, new)
 
 
+def route_output(text):
+    """Route diagnostics and XML reports through invocation-owned Go writers."""
+    stdout = r"(?:libc\.Xstdout|libc\.X__stdoutp|libc\.X__acrt_iob_func\(tls, uint32\(1\)\))"
+    text, count = re.subn(
+        rf"libc\.Xfprintf\(tls, {stdout}, ", "writeDiagnostic(tls, ", text
+    )
+    if count != 1:
+        raise ValueError("could not redirect include trace")
+    start = text.index("\t\tfrep = libc.")
+    end = text.index("\n\t\tif sc_documentation !=", start)
+    report = text[start:end]
+    path = re.search(r"frep = libc\.Xfopen\(tls, (bp\+\d+),", report)[1]
+    text = text[:start] + f"\t\twriteReport(tls, {path})" + text[end:]
+    text = replace_once(text, "root uintptr, log uintptr, sourcefile uintptr",
+                        "root uintptr, log reportWriter, sourcefile uintptr")
+    text = text.replace("libc.Xfprintf(tls, log,", "writeFormatted(tls, log,")
+    text = text.replace("libc.Xfputs(tls, sc_documentation, log)", "writeReportText(log, sc_documentation)")
+    return text
+
+
 def adapt(text, windows):
     text = text.replace("tls.Longjmp(", "jump(")
     text = text.replace("libc.Xvprintf(tls,", "writeDiagnostic(tls,")
+    text = text.replace("libc.Xstrtok(tls,", "pawn_strtok(tls,")
+    text = route_output(text)
     text = replace_once(text, "libc.Xputc(tls, 0, fout)", "writeBinaryPadding(tls, fout)")
     for remove in ("libc.Xremove", "libc.X_unlink"):
         text = text.replace(remove + "(tls,", "removeCompilerFile(tls,")

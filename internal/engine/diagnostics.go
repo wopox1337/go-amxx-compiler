@@ -12,7 +12,7 @@ import (
 // writeDiagnostic formats Pawn's C-style diagnostic templates and writes them
 // through the same stream as the Go driver. libc stdout can have its own buffer.
 func writeDiagnostic(tls *compilerContext, format, arguments uintptr) int32 {
-	return writeFormattedDiagnostic(tls, os.Stdout, format, arguments)
+	return writeFormatted(tls, console.TextWriter{Writer: tls.diagnostics}, format, arguments)
 }
 
 func appendDiagnosticFile(tls *compilerContext, path, filename uintptr, start, end, number int32, severity, format, arguments uintptr) {
@@ -30,10 +30,10 @@ func appendDiagnosticFile(tls *compilerContext, path, filename uintptr, start, e
 		prefix = fmt.Appendf(nil, "%s(%d) : %s %03d: ", name, end, label, number)
 	}
 	_, _ = console.Write(file, prefix)
-	writeFormattedDiagnostic(tls, file, format, arguments)
+	writeFormatted(tls, console.TextWriter{Writer: file}, format, arguments)
 }
 
-func writeFormattedDiagnostic(tls *compilerContext, output io.Writer, format, arguments uintptr) int32 {
+func writeFormatted(tls *compilerContext, output io.Writer, format, arguments uintptr) int32 {
 	const initialSize = 256
 	buffer := tls.Alloc(initialSize)
 	defer tls.Free(initialSize)
@@ -50,7 +50,7 @@ func writeFormattedDiagnostic(tls *compilerContext, output io.Writer, format, ar
 			return -1
 		}
 	}
-	if _, err := console.Write(output, libc.GoBytes(buffer, int(count))); err != nil {
+	if _, err := output.Write(libc.GoBytes(buffer, int(count))); err != nil {
 		return -1
 	}
 	return count
