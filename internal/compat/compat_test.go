@@ -187,6 +187,73 @@ func TestDiagnosticFormats(t *testing.T) {
 	}
 }
 
+func TestPawnRegression(t *testing.T) {
+	compiler := buildCompiler(t)
+	cases := []struct {
+		name, text, diagnostic string
+		exit                   int
+	}{
+		{
+			name: "local constant shadows global",
+			text: `const Limit = 11;
+public pawn_shadow() {
+    const Limit = 29;
+    return Limit;
+}
+public pawn_global() { return Limit; }
+`,
+		},
+		{
+			name: "loop with an intentional constant condition",
+			text: `public pawn_loop(value) {
+    while (true) {
+        if (value <= 0) {
+            break;
+        }
+        value--;
+    }
+    return value;
+}
+`,
+		},
+		{
+			name: "redundant conditional still warns",
+			text: `public pawn_condition() {
+    if (true) {
+        return 1;
+    }
+    return 0;
+}
+`,
+			diagnostic: "error 206",
+			exit:       1,
+		},
+		{
+			name: "unused pragma accepts enum members",
+			text: `enum _:Fields {
+    UNUSED_ENUM_FIELD,
+    USED_ENUM_FIELD
+}
+#pragma unused UNUSED_ENUM_FIELD
+public pawn_usage() { return USED_ENUM_FIELD; }
+`,
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			writeFile(t, filepath.Join(dir, "source.sma"), tc.text)
+			got := runCompiler(t, compiler, dir, []string{"source.sma", "-oresult", "-E"})
+			if got.exit != tc.exit || !strings.Contains(got.stdout, tc.diagnostic) {
+				t.Fatalf("exit %d, want %d and %q\n%s", got.exit, tc.exit, tc.diagnostic, got.stdout)
+			}
+			if _, present := got.files["result.amxx"]; present != (tc.exit == 0) {
+				t.Fatalf("artifact presence %v with exit %d", present, tc.exit)
+			}
+		})
+	}
+}
+
 func TestIncludeBesideExecutable(t *testing.T) {
 	binaryPath := buildCompiler(t)
 	root := t.TempDir()

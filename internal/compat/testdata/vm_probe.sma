@@ -29,3 +29,14 @@ public pawn_logic(value) {
     }
     return side_effects;
 }
+
+const Limit = 11;
+
+public pawn_shadow(addend) {
+    const Limit = 29;
+    return Limit + addend;
+}
+
+public pawn_global(addend) {
+    return Limit + addend;
+}

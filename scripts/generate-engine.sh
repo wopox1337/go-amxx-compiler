@@ -24,6 +24,7 @@ trap 'rm -rf "$scratch"' EXIT HUP INT TERM
 mkdir "$scratch/src"
 # git archive reads the pinned commit regardless of changes in the checkout.
 git -C "$upstream" archive "$revision" compiler/libpc300 | tar -xf - -C "$scratch/src"
+(cd "$scratch/src" && git apply "$root/scripts/pawn-fixes.patch")
 cp "$root/go.mod" "$root/go.sum" "$scratch/src/"
 GOBIN="$scratch" go install modernc.org/ccgo/v4@v4.39.4
 
