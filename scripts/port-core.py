@@ -71,6 +71,32 @@ def adapt(text, windows):
         + text[finish:]
     )
 
+    if not windows:
+        text, count = re.subn(
+            r"buffer = libc\.Xstrdup\(tls, __ccgo_ts\+\d+\)\n"
+            r"\s*libc\.Xclose\(tls, libc\.Xmkstemp\(tls, buffer\)\)\n"
+            r"\s*tname = buffer\n\s*ftmp = pc_createsrc\(tls, tname\)",
+            "tname, ftmp = newCombinedSource(tls)", text)
+        if count != 1:
+            raise ValueError("could not redirect the multi-source temporary file")
+
+    text, count = re.subn(
+        r"pc_writesrc\(tls, ftmp, __ccgo_ts\+\d+\)\n"
+        r"\s*pc_writesrc\(tls, ftmp, sname\)\n"
+        r"\s*pc_writesrc\(tls, ftmp, __ccgo_ts\+\d+\)",
+        "writeCombinedSourceHeader(tls, ftmp, sname)", text)
+    if count != 1:
+        raise ValueError("could not redirect the multi-source file directive")
+
+    # #file can change inpfname to a real source path. The Go invocation
+    # already owns cleanup of the reserved temporary path.
+    text, count = re.subn(
+        r"\t\tif get_sourcefile\(tls, int32\(1\)\) != libc.UintptrFromInt32\(0\) \{\n"
+        r"\t\t\tremoveCompilerFile\(tls, inpfname\)\n"
+        r'\t\t\} /\* the "input file" was in fact a temporary file \*/\n', "", text)
+    if count != 1:
+        raise ValueError("could not remove unsafe cleanup of the mutable input name")
+
     # The error file is a legacy text stream, including CRLF on Windows.
     start = text.index("\t\tfp = libc.Xfopen(tls, uintptr(unsafe.Pointer(&errfname)),")
     end = text.index("\n\t} /* if */", start)
