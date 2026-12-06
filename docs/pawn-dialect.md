@@ -34,3 +34,26 @@ Pawn semantics must not be inferred from similar-looking SourcePawn, C, or Go fo
 Run `go test ./internal/compat -run '^TestPawnDialectFixtures$'` (optionally with `AMXX_REFERENCE` pointing to the pinned original compiler). The fixtures in [`internal/compat/testdata/dialect`](../internal/compat/testdata/dialect) establish the compiler side: caret quotes vs comment markers, packed/raw literals, tags and public names, continued macro patterns, include-controlled branches, control-character changes/reset with CRLF, and strict versus optional semicolons.
 
 The lexer and CST issues must reuse these raw fixtures for exact-byte reconstruction, plus independent arbitrary-byte, BOM, missing-final-newline and malformed examples. For range tests, the UTF-8 bytes of `aπ\r\nZ` place `π` at `[1,3)`, CRLF at `[3,5)`, and `Z` at `[5,6)`. EOF is `[6,6)`. This tests byte offsets independently of whether that source compiles. [`raw-ranges.json`](../internal/compat/testdata/dialect/raw-ranges.json) supplies byte anchors that additionally cover a BOM, a trailing invalid UTF-8 byte, and no final newline. Its partitions are byte assertions, not a required final grouping of syntax tokens.
+
+## Why raw Pawn tokens do not come from Tree-sitter
+
+Use the Go lexer for exact bytes and trivia. It has no C dependency and uses the
+same contract on native Go and WASI. Evaluate Tree-sitter separately for editor
+structure and error recovery; a recovered syntax tree does not determine whether
+a formatter may rewrite a byte range.
+
+We checked the upstream [SourcePawn grammar at `2ef2d38`](https://github.com/nilshelmig/tree-sitter-sourcepawn/commit/2ef2d389c29b952f8b23909783f7d3c7972046f5)
+with [Tree-sitter 0.25.10](https://github.com/tree-sitter/tree-sitter/releases/tag/v0.25.10)
+against the pinned AMXX SDK in [AMX Mod X at `edfa842`](https://github.com/alliedmodders/amxmodx/tree/edfa842d75d261bce362d40642a8c9731f75529e/plugins).
+It produced at least one ERROR or missing node in 44 of 74 scripts and 9 of 66
+includes, parsing each file as raw source. These are recovery counts, not counts
+of unsupported language features. The two compiler-accepted fixtures
+`caret_optional.sma` and `escape_and_include.sma` also produce errors: the latter
+first flags the caret-escaped quote after a definite `#pragma ctrlchar` reset.
+The actively rejected strict-semicolon fixture parses without an error, so raw
+grammar success is not a substitute for AMXX compilation.
+
+Tree-sitter remains a candidate for structural navigation if its spans are
+validated against the Pawn lexer and the target corpus. Neither mode directives
+nor inactive bytes should be rewritten just because a structural parser
+recovers a nearby declaration.
