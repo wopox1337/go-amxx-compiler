@@ -21095,6 +21095,10 @@ func phopt_cleanup(tls *compilerContext) (r int32) {
 }
 
 func matchsequence(tls *compilerContext, start uintptr, end uintptr, _pattern uintptr, symbols uintptr, match_length unsafe.Pointer) (r int32) {
+	if !matchesOpcodePrefix(start, end, _pattern) {
+		*(*int32)(match_length) = 0
+		return FALSE
+	}
 	bp := tls.Alloc(80)
 	defer tls.Free(80)
 	*(*uintptr)(unsafe.Pointer(bp)) = _pattern

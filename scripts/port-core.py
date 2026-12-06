@@ -93,6 +93,16 @@ def adapt(text, windows):
     end = text.index("\t/* verify that the opcode", start)
     text = text[:start] + text[end:]
 
+    # Most peephole patterns start with a literal opcode. Reject a mismatch
+    # before matchsequence allocates scratch buffers and initializes captures.
+    start = text.index("\n", text.index("func matchsequence("))
+    text = text[:start] + (
+        "\n\tif !matchesOpcodePrefix(start, end, _pattern) {"
+        "\n\t\t*(*int32)(match_length) = 0"
+        "\n\t\treturn FALSE"
+        "\n\t}"
+    ) + text[start:]
+
     # Debug structures must use their packed wire layout on every platform.
     text = replace_once(text, "append_dbginfo(tls, fout)", "appendDebugInfo(tls, fout)")
     # Keep the symbol formatter and store its result directly in the Go table.
