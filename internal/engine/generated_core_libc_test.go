@@ -50,8 +50,7 @@ func checkCoreLibc(src []byte) error {
 			X__builtin___snprintf_chk X__builtin___sprintf_chk Xsscanf`,
 		"character classification and locale": `
 			Xisalpha Xisdigit Xisspace Xisupper Xtolower X__tolower X__maskrune X_DefaultRuneLocale`,
-		"host access": "Xaccess",
-		"assertion":   "X__assert_fail X__assert_rtn",
+		"assertion": "X__assert_fail X__assert_rtn",
 	} {
 		for _, name := range strings.Fields(names) {
 			if old, ok := classified[name]; ok {

@@ -155,7 +155,7 @@ def adapt(text, windows, darwin=False):
 
     # Virtual builds must not read the ambient config or codepage files.
     text = replace_once(text, "if libc.Xaccess(tls, bp, int32(4)) == 0 {",
-                        "if !tls.ignoreConfig && libc.Xaccess(tls, bp, int32(4)) == 0 {")
+                        "if !tls.ignoreConfig && canReadCompilerConfig(tls, bp) {")
     text = replace_once(text, "/* try to open the file as-is */",
                         "if tls.input != nil {\n\t\treturn 0\n\t}\n\t/* try to open the file as-is */")
 
@@ -241,8 +241,6 @@ def adapt(text, windows, darwin=False):
         # modernc's Windows _assert does not print the predicate or location.
         # Keep the fatal failure, but include that context in the Go panic.
         text = text.replace("libc.X_assert(tls, ", "failWindowsCompilerAssertion(")
-        # Windows -D affects config probing without changing the process CWD.
-        text = replace_once(text, "libc.Xaccess(tls, ", "accessCompilerInput(tls, ")
         replaced += ("pawn_temp_source", "pawn_strtok", "pawn_notify", "pawn_changedir", "pawn_iswindow")
     if windows or darwin:
         # These modernc targets do not support scanf %i for codepage rows.
