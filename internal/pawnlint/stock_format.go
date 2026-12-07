@@ -34,6 +34,7 @@ func checkLiteralFormat(c *Context) {
 	project := c.language.projectFormats
 	if project != nil {
 		a = project.model
+		stock = project.verifiedStock
 	} else if !stock {
 		a = c.language.symbols
 	}
@@ -63,7 +64,7 @@ func checkLiteralFormat(c *Context) {
 			if !ok {
 				continue
 			}
-		} else if project != nil {
+		} else if project != nil && project.contracts[s.Location.File] != nil {
 			var ok bool
 			slots, ok = project.contracts[s.Location.File][syntax.Span(s.Location.Span)]
 			if !ok {

@@ -162,4 +162,10 @@ func TestStockAMXX1105490LiteralFormat(t *testing.T) {
 		assertLiteralFormat(t, source, got, "")
 	})
 
+	t.Run("mixed project and pinned stock", func(t *testing.T) {
+		sdk := *stock
+		sdk.NoLocalShadows = true
+		checkMixedProjectFormatContracts(t, &sdk, &override)
+	})
+
 }
