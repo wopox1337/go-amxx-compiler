@@ -161,8 +161,25 @@ stock make_text(out[], size, const pattern[], any:...)
 
 For this declaration, `make_text(out, charsmax(out), "%d")` needs one
 more argument. The fourth parameter to `vformat` is the index of the
-wrapper's first variadic argument, counting from one. Arbitrary wrapper
-bodies, altered formats, and unverified bindings are not inferred.
+wrapper's first variadic argument, counting from one.
+
+A same-file logger can instead format into a fixed local buffer first:
+
+```pawn
+stock audit(const pattern[], any:...)
+{
+    new buffer[128];
+    vformat(buffer, charsmax(buffer), pattern, 2);
+    server_print("%s", buffer);
+}
+```
+
+`audit("Score: %d")` is missing an argument; `audit("Score: %d", 7)`
+supplies it. The rule recognizes the verified stock `charsmax(buffer)`
+or `sizeof(buffer) - 1`, and the final `server_print`, `log_amx`, or
+`log_message` call passing that buffer through `"%s"`. It does not infer a
+contract if the format can change before `vformat`, forwarding is
+conditional, or the native or macro has been replaced.
 
 In a workspace with verified local include lookup, a quoted project header
 that contains only native declarations can coexist with the pinned SDK.

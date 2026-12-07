@@ -133,7 +133,7 @@ func mixedProjectFormatBindings(root *syntax.Tree, opts syntax.ParseOptions, sdk
 			headers[name] = data
 		}
 		return data, ok
-	}, stock1105490, sdk.NoLocalShadows, project) {
+	}, stock1105490, sdk.NoLocalShadows, project, sdk.NoExternalSymbols) {
 		return nil
 	}
 	// All compiler input capable of defining or observing these names

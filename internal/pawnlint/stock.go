@@ -35,18 +35,19 @@ func verifiedStockFlow(root *syntax.Tree, opts syntax.ParseOptions, sdk *StockIn
 		opts.InitialEscape != 0 && opts.InitialEscape != '^' {
 		return false
 	}
-	return proveStockFlow(root, sdk.ReadResolved, stock1105490, sdk.NoLocalShadows)
+	return proveStockFlowWithProject(root, sdk.ReadResolved, stock1105490, sdk.NoLocalShadows, nil, sdk.NoExternalSymbols)
 }
 
 func proveStockFlow(root *syntax.Tree, read func(string) ([]byte, bool), hashes map[string][]string, local bool) bool {
-	return proveStockFlowWithProject(root, read, hashes, local, nil)
+	return proveStockFlowWithProject(root, read, hashes, local, nil, false)
 }
 
-func proveStockFlowWithProject(root *syntax.Tree, read func(string) ([]byte, bool), hashes map[string][]string, local bool, project map[string]*syntax.Tree) bool {
+func proveStockFlowWithProject(root *syntax.Tree, read func(string) ([]byte, bool), hashes map[string][]string, local bool, project map[string]*syntax.Tree, noExternalSymbols bool) bool {
 	// Built-in text substitutions inserted by the pinned compiler.
 	prefixes := map[string]bool{"__DATE__": true, "__TIME__": true, "__FILE__": true, "__BINARY__": true}
 	seen := map[string]bool{}
 	total := 0
+	charsmaxDefinitions, stockCharsmax := 0, false
 	var verify func(string) bool
 	verify = func(name string) bool {
 		if seen[name] {
@@ -94,8 +95,20 @@ func proveStockFlowWithProject(root *syntax.Tree, read func(string) ([]byte, boo
 				if n == 0 || !macroLetter(words[2][0]) {
 					return false
 				}
-				prefixes[words[2][:n]] = true
-			case "if", "elseif", "else", "endif", "endinput", "undef":
+				prefix := words[2][:n]
+				prefixes[prefix] = true
+				if prefix == "charsmax" {
+					charsmaxDefinitions++
+					// Both identity and replacement come from the already
+					// verified header; never assume a matching name is safe.
+					stockCharsmax = stockCharsmax || name == "string_const.inc" &&
+						strings.TrimSpace(string(header.Source[d.Start:d.End])) == "#define charsmax(%1) (sizeof(%1)-1)"
+				}
+			case "undef":
+				if len(words) >= 3 && words[2] == "charsmax" {
+					charsmaxDefinitions++
+				}
+			case "if", "elseif", "else", "endif", "endinput":
 				// Visit every arm, even if a guard would suppress this
 				// directive. Never remove a macro from the proof set.
 			case "pragma":
@@ -170,19 +183,20 @@ func proveStockFlowWithProject(root *syntax.Tree, read func(string) ([]byte, boo
 		return false
 	}
 
-	if !stockMacroFree(root.Lexed, items[i:], prefixes) {
+	allowCharsmax := noExternalSymbols && charsmaxDefinitions == 1 && stockCharsmax && !prefixes["sizeof"]
+	if !stockMacroFree(root.Lexed, items[i:], prefixes, allowCharsmax) {
 		return false
 	}
 	for _, dep := range project {
-		if !stockMacroFree(dep.Lexed, dep.Lexed.Items, prefixes) {
+		if !stockMacroFree(dep.Lexed, dep.Lexed.Items, prefixes, false) {
 			return false
 		}
 	}
 	return true
 }
 
-func stockMacroFree(src syntax.Result, items []syntax.Item, prefixes map[string]bool) bool {
-	for _, item := range items {
+func stockMacroFree(src syntax.Result, items []syntax.Item, prefixes map[string]bool, allowCharsmax bool) bool {
+	for i, item := range items {
 		if item.Flags&syntax.Malformed != 0 || item.Kind == syntax.Unknown ||
 			item.Kind == syntax.LineContinuation || item.Kind == syntax.BlockComment {
 			return false
@@ -192,11 +206,40 @@ func stockMacroFree(src syntax.Result, items []syntax.Item, prefixes map[string]
 		}
 		// Match the pinned scanner's alphabetic prefixes, including
 		// alpha suffixes in numeric tokens (e.g. xF in 0xF).
+		if allowCharsmax && item.Kind == syntax.Identifier &&
+			string(src.Bytes(item.Span)) == "charsmax" && simpleCharsmax(src, items[i+1:]) {
+			continue
+		}
 		if containsMacroPrefix(src.Bytes(item.Span), prefixes) {
 			return false
 		}
 	}
 	return true
+}
+
+// Only a single bare identifier can reach the pinned pattern. Its token
+// is still checked by the main loop, including for other macro prefixes.
+func simpleCharsmax(src syntax.Result, trailing []syntax.Item) bool {
+	index := 0
+	for _, t := range trailing {
+		if t.Kind == syntax.Whitespace {
+			continue
+		}
+		switch index {
+		case 0:
+			if string(src.Bytes(t.Span)) != "(" {
+				return false
+			}
+		case 1:
+			if t.Kind != syntax.Identifier {
+				return false
+			}
+		case 2:
+			return string(src.Bytes(t.Span)) == ")"
+		}
+		index++
+	}
+	return false
 }
 
 func verifiedLibraryPragma(header, pragma, library string) bool {
