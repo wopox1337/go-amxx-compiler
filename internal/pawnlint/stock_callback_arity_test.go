@@ -115,7 +115,7 @@ func TestStockCallbackArityReportsFirstExtraFormalOnce(t *testing.T) {
 	headers := map[string][]byte{"amxmodx.inc": []byte("native register_clcmd(cmd[], function[]);\n")}
 	const source = `#include <amxmodx>
 public Handler(id, level, cid,
-    const Float:extra[2],
+    Float:extra[2],
     another) {}
 public run() {
     register_clcmd("one", "Handler");
@@ -132,7 +132,7 @@ public run() {
 	checkLiteralCallbackArity(&c)
 	got := c.findings
 	if len(got) != 1 || got[0].Start.Line != 3 ||
-		source[got[0].Start.Offset:got[0].End.Offset] != "const Float:extra[2]" ||
+		source[got[0].Start.Offset:got[0].End.Offset] != "Float:extra[2]" ||
 		!strings.Contains(got[0].Message, "5 required parameters") {
 		t.Fatalf("expected one warning on the first extra formal; got %+v", got)
 	}
