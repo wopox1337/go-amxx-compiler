@@ -3,6 +3,7 @@
 package pawnlint
 
 import (
+	"bytes"
 	"cmp"
 	"fmt"
 	"slices"
@@ -140,6 +141,9 @@ func (e *Engine) Analyze(files ...File) ([]Finding, error) {
 	}
 	inputs := make([]input, len(files))
 	paths := map[string]bool{}
+	projectHeaders := map[string][]byte{}
+	hasProjectFormat := false
+
 	for i, f := range files {
 		parts, err := checkedPath(f.Path, false)
 		if err != nil {
@@ -149,6 +153,10 @@ func (e *Engine) Analyze(files ...File) ([]Finding, error) {
 			return nil, fmt.Errorf("duplicate input path %q", f.Path)
 		}
 		paths[f.Path] = true
+		if strings.HasSuffix(f.Path, ".inc") && len(f.Source) <= 64<<10 {
+			projectHeaders[f.Path] = f.Source
+			hasProjectFormat = hasProjectFormat || bytes.Contains(f.Source, []byte(formatNativeDirective))
+		}
 		inputs[i] = input{f, parts}
 	}
 	slices.SortFunc(inputs, func(a, b input) int { return cmp.Compare(a.Path, b.Path) })
@@ -186,6 +194,16 @@ func (e *Engine) Analyze(files ...File) ([]Finding, error) {
 				stock = &proved
 			}
 		}
+		var projectFormat *Context
+		if stock == nil && hasProjectFormat && (severity[LiteralFormat] != Off || severity[LiteralFormatType] != Off) {
+			if binding := projectFormatBindings(&tree, f.Options, projectHeaders); binding != nil {
+				proved := newContextWithResolvedModes(&tree, true)
+				proved.language = &languageFacts{projectFormats: binding}
+				var ignored []Finding
+				proved.readSuppressions(e.ruleIDs, &ignored)
+				projectFormat = &proved
+			}
+		}
 		for _, r := range e.rules {
 			if severity[r.ID] == Off {
 				continue
@@ -194,6 +212,8 @@ func (e *Engine) Analyze(files ...File) ([]Finding, error) {
 			if stock != nil && (r.ID == UnreachableAfterBranch || r.ID == CyclomaticComplexity || r.ID == DeprecatedNative || r.ID == MissingLiteralCallback || r.ID == LiteralCallbackArity || r.ID == LiteralFormat || r.ID == LiteralFormatType || r.ID == ArrayAfterDestroy ||
 				r.ID == TrieAfterDestroy || r.ID == DataPackAfterDestroy || r.ID == EmptyArrayRead) {
 				ctx = *stock
+			} else if projectFormat != nil && (r.ID == LiteralFormat || r.ID == LiteralFormatType) {
+				ctx = *projectFormat
 			}
 			ctx.rule, ctx.severity = r.ID, severity[r.ID]
 			ctx.complexity = e.complexity
