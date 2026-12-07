@@ -148,6 +148,22 @@ rule does not infer operand tags or array shapes, check surplus arguments,
 or interpret translation directives, escaped strings, named/defaulted
 arguments, or the forwarded argument vectors in `vformat` and `vdformat`.
 
+A same-file `stock` adapter can also be checked without a special comment
+when it passes its destination, size, and unmodified format parameter
+straight to the verified `vformat` native:
+
+```pawn
+stock make_text(out[], size, const pattern[], any:...)
+{
+    return vformat(out, size, pattern, 4);
+}
+```
+
+For this declaration, `make_text(out, charsmax(out), "%d")` needs one
+more argument. The fourth parameter to `vformat` is the index of the
+wrapper's first variadic argument, counting from one. Arbitrary wrapper
+bodies, altered formats, and unverified bindings are not inferred.
+
 In a workspace with verified local include lookup, a quoted project header
 that contains only native declarations can coexist with the pinned SDK.
 It may start with ordinary line comments followed by the conventional `#if defined _name_included`,
