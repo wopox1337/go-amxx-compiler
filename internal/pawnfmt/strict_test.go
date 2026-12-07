@@ -101,7 +101,27 @@ func TestStrictPinnedStockParity(t *testing.T) {
 	ref := stockReference(t)
 	sdk := os.Getenv("AMXX_FORMAT_SDK")
 	if sdk == "" {
-		t.Skip("set AMXX_FORMAT_SDK to the AMXX 1.10.0.5490 release scripting/include directory")
+		upstream := os.Getenv("AMXX_UPSTREAM")
+		if upstream == "" {
+			t.Skip("set AMXX_FORMAT_SDK to the pinned release include directory or AMXX_UPSTREAM to its source checkout")
+		}
+		// Native CI already checks out the pinned C compiler and SDK. The
+		// version header is a source template there; stage the byte-reviewed
+		// Playground version that the resolved formatter already accepts.
+		sdk = t.TempDir()
+		for key := range amxx5490Closure {
+			path := filepath.Join(upstream, "plugins", "include", key)
+			if key == "amxmodx_version.inc" {
+				path = "../stockamxx/testdata/playground-amxmodx_version.inc"
+			}
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(sdk, key), raw, 0600); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 	sdk, err := filepath.Abs(sdk)
 	if err != nil {
