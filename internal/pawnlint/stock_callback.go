@@ -25,23 +25,6 @@ func checkMissingLiteralCallback(c *Context) {
 		return
 	}
 	a := c.language.stockSymbols
-	calls := map[syntax.Span]pawn.Reference{}
-	for _, r := range a.References {
-		spec, known := stockCallbackNative[r.Name]
-		if !known || r.Location.File != 1 || r.Namespace != pawn.ValueName || r.Guard != 0 ||
-			r.Status != pawn.Resolved || len(r.Candidates) != 1 ||
-			r.MacroStatus != pawn.Unresolved || len(r.MacroCandidates) != 0 {
-			continue
-		}
-		s, _ := a.Declaration(r.Candidates[0])
-		if s.Kind == pawn.Native && s.Guard == 0 && s.Location.File > 1 &&
-			a.Files[s.Location.File-1].Source.Name == spec.header {
-			calls[syntax.Span(r.Location.Span)] = r
-		}
-	}
-	if len(calls) == 0 {
-		return
-	}
 	// Deliberately skip any plausible same-name source declaration. This
 	// first rule diagnoses absence, not missing public, overload/export
 	// spelling or a selector-dependent callback signature.
@@ -67,6 +50,40 @@ func checkMissingLiteralCallback(c *Context) {
 		seenInSDK[name] = false
 		return false
 	}
+	c.forEachStockLiteralCallback(func(t syntax.Item, name, native string) {
+		if !names[name] && !inSDK(name) {
+			c.Emit(t.Span, fmt.Sprintf("Callback %q passed to %s has no source declaration", name, native))
+		}
+	})
+}
+
+func (c *Context) stockCallbackCalls() map[syntax.Span]pawn.Reference {
+	if c.language == nil || c.language.stockSymbols == nil {
+		return nil
+	}
+	a := c.language.stockSymbols
+	calls := map[syntax.Span]pawn.Reference{}
+	for _, r := range a.References {
+		spec, known := stockCallbackNative[r.Name]
+		if !known || r.Location.File != 1 || r.Namespace != pawn.ValueName || r.Guard != 0 ||
+			r.Status != pawn.Resolved || len(r.Candidates) != 1 ||
+			r.MacroStatus != pawn.Unresolved || len(r.MacroCandidates) != 0 {
+			continue
+		}
+		s, _ := a.Declaration(r.Candidates[0])
+		if s.Kind == pawn.Native && s.Guard == 0 && s.Location.File > 1 &&
+			a.Files[s.Location.File-1].Source.Name == spec.header {
+			calls[syntax.Span(r.Location.Span)] = r
+		}
+	}
+	return calls
+}
+
+func (c *Context) forEachStockLiteralCallback(report func(syntax.Item, string, string)) {
+	calls := c.stockCallbackCalls()
+	if len(calls) == 0 {
+		return
+	}
 	var visit func(*syntax.Node)
 	visit = func(n *syntax.Node) {
 		if n.Kind == syntax.CallNode && c.Definite(n.Span) {
@@ -82,8 +99,8 @@ func checkMissingLiteralCallback(c *Context) {
 			if callee != nil && args != nil {
 				if ref, ok := calls[callee.Span]; ok {
 					t, name, ok := c.literalCallback(args, stockCallbackNative[ref.Name].index)
-					if ok && !names[name] && !inSDK(name) {
-						c.Emit(t.Span, fmt.Sprintf("Callback %q passed to %s has no source declaration", name, ref.Name))
+					if ok {
+						report(t, name, ref.Name)
 					}
 				}
 			}

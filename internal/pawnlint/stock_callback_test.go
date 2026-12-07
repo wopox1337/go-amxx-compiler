@@ -103,6 +103,16 @@ func TestStockAMXX1105490MissingLiteralCallback(t *testing.T) {
 		return data, ok
 	}
 	engine := configured(t, `{"rules":{"amxx.missing-literal-callback":"warning"}}`)
+	arityEngine := configured(t, `{"rules":{"amxx.literal-callback-arity":"warning"}}`)
+	call := "#include <amxmodx>\npublic Command(id, level, cid, extra) {}\npublic run() { register_clcmd(\"x\", \"Command\"); }\n"
+	for _, proof := range []*StockIncludes{stock, &override, nil} {
+		got, err := arityEngine.Analyze(File{Path: "test.sma", Source: []byte(call), StockIncludes: proof})
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertCallbackArity(t, call, got, proof == stock)
+	}
+
 	all := "#include <amxmodx>\n#include <fakemeta>\n#include <hamsandwich>\n"
 	for _, tc := range []struct {
 		name, preamble, call, want string
