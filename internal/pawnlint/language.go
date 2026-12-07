@@ -49,9 +49,10 @@ func languageRules() []Rule {
 // Shared per-input facts are built only when one of the opt-in rules needs
 // them. Checks cannot mutate the source or run a compiler.
 type languageFacts struct {
-	symbols      *pawn.Analysis
-	stockSymbols *pawn.Analysis
-	stockFlow    bool
+	symbols        *pawn.Analysis
+	stockSymbols   *pawn.Analysis
+	stockFlow      bool
+	projectFormats *projectFormatFacts
 }
 
 func (c *Context) prepareLanguage(opts syntax.ParseOptions, severity map[RuleID]Severity) {

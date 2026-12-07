@@ -177,7 +177,15 @@ format specifiers with direct variadics. It changes neither compiled code nor
 rule severity. Ambiguous calls and invalid annotations are ignored. This
 currently works when the declaration and call are in the same file and the
 binding is definite, including an entry with a verified stock include closure.
-It does not resolve contracts declared in custom includes yet.
+
+Project headers can also declare contracts when the entire quoted include
+chain is in the lint input. For example, pass both files to
+`pawnlint plugin.sma api/notify.inc` with the format rule enabled, where
+`plugin.sma` uses `#include "api/notify.inc"`. Header paths resolve relative
+to the including file. Nested quoted includes work, but unknown headers,
+duplicates, cycles, macro/conditional guards, angle includes, and mixed
+stock/project include chains are not checked by this project proof. It does
+not read extra files or activate stock SDK-only rules.
 
 The separate opt-in `amxx.literal-format-type` rule uses the same fixed
 literal formats and points at the mismatched operand. It checks obvious
