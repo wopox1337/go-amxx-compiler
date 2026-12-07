@@ -26,7 +26,7 @@ func run(argv []string) int {
 		case batch.WorkerFlag:
 			return driver.Worker(append([]string{argv[0]}, args[1:]...), os.Stdout)
 		case "--help", "-h", "-?":
-			fmt.Print(identity.Banner, "Usage: compile [file.sma ...]\n       compile --tui [file.sma ...]\n\nWith no files, compile uses the Pawn sources in the current directory.\n--tui opens source selection, build options and the compilation log.\n")
+			fmt.Print(identity.Banner, "Usage: compile [file.sma ...]\n       compile --tui [file.sma ...]\n       compile --jobs N [file.sma ...]\n\nWith no files, compile uses the Pawn sources in the current directory.\n--tui opens source selection, build options and the compilation log.\n--jobs runs an isolated noninteractive batch and prints results in source order.\n")
 			return 0
 		}
 	}
@@ -57,6 +57,9 @@ func run(argv []string) int {
 			return 1
 		}
 		return 0
+	}
+	if len(args) > 0 && args[0] == "--jobs" {
+		return runParallel(ctx, args[1:], executable, dir, os.Stdout, os.Stderr)
 	}
 	if len(args) > 0 && args[0] == "--" {
 		args = args[1:]
