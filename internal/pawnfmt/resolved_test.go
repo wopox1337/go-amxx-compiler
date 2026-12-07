@@ -163,6 +163,15 @@ func TestResolvedIncludePinnedStockParity(t *testing.T) {
 	// The charsmax call is deliberately not indented. The original C
 	// compiler must produce exactly the same bytes with edits elsewhere.
 	compareStockImage(t, ref, []byte(resolvedSource), got.Source, "-d0", "-i"+sdk)
+	opts, err := Preset("default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	withTightSemicolon, err := FormatResolved("test.sma", []byte(defaultSemicolonSource), opts, snap)
+	if err != nil || withTightSemicolon.Withheld || len(withTightSemicolon.Edits) != 1 {
+		t.Fatalf("real SDK did not activate default semicolon spacing: %+v, %v", withTightSemicolon, err)
+	}
+	compareStockImage(t, ref, []byte(defaultSemicolonSource), withTightSemicolon.Source, "-d0", "-i"+sdk)
 }
 
 func digestOf(s string) string {
@@ -192,5 +201,48 @@ func TestResolvedIncludePlaygroundVersionHeader(t *testing.T) {
 				t.Fatalf("format %q, err=%v; want %q", got.Source, err, tc.want)
 			}
 		})
+	}
+}
+
+const defaultSemicolonSource = "#include <amxmodx>\r\npublic plugin_init()\r\n{\r\n    register_plugin(\"Hello Pawn\", \"1.0\", \"Playground\") \t  ; // keep space ;\r\n    server_print(\"literal ;\");\r\n}"
+
+func TestDefaultTightensExistingSemicolonWithVerifiedAMXX(t *testing.T) {
+	raw := defaultSemicolonSource
+	want := strings.Replace(raw, ") \t  ;", ");", 1)
+	opts, err := Preset("default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	snapshot := knownSnapshot()
+	result, err := FormatResolved("test.sma", []byte(raw), opts, snapshot)
+	if err != nil || result.Withheld || len(result.Edits) != 1 || string(result.Source) != want {
+		t.Fatalf("got %+v (%q), %v; want %q", result, result.Source, err, want)
+	}
+	again, err := FormatResolved("test.sma", result.Source, opts, snapshot)
+	if err != nil || again.Withheld || len(again.Edits) != 0 || string(again.Source) != want {
+		t.Fatalf("second pass changed source: %+v, %v", again, err)
+	}
+	snapshot.SDKDigests["amxmodx.inc"] = ""
+	untrusted, err := FormatResolved("test.sma", []byte(raw), opts, snapshot)
+	if err != nil || string(untrusted.Source) != raw {
+		t.Fatalf("unverified include changed source: %q, %v", untrusted.Source, err)
+	}
+}
+
+func TestDefaultSemicolonSpacingLeavesUnknownMacrosAndTrivia(t *testing.T) {
+	opts, err := Preset("default")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const source = "public main() {\n    new n = 1 \t ; // keep space ;\n    new s[] = \"keep space ;\";\n    n++ /* keep padding */  ;\n    return n + s[0];\n}\n"
+	want := strings.Replace(source, "1 \t ;", "1;", 1)
+	for _, test := range []struct{ source, want string }{
+		{source, want},
+		{"#define SYMBOL 1  ;\n" + source, "#define SYMBOL 1  ;\n" + source},
+	} {
+		got, err := Format("test.sma", []byte(test.source), opts)
+		if err != nil || got.Withheld || string(got.Source) != test.want {
+			t.Fatalf("got %q, %v; want %q", got.Source, err, test.want)
+		}
 	}
 }
