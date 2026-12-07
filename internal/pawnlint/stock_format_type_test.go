@@ -109,6 +109,8 @@ func TestStockAMXX1105490LiteralFormatTypes(t *testing.T) {
 	}{
 		{eng, `server_print(fmt("score: %d", "text"));`, `"text"`, "operand 1 for %d", stock},
 		{eng, `server_print("%d", "text");`, `"text"`, "operand 1 for %d", stock},
+		{eng, `set_fail_state("Score: %d", "oops");`, `"oops"`, "operand 1 for %d", stock},
+		{eng, `set_fail_state("Literal %d");`, "", "", stock},
 		{eng, `client_print(0, print_chat, "%s", "hello");`, "", "", stock},
 		{eng, `format(buf, 31, "name: %s", 42);`, "42", "operand 1 for %s", stock},
 		{eng, `formatex(buf, 31, "%i", 1.5);`, "1.5", "operand 1 for %i", stock},
