@@ -216,6 +216,7 @@ type Context struct {
 	language *languageFacts
 	excluded []syntax.Span
 	muted    map[int]map[RuleID]bool
+	fileMute map[RuleID]bool
 	rule     RuleID
 	severity Severity
 	findings []Finding
@@ -317,7 +318,7 @@ func (c *Context) Emit(span syntax.Span, message string) {
 			c.Tree.Lexed.Name, c.rule, span.Start, span.End)
 		return
 	}
-	if !c.eligible(span) || c.muted[c.position(span.Start).Line][c.rule] {
+	if !c.eligible(span) || c.suppressed(span) {
 		return
 	}
 	c.findings = append(c.findings, c.finding(c.rule, c.severity, span, message))
