@@ -117,9 +117,24 @@ type Result struct {
 // memory. Neither mode reads an executable's pawn.cfg.
 //
 // Cancellation is cooperative at source and output checkpoints; it cannot
-// interrupt a blocking filesystem method or guarantee a hard timeout. The
-// underlying engine currently serializes invocations.
+// interrupt a blocking filesystem method or guarantee a hard timeout. Compile
+// always uses the engine exclusively.
 func Compile(ctx context.Context, req Request) (Result, error) {
+	return compile(ctx, req, false)
+}
+
+// CompileParallel opts an isolated virtual request into bounded concurrency.
+// At most two opted-in requests overlap on Linux/amd64. Other targets fall
+// back to exclusive execution. Callers must provide an FS and ensure that
+// any FS or SDK shared between requests is safe for concurrent reads.
+func CompileParallel(ctx context.Context, req Request) (Result, error) {
+	if req.FS == nil {
+		return Result{}, fmt.Errorf("%w: parallel compilation requires a virtual FS", ErrInvalidRequest)
+	}
+	return compile(ctx, req, true)
+}
+
+func compile(ctx context.Context, req Request, parallel bool) (Result, error) {
 	if ctx == nil {
 		return Result{}, fmt.Errorf("%w: nil context", ErrInvalidRequest)
 	}
@@ -158,7 +173,11 @@ func Compile(ctx context.Context, req Request) (Result, error) {
 	argv := append([]string{program, source, "-o" + enginePath}, args...)
 	var result Result
 	var out bytes.Buffer
-	compiled, err := engine.CompileWithSources(ctx, argv, &out, func(item engine.Diagnostic) {
+	invoke := engine.CompileWithSources
+	if parallel {
+		invoke = engine.CompileWithParallelSources
+	}
+	compiled, err := invoke(ctx, argv, &out, func(item engine.Diagnostic) {
 		if req.FS != nil {
 			item.File = displayVirtualPath(item.File)
 		}

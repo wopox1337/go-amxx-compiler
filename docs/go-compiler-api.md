@@ -85,7 +85,14 @@ not depend on the working directory. Set `Request.Timestamp` if you also
 want to fix the UTC values of `__DATE__` and `__TIME__`. Host mode still accepts trusted host
 files and keeps the normal compiler SDK search path.
 
-Both modes serialize engine calls. Cancellation is checked when waiting,
+`Compile` serializes engine calls. For virtual requests only, opt in with
+`compiler.CompileParallel(ctx, request)`: on Linux/amd64 up to two opted-in
+requests can share the engine. Other targets use exclusive execution;
+host inputs are rejected by this entry point. An ordinary `Compile` or
+legacy command still excludes other engine calls. A shared `FS` or `SDK`
+must support concurrent reads. Scheduling does not change artifact formats.
+
+Cancellation is checked when waiting,
 between source reads, and at output checkpoints; a canceled compile cannot
 return an artifact. Cancellation does not interrupt a blocking filesystem
 method and is not a hard CPU timeout. Use a separate process if hard limits
