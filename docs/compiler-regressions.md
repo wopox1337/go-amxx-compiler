@@ -33,7 +33,10 @@ Set `AMXX_REFERENCE` to an absolute path to the pinned original compiler
 byte-for-byte parity for genuine enum-shaped arrays. The #1074 test checks
 diagnostic counts, native dependencies, and decoded `-d0` AMX bytes;
 it does not require a live game server. The remaining language cases are
-compatible with both compilers. The debug serializer tests cover #922
+compatible with both compilers. The [original VM check](../scripts/check-vm.sh)
+also reads enum-shaped and flat initializer values from compiled plugins in
+all five tested modes; it compares against the pinned C compiler when
+`AMXX_VM_REFERENCE` is set. The debug serializer tests cover #922
 separately, without depending on legacy padding bytes.
 
 ### Combining multiple source files
