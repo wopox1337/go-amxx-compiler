@@ -44,7 +44,12 @@ func proveStockFlow(root *syntax.Tree, read func(string) ([]byte, bool), hashes 
 		if seen[name] {
 			return true
 		}
-		if len(seen) >= 64 || len(hashes[name]) == 0 {
+		allowedHashes, reapi := hashes[name], false
+		if len(allowedHashes) == 0 {
+			allowedHashes, reapi = compatibleReAPI5290358[name]
+			reapi = len(allowedHashes) > 0
+		}
+		if len(seen) >= 64 || len(allowedHashes) == 0 {
 			return false
 		}
 		buf, ok := read(name)
@@ -55,7 +60,7 @@ func proveStockFlow(root *syntax.Tree, read func(string) ([]byte, bool), hashes 
 		sum := sha256.Sum256(buf)
 		want := hex.EncodeToString(sum[:])
 		matches := false
-		for _, allowed := range hashes[name] {
+		for _, allowed := range allowedHashes {
 			matches = matches || allowed == want
 		}
 		if !matches {
@@ -92,12 +97,12 @@ func proveStockFlow(root *syntax.Tree, read func(string) ([]byte, bool), hashes 
 				}
 				switch words[2] {
 				case "rational", "deprecated":
-				case "loadlib", "reqlib":
+				case "loadlib", "reqlib", "library":
 					// Pinned Fakemeta/Ham headers set runtime library
 					// requirements, not lexical modes or declarations.
-					if len(words) != 4 ||
-						(name != "fakemeta.inc" || words[3] != "fakemeta") &&
-							(name != "hamsandwich.inc" || words[3] != "hamsandwich") {
+					if len(words) != 4 || !(reapi && name == "reapi.inc" && words[3] == "reapi" ||
+						words[2] != "library" && ((name == "fakemeta.inc" && words[3] == "fakemeta") ||
+							(name == "hamsandwich.inc" && words[3] == "hamsandwich"))) {
 						return false
 					}
 				default:

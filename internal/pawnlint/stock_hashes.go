@@ -39,3 +39,19 @@ var stock1105490 = map[string][]string{
 	"vault.inc":           {"8e8d383e3cd34c6c80084d73545a2fb6bce708668ae8a7740fb5a7466ae05eac"},
 	"vector.inc":          {"3c47a0e251cf80dbece2fa4a4a857fbc1d73c4c57df92aa703d6f911caffcec9"},
 }
+
+// ReAPI 5.29.0.358 at 1c448d06e8c1cebaea061d6b81b94e85f6262649,
+// with reapi_version.inc from that release's binary asset. These exact
+// bytes match the Playground package and no workspace substitute is trusted.
+var compatibleReAPI5290358 = map[string][]string{
+	"cssdk_const.inc":         {"88bfe602a7c01414436f49c8e38e6b6d82dea62fd398c4e9ba9bde94eedf3041"},
+	"reapi.inc":               {"b704a522cf4fef7d1d2885c453f541d40dcb11b34d40c8847a72dbe5712379f1"},
+	"reapi_engine.inc":        {"193238175a53206928d8b60d3c36c85bf82f3e09fcae1a564284cbc22a48f610"},
+	"reapi_engine_const.inc":  {"5e5350230d96823153113dfb35ffdbcfbe7065561f56396b6a6cd5f940c0332d"},
+	"reapi_gamedll.inc":       {"aba4fd8ffb97d040354b4a3d6e0c2f76a09e418aa4fe743775e080405568aed5"},
+	"reapi_gamedll_const.inc": {"94db9c8c32799e05e43c07eb92434e42db7450e6a3ff1ccc363e77fbb552ab66"},
+	"reapi_rechecker.inc":     {"5936efcaa1e80d69235ba942bd357ec60cba2ee460886a665fda84224eb8c177"},
+	"reapi_reunion.inc":       {"0622b6a0365e33c4399dba6d90791748c6e8a6c11be61fc7794fc3de582b15d2"},
+	"reapi_version.inc":       {"00668810544393a942391b93cf0e42c7987b2edac97743304b020f3c701780c1"},
+	"reapi_vtc.inc":           {"ff03d8612961065584745004bd0ba570669ebcf4139c8ac4a58f6010739f71a3"},
+}
