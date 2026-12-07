@@ -48,4 +48,6 @@ Run the existing [original VM suite](../scripts/check-vm.sh) and the dedicated l
 go test ./internal/compat -run TestInheritedOptimizerContract -count=1
 ```
 
-The probe checks compiler/assembler behavior, retained native call, bounds/checkpoint modes, and line mappings pointing to real `BREAK` opcodes. Runtime effect traces and pass equivalence in the matrix are **future gates**, not results of this audit.
+The probe checks compiler/assembler behavior, retained native call, bounds/checkpoint modes, and line mappings pointing to real `BREAK` opcodes. The original VM gate also runs `vm_optimizer_effects.sma` in five build modes with both the Go and pinned reference compilers. It asserts short-circuit evaluation, right-to-left argument evaluation, native argument-byte counts, local and global reference writes, and retention of an effectful call multiplied by zero. The test compares return values and an ordered trace, not just emitted instruction names.
+
+This is a baseline fixture, not evidence that an optimization pass preserves behavior. The remaining effect cases and any opt-in pass still need differential runtime tests.
