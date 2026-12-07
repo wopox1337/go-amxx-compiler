@@ -61,12 +61,12 @@ serial invocations. This detects state leaking between requests; it does not
 prove the engine can safely run two translated compilations at the same time.
 
 On native Linux, macOS, and Windows builds,
-`TestEngineRequestsOverlapWithPrivateVirtualSources` waits until three
+`TestEngineRequestsOverlapWithPrivateVirtualSources` waits until five
 translated invocations are inside their source callbacks. They use the same
 path names with different include contents, producing a binary, assembly, and
-an intentional compile error without an artifact, respectively. Their
-artifacts, logs and numbered diagnostics must match the corresponding serial
-baselines. The normal test matrix runs each native runner; the existing Linux
+an intentional compile error, a cancelled read, and a source-byte limit
+failure. The three unsuccessful requests produce no artifacts. Outputs,
+logs and numbered diagnostics must match the corresponding serial baselines. The normal test matrix runs each native runner; the existing Linux
 race check additionally uses Go's race detector. This test does not exercise
 WASI, native response files, codepages, or a public concurrency contract;
 public calls still acquire the engine slot.

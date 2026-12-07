@@ -5,6 +5,7 @@ package engine
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -26,11 +27,15 @@ func TestEngineRequestsOverlapWithPrivateVirtualSources(t *testing.T) {
 		err    error
 	}
 	type build struct {
-		value    int
-		assembly bool
-		invalid  bool
+		value     int
+		assembly  bool
+		invalid   bool
+		cancelled bool
+		limited   bool
 	}
 	run := func(ctx context.Context, b build, rendezvous func(context.Context) error, overlap bool) result {
+		ctx, cancel := context.WithCancel(ctx)
+		defer cancel()
 		files := map[string]string{
 			"plugin.sma": "#include \"common.inc\"\npublic result() {\n    new unused;\n    return TEST_VALUE * 2;\n}\n",
 			"common.inc": fmt.Sprintf("#define TEST_VALUE %d\n", b.value),
@@ -45,11 +50,17 @@ func TestEngineRequestsOverlapWithPrivateVirtualSources(t *testing.T) {
 			if !ok {
 				return nil, 0, os.ErrNotExist
 			}
-			if name == "plugin.sma" && enter != nil {
-				gate := enter
-				enter = nil
-				if err := gate(ctx); err != nil {
-					return nil, 0, err
+			if name == "plugin.sma" {
+				if enter != nil {
+					gate := enter
+					enter = nil
+					if err := gate(ctx); err != nil {
+						return nil, 0, err
+					}
+				}
+				if b.cancelled {
+					cancel()
+					return nil, 0, ctx.Err()
 				}
 			}
 			return io.NopCloser(strings.NewReader(source)), int64(len(source)), nil
@@ -65,14 +76,33 @@ func TestEngineRequestsOverlapWithPrivateVirtualSources(t *testing.T) {
 		if overlap {
 			compile = compileRequest
 		}
-		output, err := compile(ctx, args, &log, report, DefaultLimits(), Reproducibility{}, open, true)
+		limits := DefaultLimits()
+		if b.limited {
+			limits.SourceBytes = int64(len(files["plugin.sma"]) - 1)
+		}
+		output, err := compile(ctx, args, &log, report, limits, Reproducibility{}, open, true)
 		return result{output, log.String(), diags, err}
 	}
 
-	builds := []build{{value: 17}, {value: 88, assembly: true}, {invalid: true}}
+	builds := []build{
+		{value: 17}, {value: 88, assembly: true}, {invalid: true},
+		{cancelled: true}, {limited: true},
+	}
 	var expected []result
 	for _, b := range builds {
 		r := run(t.Context(), b, nil, false)
+		if b.cancelled || b.limited {
+			switch {
+			case b.cancelled && !errors.Is(r.err, context.Canceled):
+				t.Fatalf("cancelled fixture returned %v", r.err)
+			case b.limited && (r.err == nil || !strings.Contains(r.err.Error(), "compiler source byte limit exceeded")):
+				t.Fatalf("bounded fixture returned %v", r.err)
+			case len(r.output.Data) != 0:
+				t.Fatalf("interrupted fixture produced an artifact")
+			}
+			expected = append(expected, r)
+			continue
+		}
 		if r.err != nil || len(r.diags) == 0 {
 			t.Fatalf("invalid serial baseline for %+v: code %d, err %v, output %q", b, r.output.Code, r.err, r.log)
 		}
