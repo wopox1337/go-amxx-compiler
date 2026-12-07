@@ -105,8 +105,10 @@ func TestCompileCancellationDuringInvocation(t *testing.T) {
 func TestCompileCancellationBeforeStart(t *testing.T) {
 	// Occupying the single slot proves waiting for libc's process-wide
 	// state is cancellable rather than waiting indefinitely on a mutex.
-	compileSlot <- struct{}{}
-	t.Cleanup(func() { <-compileSlot })
+	if err := compileGate.Acquire(t.Context(), compilePermits); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { compileGate.Release(compilePermits) })
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	result, err := CompileContext(ctx, []string{"amxxpc", "sample.sma"}, nil, nil, DefaultLimits())

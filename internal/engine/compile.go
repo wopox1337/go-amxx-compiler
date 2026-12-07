@@ -7,10 +7,12 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime"
 	"unsafe"
 
 	"github.com/wopox1337/go-amxx-compiler/internal/amxx"
 	libc "github.com/wopox1337/go-amxx-compiler/internal/cabi"
+	"golang.org/x/sync/semaphore"
 )
 
 // Artifact describes the file produced by the engine before AMXX packaging.
@@ -59,8 +61,11 @@ type compilerContext struct {
 	temporarySource string
 }
 
-// Some libc functions used by the translated engine retain process state.
-var compileSlot = make(chan struct{}, 1)
+// Exclusive requests hold both permits, including legacy host calls. Only
+// audited, explicitly opted-in virtual requests may share the gate.
+const compilePermits = 2
+
+var compileGate = semaphore.NewWeighted(compilePermits)
 
 // Compile runs the Pawn compiler with argv including its program name.
 func Compile(argv []string, diagnostics io.Writer) (Output, error) {
@@ -87,6 +92,21 @@ func CompileReproducibleContext(ctx context.Context, argv []string, output io.Wr
 // CompileWithSources reads input exclusively through open and returns intermediate
 // output in memory when open is non-nil. ignoreConfig disables ambient pawn.cfg.
 func CompileWithSources(ctx context.Context, argv []string, output io.Writer, report func(Diagnostic), limits Limits, reproducibility Reproducibility, open SourceOpener, ignoreConfig bool) (Output, error) {
+	return compileScheduled(ctx, argv, output, report, limits, reproducibility, open, ignoreConfig, compilePermits)
+}
+
+// CompileWithParallelSources is reserved for the typed compiler API with its
+// validated virtual arguments. Host and unsupported platforms use the gate
+// exclusively; successful results use the same path as CompileWithSources.
+func CompileWithParallelSources(ctx context.Context, argv []string, output io.Writer, report func(Diagnostic), limits Limits, reproducibility Reproducibility, open SourceOpener, ignoreConfig bool) (Output, error) {
+	permits := int64(compilePermits)
+	if open != nil && ignoreConfig && runtime.GOOS == "linux" && runtime.GOARCH == "amd64" {
+		permits = 1
+	}
+	return compileScheduled(ctx, argv, output, report, limits, reproducibility, open, ignoreConfig, permits)
+}
+
+func compileScheduled(ctx context.Context, argv []string, output io.Writer, report func(Diagnostic), limits Limits, reproducibility Reproducibility, open SourceOpener, ignoreConfig bool, permits int64) (Output, error) {
 	if len(argv) == 0 {
 		return Output{}, errors.New("missing compiler program name")
 	}
@@ -96,12 +116,10 @@ func CompileWithSources(ctx context.Context, argv []string, output io.Writer, re
 	if limits.SourceBytes < 0 || limits.InputBytes < 0 || limits.SourceReads < 0 || limits.OutputBytes < 0 {
 		return Output{}, errors.New("compiler resource limits must not be negative")
 	}
-	select {
-	case <-ctx.Done():
-		return Output{}, ctx.Err()
-	case compileSlot <- struct{}{}:
+	if err := compileGate.Acquire(ctx, permits); err != nil {
+		return Output{}, err
 	}
-	defer func() { <-compileSlot }()
+	defer compileGate.Release(permits)
 	if err := ctx.Err(); err != nil {
 		return Output{}, err
 	}
@@ -109,8 +127,8 @@ func CompileWithSources(ctx context.Context, argv []string, output io.Writer, re
 }
 
 // compileRequest assumes validated arguments and owns exactly one translated
-// compiler invocation. Production callers must enter through CompileWithSources
-// so the engine slot still protects unaudited runtime dependencies.
+// compiler invocation. Production callers enter through compileScheduled,
+// ensuring legacy and host requests still exclude all other engine calls.
 func compileRequest(ctx context.Context, argv []string, output io.Writer, report func(Diagnostic), limits Limits, reproducibility Reproducibility, open SourceOpener, ignoreConfig bool) (Output, error) {
 	tls := &compilerContext{
 		TLS:             libc.NewTLS(),

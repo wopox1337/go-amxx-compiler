@@ -55,3 +55,10 @@ func TestParallelVirtualInvocations(t *testing.T) {
 		})
 	}
 }
+
+func TestCompileParallelRequiresVirtualInputs(t *testing.T) {
+	got, err := compiler.CompileParallel(t.Context(), compiler.Request{SourcePath: "plugin.sma"})
+	if !errors.Is(err, compiler.ErrInvalidRequest) || got.Artifact != nil {
+		t.Fatalf("parallel call with host input: artifact %v, error %v", got.Artifact, err)
+	}
+}
