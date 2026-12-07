@@ -7,7 +7,7 @@ import "fmt"
 func Preset(name string) (Options, error) {
 	switch name {
 	case "default":
-		return Options{Indent: Spaces, Width: 4, Braces: PreserveBraces}, nil
+		return Options{Indent: Spaces, Width: 4, Braces: PreserveBraces, TightSemicolons: true}, nil
 	case "stock-tabs":
 		// Matches indentation in stock AMX Mod X plugins without turning
 		// other conventions seen in those sources into formatting rules.
