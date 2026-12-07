@@ -62,7 +62,12 @@ func (c *Context) readSuppressions(known map[RuleID]bool, out *[]Finding) {
 			}
 		}
 		if msg != "" {
-			*out = append(*out, c.finding(SuppressionDiagnostic, Warning, t.Span, msg))
+			if out != nil {
+				if !c.reserveFinding() {
+					return
+				}
+				*out = append(*out, c.finding(SuppressionDiagnostic, Warning, t.Span, msg))
+			}
 		} else if directive == disableFile {
 			if c.fileMute == nil {
 				c.fileMute = map[RuleID]bool{}
