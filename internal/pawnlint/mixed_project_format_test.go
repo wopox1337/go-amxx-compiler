@@ -37,6 +37,8 @@ func checkMixedProjectFormatContracts(t *testing.T, sdk, altered *StockIncludes)
 		{"stock macro may rewrite project declaration", stock + loc + bad, strings.ReplaceAll(header, "notify", "charsmax"), sdk, nil, false},
 		{"ordinary guard after stock", stock + loc + bad, guard + ordinary, sdk, []string{`"%s"`}, false},
 		{"ordinary guard before stock", loc + stock + bad, guard + ordinary, sdk, []string{`"%s"`}, false},
+		{"copyright comment before guard", stock + loc + bad, "  // Copyright Example Authors\r\n\r\n// Header API\n" + guard + ordinary, sdk, []string{`"%s"`}, false},
+		{"continued line comment is not a guard preamble", stock + loc + bad, "// Copyright " + string(byte(92)) + "\n" + guard + ordinary, sdk, nil, false},
 		{"CRLF guard", stock + loc + bad, strings.ReplaceAll(guard, "\n", "\r\n") + ordinary, sdk, []string{`"%s"`}, false},
 		{"preserves existing contracts and spans", stock + loc + bad, guard + header, sdk, []string{`"%d"`, `"%s"`}, false},
 		{"mismatched guard", stock + loc + bad, strings.Replace(guard, "#define _notify_included", "#define _other_included", 1) + ordinary, sdk, nil, false},

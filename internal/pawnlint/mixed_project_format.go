@@ -34,7 +34,7 @@ func quotedMixedFormatPath(words []string) string {
 // __BINARY__ as built-in substitutes; its predefined constants also fall
 // outside this private name shape. Opt in only to an empty, one-shot guard
 // on a declaration-only header. Do not model arbitrary conditional code.
-var projectFormatGuard = regexp.MustCompile(`^[ \t\r\n]*#if[ \t]+defined[ \t]+(_[A-Za-z0-9_]{1,39}_included)[ \t]*\r?\n[ \t]*#endinput[ \t]*\r?\n[ \t]*#endif[ \t]*\r?\n[ \t]*#define[ \t]+(_[A-Za-z0-9_]{1,39}_included)[ \t]*\r?\n`)
+var projectFormatGuard = regexp.MustCompile(`^(?:[ \t]*(?://[^\\\r\n\x00]*)?\r?\n)*([ \t]*#if[ \t]+defined[ \t]+(_[A-Za-z0-9_]{1,39}_included)[ \t]*\r?\n[ \t]*#endinput[ \t]*\r?\n[ \t]*#endif[ \t]*\r?\n[ \t]*#define[ \t]+(_[A-Za-z0-9_]{1,39}_included)[ \t]*\r?\n)`)
 
 // Derive the single reachable declaration view while preserving byte spans.
 // The caller must still exclude all other occurrences of the guard name
@@ -44,8 +44,8 @@ func mixedFormatProjectSource(text []byte, dep *syntax.Tree) ([]byte, string, bo
 		return text, "", true
 	}
 	match := projectFormatGuard.FindSubmatchIndex(text)
-	if len(dep.Lexed.Directives) != 4 || len(match) != 6 ||
-		!bytes.Equal(text[match[2]:match[3]], text[match[4]:match[5]]) ||
+	if len(dep.Lexed.Directives) != 4 || len(match) != 8 ||
+		!bytes.Equal(text[match[4]:match[5]], text[match[6]:match[7]]) ||
 		dep.Lexed.Directives[3].End != match[1] {
 		return nil, "", false
 	}
@@ -54,10 +54,10 @@ func mixedFormatProjectSource(text []byte, dep *syntax.Tree) ([]byte, string, bo
 			return nil, "", false
 		}
 	}
-	guard := string(text[match[2]:match[3]])
+	guard := string(text[match[4]:match[5]])
 	view := slices.Clone(text)
-	for i, c := range view[:match[1]] {
-		if c != '\r' && c != '\n' {
+	for i := match[2]; i < match[3]; i++ {
+		if view[i] != '\r' && view[i] != '\n' {
 			view[i] = ' '
 		}
 	}

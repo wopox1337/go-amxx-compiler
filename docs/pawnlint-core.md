@@ -150,7 +150,7 @@ arguments, or the forwarded argument vectors in `vformat` and `vdformat`.
 
 In a workspace with verified local include lookup, a quoted project header
 that contains only native declarations can coexist with the pinned SDK.
-It may start with the conventional `#if defined _name_included`,
+It may start with ordinary line comments followed by the conventional `#if defined _name_included`,
 `#endinput`, `#endif`, `#define _name_included` guard on separate
 lines. Lint still checks the verified SDK calls without requiring any new
 source syntax. It declines if the guard name is shared, referenced elsewhere
