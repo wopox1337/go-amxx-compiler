@@ -37,6 +37,9 @@ v0.2.0 archives are unchanged. Verify downloads from the archive directory with
 To create a local package, use `scripts/package.sh dev dist` with Go, zip,
 tar, and shasum installed.
 
+To run the tools in GitHub Actions and compare an existing compiler job, see
+[Check an AMX Mod X plugin in CI](docs/pawn-ci.md).
+
 ## Resource limits
 
 The compiler limits each source read to 64 MiB per file, all source opens
