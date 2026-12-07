@@ -43,7 +43,7 @@ func checkLiteralCallbackArity(c *Context) {
 		}
 		// Keep existing call-site suppressions valid. Emit also accepts a
 		// suppression immediately before the now-highlighted formal.
-		if !c.eligible(t.Span) || c.muted[c.position(t.Start).Line][c.rule] {
+		if !c.eligible(t.Span) || c.suppressed(t.Span) {
 			return
 		}
 		span := spans[supplied]
