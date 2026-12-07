@@ -12,7 +12,9 @@ func Preset(name string) (Options, error) {
 		// Matches indentation in stock AMX Mod X plugins without turning
 		// other conventions seen in those sources into formatting rules.
 		return Options{Indent: Tabs, Width: 4, Braces: PreserveBraces}, nil
+	case "strict":
+		return Options{Indent: Spaces, Width: 4, Braces: PreserveBraces, Strict: true}, nil
 	default:
-		return Options{}, fmt.Errorf("unknown style %q (choose default or stock-tabs)", name)
+		return Options{}, fmt.Errorf("unknown style %q (choose default, stock-tabs or strict)", name)
 	}
 }

@@ -55,6 +55,7 @@ copied. Review with `--diff` first when formatting a large tree.
 | --- | --- | --- |
 | `default` (when `--style` is omitted) | Four spaces per level | Keep existing spacing and physical lines |
 | `stock-tabs` | One literal tab per level | Keep existing spacing and physical lines |
+| `strict` | Four spaces per level | Allman block braces, normalized spacing and explicit statement terminators |
 
 `stock-tabs` matches the indentation seen in the pinned stock [Admin
 Base](https://github.com/alliedmodders/amxmodx/blob/edfa842d75d261bce362d40642a8c9731f75529e/plugins/admin.sma#L42-L60)
@@ -63,10 +64,21 @@ plugins. It does not enforce brace placement, semicolons or naming. There
 is no official HLDS.run preset in this version. Choosing a preset is
 explicit; filenames, paths and source text do not select a style.
 
-Explicit `--indent`, `--width` and `--braces` options override the selected
-preset in either argument order. `--width` sets the number of spaces per
+Use `pawnfmt --style=strict --diff plugin.sma` to preview a stronger,
+consistent layout. Strict normalizes supported declaration, call, and
+operator spacing, block braces and excessive blank lines; it makes
+parser-proven implicit statement terminators explicit. It does not insert
+or edit a `#pragma semicolon` directive. Files with unresolved includes,
+user macros, conditional directives, unsupported statements, or line-sensitive
+constructs such as `__LINE__` are withheld rather than partially rewritten.
+The plain CLI does not supply SDK proof; a trusted integration can use
+[verified include formatting](pawnfmt-resolved.md) for the pinned AMXX SDK.
+Debug line mappings can change when lines move.
+
+Explicit `--indent` and `--width` options override indent options in either
+argument order. `--braces` overrides the brace-gap style for the two
+whitespace-only presets; `strict` always uses separate-line block braces. `--width` sets the number of spaces per
 level, not the display width of tabs. `--braces=space` adds space before
 eligible inline opening braces without moving them. Use
 `--escape=backslash` or `--strict-semicolons` to match non-default compiler
-invocations; style presets do not change dialect options. All presets use
-the same [conservative formatter](pawnfmt-core.md) and safety checks.
+invocations; style presets do not change dialect options. The default presets continue to use the unchanged [whitespace-only formatter](pawnfmt-core.md).
