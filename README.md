@@ -140,6 +140,15 @@ SDK's `include` directory. Run from that folder.
 
 ### Interactive mode
 
+`compile --jobs N [file.sma ...]` explicitly opts into a noninteractive
+batch with one to sixteen compiler subprocesses. With no filenames it
+discovers Pawn sources in the current directory. Results print in input
+order even if compilation finishes out of order. Artifacts are staged
+separately before replacing files under `compiled/`; duplicate output names
+are rejected before any job starts. Failed jobs do not replace existing
+artifacts. Ctrl+C cancels running and queued jobs; artifacts already
+published stay in place. Plain `compile` and `compile --tui` are unchanged.
+
 `compile --tui [file.sma ...]` starts a Bubble Tea interface. Use the arrow
 keys and Space to select files, **A** to select all, and **O** for options.
 Edit the source and output directories, include paths, prefix file, output
