@@ -105,6 +105,13 @@ func CompileWithSources(ctx context.Context, argv []string, output io.Writer, re
 	if err := ctx.Err(); err != nil {
 		return Output{}, err
 	}
+	return compileRequest(ctx, argv, output, report, limits, reproducibility, open, ignoreConfig)
+}
+
+// compileRequest assumes validated arguments and owns exactly one translated
+// compiler invocation. Production callers must enter through CompileWithSources
+// so the engine slot still protects unaudited runtime dependencies.
+func compileRequest(ctx context.Context, argv []string, output io.Writer, report func(Diagnostic), limits Limits, reproducibility Reproducibility, open SourceOpener, ignoreConfig bool) (Output, error) {
 	tls := &compilerContext{
 		TLS:             libc.NewTLS(),
 		state:           initialCoreState(),
