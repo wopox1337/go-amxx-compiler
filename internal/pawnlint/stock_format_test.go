@@ -148,4 +148,18 @@ func TestStockAMXX1105490LiteralFormat(t *testing.T) {
 			assertLiteralFormat(t, source, got, tc.want)
 		})
 	}
+	t.Run("annotated local native beside stock SDK calls", func(t *testing.T) {
+		source := "#include <amxmodx>\n// pawnlint-format 2 4\nnative audit_log(id, const text[], flags, any:...);\npublic plugin_init() { audit_log(0, \"%d\", 0); server_print(\"ok\"); }\n"
+		got, err := engine.Analyze(File{Path: "test.sma", Source: []byte(source), StockIncludes: stock})
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertLiteralFormat(t, source, got, `"%d"`)
+		got, err = engine.Analyze(File{Path: "test.sma", Source: []byte(source), StockIncludes: &override})
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertLiteralFormat(t, source, got, "")
+	})
+
 }

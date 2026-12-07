@@ -26,23 +26,48 @@ var stockFormatCalls = map[string]stockFormatCall{
 }
 
 func checkLiteralFormat(c *Context) {
-	if c.language == nil || c.language.stockSymbols == nil {
+	if c.language == nil {
 		return
 	}
 	a := c.language.stockSymbols
-	calls := map[syntax.Span]pawn.Reference{}
+	stock := a != nil
+	if !stock {
+		a = c.language.symbols
+	}
+	if a == nil {
+		return
+	}
+	contracts := c.localFormatContracts()
+	type formatBinding struct {
+		name  string
+		slots formatSlots
+	}
+	calls := map[syntax.Span]formatBinding{}
 	for _, r := range a.References {
-		formatCall, known := stockFormatCalls[r.Name]
-		if !known || r.Location.File != 1 ||
-			r.Namespace != pawn.ValueName || r.Guard != 0 || r.Status != pawn.Resolved || len(r.Candidates) != 1 ||
+		if r.Location.File != 1 || r.Namespace != pawn.ValueName || r.Guard != 0 ||
+			r.Status != pawn.Resolved || len(r.Candidates) != 1 ||
 			r.MacroStatus != pawn.Unresolved || len(r.MacroCandidates) != 0 {
 			continue
 		}
 		s, _ := a.Declaration(r.Candidates[0])
-		if s.Kind == pawn.Native && s.Guard == 0 && s.Location.File > 1 &&
-			a.Files[s.Location.File-1].Source.Name == formatCall.header {
-			calls[syntax.Span(r.Location.Span)] = r
+		if s.Kind != pawn.Native || s.Guard != 0 {
+			continue
 		}
+		var slots formatSlots
+		if s.Location.File == 1 {
+			var ok bool
+			slots, ok = contracts[syntax.Span(s.Location.Span)]
+			if !ok {
+				continue
+			}
+		} else {
+			spec, known := stockFormatCalls[r.Name]
+			if !stock || !known || s.Location.File < 2 || a.Files[s.Location.File-1].Source.Name != spec.header {
+				continue
+			}
+			slots = formatSlots{firstFormat: spec.slot, firstArgument: spec.slot + 1}
+		}
+		calls[syntax.Span(r.Location.Span)] = formatBinding{r.Name, slots}
 	}
 	if len(calls) == 0 {
 		return
@@ -65,7 +90,7 @@ func checkLiteralFormat(c *Context) {
 			}
 			if callee != nil && args != nil {
 				if ref, ok := calls[callee.Span]; ok {
-					c.checkFormatArguments(ref.Name, args, shapes)
+					c.checkFormatArguments(ref.name, ref.slots, args, shapes)
 				}
 			}
 		}
@@ -76,7 +101,7 @@ func checkLiteralFormat(c *Context) {
 	visit(c.Tree.Root)
 }
 
-func (c *Context) checkFormatArguments(name string, args *syntax.Node, shapes map[syntax.Span]formatCellShape) {
+func (c *Context) checkFormatArguments(name string, slots formatSlots, args *syntax.Node, shapes map[syntax.Span]formatCellShape) {
 	var positional []*syntax.Node
 	for _, ch := range args.Children {
 		switch ch.Kind {
@@ -95,7 +120,7 @@ func (c *Context) checkFormatArguments(name string, args *syntax.Node, shapes ma
 		}
 		positional = append(positional, ch)
 	}
-	slot := stockFormatCalls[name].slot
+	slot := slots.firstFormat
 	if len(positional) <= slot {
 		return // A missing required parameter is the compiler's diagnostic.
 	}
@@ -115,7 +140,7 @@ func (c *Context) checkFormatArguments(name string, args *syntax.Node, shapes ma
 	if !ok {
 		return
 	}
-	operands := positional[slot+1:]
+	operands := positional[min(slots.firstArgument, len(positional)):]
 	if c.rule == LiteralFormatType {
 		c.checkFormatOperandTypes(specs, operands, shapes)
 	} else if len(operands) < len(specs) {
