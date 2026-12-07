@@ -34,6 +34,10 @@ func checkLiteralFormat(c *Context) {
 	if len(calls) == 0 {
 		return
 	}
+	var shapes map[syntax.Span]formatCellShape
+	if c.rule == LiteralFormatType {
+		shapes = c.formatVariableShapes(a)
+	}
 	var visit func(*syntax.Node)
 	visit = func(n *syntax.Node) {
 		if n.Kind == syntax.CallNode && c.Definite(n.Span) {
@@ -48,7 +52,7 @@ func checkLiteralFormat(c *Context) {
 			}
 			if callee != nil && args != nil {
 				if ref, ok := calls[callee.Span]; ok {
-					c.checkFormatArguments(ref.Name, args)
+					c.checkFormatArguments(ref.Name, args, shapes)
 				}
 			}
 		}
@@ -59,7 +63,7 @@ func checkLiteralFormat(c *Context) {
 	visit(c.Tree.Root)
 }
 
-func (c *Context) checkFormatArguments(name string, args *syntax.Node) {
+func (c *Context) checkFormatArguments(name string, args *syntax.Node, shapes map[syntax.Span]formatCellShape) {
 	var positional []*syntax.Node
 	for _, ch := range args.Children {
 		switch ch.Kind {
@@ -100,15 +104,15 @@ func (c *Context) checkFormatArguments(name string, args *syntax.Node) {
 	}
 	operands := positional[slot+1:]
 	if c.rule == LiteralFormatType {
-		c.checkFormatOperandTypes(specs, operands)
+		c.checkFormatOperandTypes(specs, operands, shapes)
 	} else if len(operands) < len(specs) {
 		c.Emit(ts[0].Span, fmt.Sprintf("%s format describes %d variadic arguments; only %d supplied", name, len(specs), len(operands)))
 	}
 }
 
-// Source literals give narrow shape/tag evidence. Do not infer the effective
-// type of a variable, expression, cast or a packed/raw string.
-func (c *Context) checkFormatOperandTypes(specs []byte, operands []*syntax.Node) {
+// Source literals and unambiguous declarations supply narrow shape evidence;
+// do not infer the type of arbitrary expressions, casts or packed/raw strings.
+func (c *Context) checkFormatOperandTypes(specs []byte, operands []*syntax.Node, shapes map[syntax.Span]formatCellShape) {
 	for i := 0; i < min(len(specs), len(operands)); i++ {
 		operand := operands[i]
 		if operand.Kind != syntax.AtomNode {
@@ -129,6 +133,17 @@ func (c *Context) checkFormatOperandTypes(specs []byte, operands []*syntax.Node)
 			if spec == 's' {
 				expected, actual = "a string", "a scalar literal"
 			}
+		case syntax.Identifier:
+			switch shapes[token.Span] {
+			case formatCellScalar:
+				if spec == 's' {
+					expected, actual = "a string", "a declared scalar"
+				}
+			case formatCellArray:
+				if spec != 's' {
+					expected, actual = "a scalar value", "a declared array"
+				}
+			}
 		case syntax.Rational:
 			if spec == 's' {
 				expected, actual = "a string", "a rational literal"
@@ -140,6 +155,71 @@ func (c *Context) checkFormatOperandTypes(specs []byte, operands []*syntax.Node)
 			c.Emit(token.Span, fmt.Sprintf("Format operand %d for %%%c expects %s, not %s", i+1, spec, expected, actual))
 		}
 	}
+}
+
+type formatCellShape uint8
+
+const (
+	formatCellUnknown formatCellShape = iota
+	formatCellScalar
+	formatCellArray
+)
+
+// The pinned atcprintf reads a cell for the known scalar specifiers, and a
+// string starting at the addressed argument for %s. Array shape is therefore
+// enough to flag obvious mismatches, but not to prove that an array is a valid
+// string. Use the existing semantic binding + declarator, never the spelling
+// of the argument alone. Keep ref parameters, includes and macros out of the
+// declaration proof until their preprocessing/storage can be established.
+func (c *Context) formatVariableShapes(a *pawn.Analysis) map[syntax.Span]formatCellShape {
+	if len(a.Files) == 0 || a.Files[0].AST == nil {
+		return nil
+	}
+	macroNames := make(map[string]bool)
+	for _, m := range a.Macros {
+		// A local macro could rewrite a declaration prefix or an entire
+		// statement before binding. Don't infer its resulting shape.
+		if m.Location.File == 1 {
+			return nil
+		}
+		macroNames[m.Name] = true
+	}
+
+	decls := make(map[pawn.SymbolID]formatCellShape)
+	var visit func(*pawn.Node)
+	visit = func(n *pawn.Node) {
+		if n.Kind == pawn.NodeKind(syntax.DeclaratorNode) && n.Guard == 0 &&
+			c.Definite(syntax.Span(n.Location.Span)) && len(n.Symbols) == 1 {
+			id := n.Symbols[0]
+			s, ok := a.Declaration(id)
+			if ok && s.Location.File == 1 && s.Kind == pawn.Variable && !macroNames[s.Name] {
+				shape := formatCellScalar
+				for _, child := range n.Children {
+					if child.Kind == pawn.NodeKind(syntax.IndexNode) {
+						shape = formatCellArray
+						break
+					}
+				}
+				decls[id] = shape
+			}
+		}
+		for _, child := range n.Children {
+			visit(child)
+		}
+	}
+	visit(a.Files[0].AST)
+	shapes := make(map[syntax.Span]formatCellShape)
+	for _, ref := range a.References {
+		if ref.Location.File != 1 || ref.Namespace != pawn.ValueName || ref.Guard != 0 ||
+			ref.Status != pawn.Resolved || len(ref.Candidates) != 1 ||
+			ref.MacroStatus != pawn.Unresolved || len(ref.MacroCandidates) != 0 || macroNames[ref.Name] {
+			continue
+		}
+		if shape := decls[ref.Candidates[0]]; shape != formatCellUnknown {
+			shapes[syntax.Span(ref.Location.Span)] = shape
+		}
+	}
+	return shapes
 }
 
 // Recognize only the fixed-arity common subset of pinned AMXX atcprintf.
