@@ -94,10 +94,51 @@ func (c *Context) checkFormatArguments(name string, args *syntax.Node) {
 	if len(text) < 2 || text[0] != '"' || text[len(text)-1] != '"' {
 		return
 	}
-	count, ok := countFormatOperands(text[1 : len(text)-1])
-	actual := len(positional) - slot - 1
-	if ok && actual < count {
-		c.Emit(ts[0].Span, fmt.Sprintf("%s format describes %d variadic arguments; only %d supplied", name, count, actual))
+	specs, ok := parseFormatOperands(text[1 : len(text)-1])
+	if !ok {
+		return
+	}
+	operands := positional[slot+1:]
+	if c.rule == LiteralFormatType {
+		c.checkFormatOperandTypes(specs, operands)
+	} else if len(operands) < len(specs) {
+		c.Emit(ts[0].Span, fmt.Sprintf("%s format describes %d variadic arguments; only %d supplied", name, len(specs), len(operands)))
+	}
+}
+
+// Source literals give narrow shape/tag evidence. Do not infer the effective
+// type of a variable, expression, cast or a packed/raw string.
+func (c *Context) checkFormatOperandTypes(specs []byte, operands []*syntax.Node) {
+	for i := 0; i < min(len(specs), len(operands)); i++ {
+		operand := operands[i]
+		if operand.Kind != syntax.AtomNode {
+			continue
+		}
+		tokens := c.significant(operand)
+		if len(tokens) != 1 || tokens[0].Flags&(syntax.Packed|syntax.Raw|syntax.Malformed) != 0 {
+			continue
+		}
+		token, spec := tokens[0], specs[i]
+		var expected, actual string
+		switch token.Kind {
+		case syntax.String:
+			if spec != 's' {
+				expected, actual = "a scalar value", "a string literal"
+			}
+		case syntax.Integer, syntax.Character:
+			if spec == 's' {
+				expected, actual = "a string", "a scalar literal"
+			}
+		case syntax.Rational:
+			if spec == 's' {
+				expected, actual = "a string", "a rational literal"
+			} else if spec != 'f' {
+				expected, actual = "an integer cell", "a rational literal"
+			}
+		}
+		if expected != "" {
+			c.Emit(token.Span, fmt.Sprintf("Format operand %d for %%%c expects %s, not %s", i+1, spec, expected, actual))
+		}
 	}
 }
 
@@ -105,11 +146,16 @@ func (c *Context) checkFormatArguments(name string, args *syntax.Node) {
 // Translation (%L, %l) can consume additional arguments from a dictionary.
 // Other or escape-sensitive formats are left completely unclassified.
 func countFormatOperands(format string) (int, bool) {
+	specs, ok := parseFormatOperands(format)
+	return len(specs), ok
+}
+
+func parseFormatOperands(format string) ([]byte, bool) {
 	if strings.ContainsAny(format, "^\\\x00\r\n") {
-		return 0, false
+		return nil, false
 	}
 	isDigit := func(c byte) bool { return c >= '0' && c <= '9' }
-	var count int
+	var specs []byte
 	for i := 0; i < len(format); i++ {
 		if format[i] != '%' {
 			continue
@@ -128,7 +174,7 @@ func countFormatOperands(format string) (int, bool) {
 			i++
 		}
 		if i-start > 6 {
-			return 0, false
+			return nil, false
 		}
 		if i < len(format) && format[i] == '.' {
 			i++
@@ -137,13 +183,13 @@ func countFormatOperands(format string) (int, bool) {
 				i++
 			}
 			if i-start > 6 {
-				return 0, false
+				return nil, false
 			}
 		}
 		if i == len(format) || !strings.ContainsRune("bcdiufxXsnN", rune(format[i])) {
-			return 0, false
+			return nil, false
 		}
-		count++
+		specs = append(specs, format[i])
 	}
-	return count, true
+	return specs, true
 }

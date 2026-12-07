@@ -170,7 +170,7 @@ func (e *Engine) Analyze(files ...File) ([]Finding, error) {
 		c.prepareLanguage(f.Options, severity)
 		c.readSuppressions(e.ruleIDs, &out)
 		var stock *Context
-		wantStockSymbols := (severity[DeprecatedNative] != Off || severity[MissingLiteralCallback] != Off || severity[LiteralFormat] != Off || severity[ArrayAfterDestroy] != Off ||
+		wantStockSymbols := (severity[DeprecatedNative] != Off || severity[MissingLiteralCallback] != Off || severity[LiteralFormat] != Off || severity[LiteralFormatType] != Off || severity[ArrayAfterDestroy] != Off ||
 			severity[TrieAfterDestroy] != Off || severity[DataPackAfterDestroy] != Off || severity[EmptyArrayRead] != Off) && stockBindingsEligible(&tree, f.StockIncludes)
 		wantStockFlow := c.language == nil && severity[UnreachableAfterBranch] != Off
 		if wantStockSymbols || wantStockFlow {
@@ -187,7 +187,7 @@ func (e *Engine) Analyze(files ...File) ([]Finding, error) {
 				continue
 			}
 			ctx := c
-			if stock != nil && (r.ID == UnreachableAfterBranch || r.ID == DeprecatedNative || r.ID == MissingLiteralCallback || r.ID == LiteralFormat || r.ID == ArrayAfterDestroy ||
+			if stock != nil && (r.ID == UnreachableAfterBranch || r.ID == DeprecatedNative || r.ID == MissingLiteralCallback || r.ID == LiteralFormat || r.ID == LiteralFormatType || r.ID == ArrayAfterDestroy ||
 				r.ID == TrieAfterDestroy || r.ID == DataPackAfterDestroy || r.ID == EmptyArrayRead) {
 				ctx = *stock
 			}

@@ -46,6 +46,7 @@ Provide comma-separated rule IDs and a nonempty reason after `--`. The suppressi
 | `scope.parameter-shadows-function` | A parameter whose spelling hides a unique, known file-scope function. Ordinary variable shadowing is left to compiler warning 219. |
 | `flow.unreachable-after-branch` | The statement after a simple two-arm `if` when one arm returns and the other exits. Direct returns and two branches that both return remain the compiler's warning 225. Functions containing labels or `goto` are excluded. |
 | `amxx.literal-format` | A fixed-argument string literal in stock `format`, `formatex` or `fmt` describes more arguments than the call supplies. Requires the opt-in evidence below. |
+| `amxx.literal-format-type` | Plain scalar/string literals that mismatch verified stock format operands; off by default. |
 | `amxx.array-after-destroy` | `ArraySize` receives the same local handle immediately after a stock `ArrayDestroy` in the same block. Off by default; requires verified stock SDK evidence. |
 | `amxx.trie-after-destroy` | `TrieGetSize` receives the same local handle immediately after stock `TrieDestroy`; same proof requirements. |
 | `amxx.datapack-after-destroy` | `GetPackPosition` receives the same local handle immediately after stock `DestroyDataPack`; same proof requirements. |
@@ -67,7 +68,7 @@ The existing comment rule is independent of these semantic gates.
 
 An embedder can attach `File.StockIncludes` to enable
 `flow.unreachable-after-branch`, `amxx.deprecated-native`, and
-`amxx.missing-literal-callback`, `amxx.literal-format`,
+`amxx.missing-literal-callback`, `amxx.literal-format`, `amxx.literal-format-type`,
 `amxx.array-after-destroy`, `amxx.trie-after-destroy`,
 `amxx.datapack-after-destroy` and `amxx.empty-array-read` in a file
 with known includes:
@@ -117,6 +118,15 @@ buffer can truncate output before reaching a missing value. This initial
 rule does not infer operand tags or array shapes, check surplus arguments,
 or interpret translation directives, escaped strings, named/defaulted
 arguments, or the forwarded argument vectors in `vformat` and `vdformat`.
+
+The separate opt-in `amxx.literal-format-type` rule uses the same fixed
+literal formats and reports only obvious source literal mismatches, such as a
+string literal for `%d`, a scalar literal for `%s`, or a rational literal for
+an integer conversion. It points at the mismatched operand. For example,
+`fmt("%d", "42")` should use `%s` for text or pass the cell `42`.
+Variables, computed values, explicit casts, and packed or raw literals are not
+inferred. Integer literals with `%f` are left to the caller; the rule does
+not infer runtime tag conversions.
 
 The opt-in `amxx.array-after-destroy` rule reports `ArrayDestroy(items);`
 immediately followed by `ArraySize(items)` or `return ArraySize(items)` in
