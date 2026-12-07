@@ -33,3 +33,16 @@ func TestStylePresetFlags(t *testing.T) {
 		})
 	}
 }
+
+func TestStrictStyleThroughCLI(t *testing.T) {
+	var out, log bytes.Buffer
+	input := "public main( ) {\nreturn 7\n}\n"
+	want := "public main()\n{\n    return 7;\n}\n"
+	if status := Run("pawnfmt", []string{"--style=strict"}, strings.NewReader(input), &out, &log); status != 0 || out.String() != want || log.Len() != 0 {
+		t.Fatalf("exit %d, stdout=%q, stderr=%q; want %q", status, &out, &log, want)
+	}
+	out.Reset()
+	if status := Run("pawnfmt", []string{"--style=strict"}, strings.NewReader("#include <unknown>\n"+input), &out, &log); status != 2 || out.Len() != 0 || !strings.Contains(log.String(), "withheld") {
+		t.Fatalf("unproven include: exit %d, stdout=%q, stderr=%q", status, &out, &log)
+	}
+}

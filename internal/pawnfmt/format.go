@@ -34,9 +34,12 @@ type Options struct {
 	Width  int
 	Braces BraceStyle
 	Parse  syntax.ParseOptions
+	// Strict opts into verified layout changes and explicit statement terminators.
+	Strict bool
 }
 
-// Edit replaces only a verified span of horizontal whitespace. An empty span
+// Edit replaces a verified range of original source. Non-strict profiles
+// only replace horizontal whitespace. An empty span
 // represents insertion. Edits are sorted, nonoverlapping original byte ranges.
 type Edit struct {
 	syntax.Span
@@ -52,7 +55,7 @@ type Result struct {
 }
 
 // Format edits known CST indentation and, optionally, safe inline brace gaps.
-// It never inserts, removes, moves, or normalizes a physical newline.
+// Only the explicitly selected strict preset can change physical lines or add terminators.
 func Format(name string, source []byte, opts Options) (Result, error) {
 	return format(name, source, opts, false)
 }
@@ -74,6 +77,9 @@ func format(name string, source []byte, opts Options, proveAMXX bool) (Result, e
 		return Result{}, fmt.Errorf("indent width must be from 1 to 16")
 	case opts.Braces != PreserveBraces && opts.Braces != SpaceBraces:
 		return Result{}, fmt.Errorf("unknown brace style %q", opts.Braces)
+	}
+	if opts.Strict {
+		return formatStrict(name, source, opts, proveAMXX)
 	}
 	original := syntax.Parse(name, source, opts.Parse)
 	tree := original

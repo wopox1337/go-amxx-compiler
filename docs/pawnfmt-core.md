@@ -88,3 +88,17 @@ The optional upstream corpus reads three plugins directly from your pinned
 checkout, without vendoring them. Unresolved includes may correctly cause
 zero edits, while the authored menu fixture deliberately sets the control
 character after its include so it exercises actual plugin edits.
+
+
+## Opt-in strict layout
+
+The `strict` preset is separate from the default whitespace-only formatter.
+It additionally normalizes layout and adds semicolons where the raw
+parser recorded implicit statement terminators. It compares the full CST
+before and after, ignoring trivia positions and allowing only those
+implicit-to-explicit terminator changes. Directives and comment contents
+remain unchanged. Any unresolved include, unknown preprocessing context,
+malformed source, or line-sensitive construct such as `__LINE__` withholds
+the file. The pinned AMXX include evidence can allow a leading
+`#include <amxmodx>`. Strict mode deliberately does not enforce spacing in
+every multiline expression or rename identifiers.
