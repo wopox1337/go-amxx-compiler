@@ -14,8 +14,63 @@ uint32_t read32(const unsigned char *p) {
   return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
 }
 
+struct NativeStep { cell bytes; cell code; cell before; };
+static std::vector<NativeStep> native_trace;
+
+static cell AMX_NATIVE_CALL trace_step(AMX *vm, cell *params) {
+  cell *address = nullptr;
+  if (params[0] != 2 * sizeof(cell) || amx_GetAddr(vm, params[2], &address) != AMX_ERR_NONE) {
+    amx_RaiseError(vm, AMX_ERR_NATIVE);
+    return 0;
+  }
+  native_trace.push_back({params[0], params[1], *address});
+  *address += params[1];
+  return 1;
+}
+
+// A fresh VM is initialized for this fixture. Calls within it deliberately
+// reuse the VM to exercise global reference writes as well as local writes.
+static int check_optimizer_effects(AMX *vm) {
+  int index = 0;
+  if (amx_FindPublic(vm, "optimizer_effects", &index) != AMX_ERR_NONE)
+    return 8;
+  const cell bytes = 2 * sizeof(cell);
+  const std::vector<NativeStep> traces[] = {
+    {{bytes, 3, 100}, {bytes, 2, 10}},
+    {{bytes, 1, 10}, {bytes, 3, 100}, {bytes, 2, 12}, {bytes, 4, 103}},
+  };
+  const cell returns[] = {23103, 25107};
+  for (cell mode : {0, 1}) {
+    native_trace.clear();
+    if (amx_Push(vm, mode) != AMX_ERR_NONE)
+      return 9;
+    cell result = 0;
+    const int status = amx_Exec(vm, &result, index);
+    if (status != AMX_ERR_NONE || result != returns[mode] ||
+        native_trace.size() != traces[mode].size()) {
+      fprintf(stderr, "effect probe %d: status %d, return %d, calls %zu\n",
+              mode, status, result, native_trace.size());
+      return 10;
+    }
+    printf("AMX VM optimizer_effects(%d) returned %d;", mode, result);
+    for (size_t i = 0; i < native_trace.size(); ++i) {
+      const auto &got = native_trace[i];
+      const auto &want = traces[mode][i];
+      if (got.bytes != want.bytes || got.code != want.code || got.before != want.before) {
+        fprintf(stderr, "effect probe %d call %zu: bytes=%d code=%d before=%d\n",
+                mode, i, got.bytes, got.code, got.before);
+        return 10;
+      }
+      printf(" native(bytes=%d, code=%d, before=%d)", got.bytes, got.code, got.before);
+    }
+    putchar('\n');
+  }
+  return 0;
+}
+
 int main(int argc, char **argv) {
-  if (argc < 2 || (argc - 2) % 3 != 0)
+  const bool effects = argc == 3 && strcmp(argv[2], "--effects") == 0;
+  if (argc < 2 || (!effects && (argc - 2) % 3 != 0))
     return 2;
   FILE *fp = fopen(argv[1], "rb");
   unsigned char header[24];
@@ -36,9 +91,15 @@ int main(int argc, char **argv) {
     fprintf(stderr, "amx_Init: %d\n", err);
     return 7;
   }
-  if (int err = amx_Register(&vm, nullptr, 0)) {
+  const AMX_NATIVE_INFO effect_natives[] = {{"trace_step", trace_step}};
+  if (int err = amx_Register(&vm, effects ? effect_natives : nullptr, effects ? 1 : 0)) {
     fprintf(stderr, "amx_Register: %d\n", err);
     return 8;
+  }
+  if (effects) {
+    const int result = check_optimizer_effects(&vm);
+    amx_Cleanup(&vm);
+    return result;
   }
   struct Probe { const char *name; cell input; cell expected; };
   const Probe defaults[] = {

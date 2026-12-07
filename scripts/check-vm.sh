@@ -22,7 +22,7 @@ reference=
 if [ -n "${AMXX_VM_REFERENCE:-}" ]; then
     reference=$(cd "$(dirname "$AMXX_VM_REFERENCE")" && pwd)/$(basename "$AMXX_VM_REFERENCE")
 fi
-for source in vm_probe.sma vm_inventory.sma vm_enum_initializers.sma; do
+for source in vm_probe.sma vm_inventory.sma vm_enum_initializers.sma vm_optimizer_effects.sma; do
     cp "$root/internal/compat/testdata/$source" "$scratch/"
 done
 cd "$scratch"
@@ -65,4 +65,6 @@ for mode in -d0 -d1 -d2 -d3 -C+; do
     fixture=vm_enum_initializers.sma
     check yes enum_initializer 0 -7 enum_initializer 1 0 enum_initializer 2 0 \
         enum_initializer 3 30 enum_initializer 4 -7 enum_initializer 5 6
+    fixture=vm_optimizer_effects.sma
+    check yes --effects
 done
