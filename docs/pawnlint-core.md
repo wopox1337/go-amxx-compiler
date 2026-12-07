@@ -141,7 +141,12 @@ or macro-generated calls, and incomplete bindings produce no warning.
 With that same evidence, `amxx.literal-format` checks the direct variadic
 arguments of `format`, `formatex` and `fmt` when the entire format is
 a plain source literal. For example, `fmt("%d %s", 42)` describes two
-values but supplies only one. `%%` is an escaped percent, not an
+values but supplies only one. In verified stock AMXX code, the rules also
+read nested parentheses and same-line literal joins, such as
+`server_print(("Score %" + "d"), 7)`. Joins with computed strings, escapes,
+or segments on separate source lines are not inferred.
+
+`%%` is an escaped percent, not an
 argument. The message describes the source contract; a destination
 buffer can truncate output before reaching a missing value. This initial
 rule does not infer operand tags or array shapes, check surplus arguments,
