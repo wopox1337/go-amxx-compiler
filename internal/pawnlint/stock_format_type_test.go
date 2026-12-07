@@ -1,0 +1,114 @@
+package pawnlint
+
+import (
+	"compress/gzip"
+	"encoding/json"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/wopox1337/go-amxx-compiler/internal/syntax"
+)
+
+func TestLiteralFormatTypeBinding(t *testing.T) {
+	headers := map[string][]byte{
+		"string.inc": []byte("const MAX_FMT_LENGTH = 16;\nnative [MAX_FMT_LENGTH]fmt(const text[], any:...);\nnative format(buffer[], length, const text[], any:...);\nnative formatex(buffer[], length, const text[], any:...);\n"),
+	}
+	for _, tc := range []struct {
+		name, body, want, reason string
+	}{
+		{"string to integer", `fmt("%d", "text");`, `"text"`, "operand 1 for %d"},
+		{"integer to string", `format(buf, 31, "%s", 42);`, "42", "operand 1 for %s"},
+		{"rational to integer", `formatex(buf, 31, "%i", 1.5);`, "1.5", "operand 1 for %i"},
+		{"literal percent", `fmt("%% %d %8s", 7, 42);`, "42", "operand 2 for %s"},
+		{"valid literals", `fmt("%s %d %.2f", "text", 7, 1.5);`, "", ""},
+		{"integer with float placeholder not inferred", `fmt("%f", 0);`, "", ""},
+		{"macro or cast not inferred", `fmt("%d", _:view); fmt("%s", SOME_CONSTANT);`, "", ""},
+		{"unknown specifier", `fmt("%L %s", 0, "LABEL", 42);`, "", ""},
+		{"computed format", `fmt(buf, 42);`, "", ""},
+		{"missing values are separate rule", `fmt("%s");`, "", ""},
+		{"local binding shadows stock", `new fmt; fmt("%s", 42);`, "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			src := "#include <string>\npublic run() { new buf[32], Float:view; " + tc.body + " }\n"
+			tree := syntax.Parse("test.sma", []byte(src), syntax.ParseOptions{})
+			if len(tree.Diagnostics) != 0 {
+				t.Fatalf("invalid fixture: %+v", tree.Diagnostics)
+			}
+			c := newContextWithResolvedModes(&tree, true)
+			c.language = &languageFacts{stockSymbols: analyzeStockBindings(&tree, syntax.ParseOptions{}, headers)}
+			c.rule, c.severity = LiteralFormatType, Warning
+			checkLiteralFormat(&c)
+			assertLiteralType(t, src, c.findings, tc.want, tc.reason)
+		})
+	}
+}
+
+func assertLiteralType(t *testing.T, source string, got []Finding, want, reason string) {
+	t.Helper()
+	if want == "" && len(got) == 0 {
+		return
+	}
+	if want == "" || len(got) != 1 || got[0].Rule != LiteralFormatType || got[0].Severity != Warning ||
+		source[got[0].Start.Offset:got[0].End.Offset] != want ||
+		!strings.Contains(strings.ToLower(got[0].Message), reason) {
+		t.Fatalf("want warning at %q (%q); got %+v", want, reason, got)
+	}
+}
+
+func TestStockAMXX1105490LiteralFormatTypes(t *testing.T) {
+	path := os.Getenv("AMXX_METADATA_SDK_GZIP")
+	if path == "" {
+		t.Skip("set AMXX_METADATA_SDK_GZIP to the pinned stock Playground includes.json.gz")
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	z, err := gzip.NewReader(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer z.Close()
+	var headers map[string]string
+	if err := json.NewDecoder(z).Decode(&headers); err != nil {
+		t.Fatal(err)
+	}
+	stock := &StockIncludes{SDK: StockAMXX1105490, NoImplicitPrefix: true, NoExternalSymbols: true, ReadResolved: func(name string) ([]byte, bool) {
+		data, ok := headers[name]
+		return []byte(data), ok
+	}}
+	override := *stock
+	override.ReadResolved = func(name string) ([]byte, bool) {
+		data, ok := stock.ReadResolved(name)
+		if name == "string.inc" {
+			data = append(data, ' ')
+		}
+		return data, ok
+	}
+	eng := configured(t, `{"rules":{"amxx.literal-format-type":"warning"}}`)
+	def, err := New(Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		engine             *Engine
+		body, want, reason string
+		sdk                *StockIncludes
+	}{
+		{eng, `server_print(fmt("score: %d", "text"));`, `"text"`, "operand 1 for %d", stock},
+		{eng, `format(buf, 31, "name: %s", 42);`, "42", "operand 1 for %s", stock},
+		{eng, `formatex(buf, 31, "%i", 1.5);`, "1.5", "operand 1 for %i", stock},
+		{eng, `fmt("%d", "text");`, "", "", &override},
+		{eng, `fmt("%d", "text");`, "", "", nil},
+		{def, `fmt("%d", "text");`, "", "", stock},
+	} {
+		source := "#include <amxmodx>\npublic plugin_init() {\nnew buf[32];\n" + tc.body + "\n}\n"
+		got, err := tc.engine.Analyze(File{Path: "test.sma", Source: []byte(source), StockIncludes: tc.sdk})
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertLiteralType(t, source, got, tc.want, tc.reason)
+	}
+}

@@ -14,6 +14,7 @@ const (
 	ParameterShadowsFunction RuleID = "scope.parameter-shadows-function"
 	UnreachableAfterBranch   RuleID = "flow.unreachable-after-branch"
 	LiteralFormat            RuleID = "amxx.literal-format"
+	LiteralFormatType        RuleID = "amxx.literal-format-type"
 	ArrayAfterDestroy        RuleID = "amxx.array-after-destroy"
 	TrieAfterDestroy         RuleID = "amxx.trie-after-destroy"
 	DataPackAfterDestroy     RuleID = "amxx.datapack-after-destroy"
@@ -32,6 +33,7 @@ func languageRules() []Rule {
 		{DeprecatedNative, Off, checkDeprecatedNative},
 		{MissingLiteralCallback, Off, checkMissingLiteralCallback},
 		{LiteralFormat, Off, checkLiteralFormat},
+		{LiteralFormatType, Off, checkLiteralFormat},
 		{ArrayAfterDestroy, Off, checkArrayAfterDestroy},
 		{TrieAfterDestroy, Off, checkTrieAfterDestroy},
 		{DataPackAfterDestroy, Off, checkDataPackAfterDestroy},
