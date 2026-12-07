@@ -97,7 +97,7 @@ func TestStockAMXX1105490MissingLiteralCallback(t *testing.T) {
 	override := *stock
 	override.ReadResolved = func(name string) ([]byte, bool) {
 		data, ok := stock.ReadResolved(name)
-		if name == "core.inc" {
+		if name == "core.inc" || name == "fakemeta_const.inc" || name == "ham_const.inc" {
 			data = append(data, ' ')
 		}
 		return data, ok
@@ -121,6 +121,21 @@ func TestStockAMXX1105490MissingLiteralCallback(t *testing.T) {
 			expected = "1"
 		}
 		assertTaskCallbackArity(t, task, got, expected)
+		for _, tc := range []struct{ header, call, expected string }{
+			{"fakemeta", `register_forward(FM_StartFrame, "FrameHook")`, "register_forward supplies only 0"},
+			{"hamsandwich", `RegisterHam(Ham_Spawn, "player", "FrameHook")`, "RegisterHam supplies only 1"},
+		} {
+			source := "#include <" + tc.header + ">\npublic FrameHook(id, extra) {}\npublic run() { " + tc.call + "; }\n"
+			got, err := arityEngine.Analyze(File{Path: "test.sma", Source: []byte(source), StockIncludes: proof})
+			if err != nil {
+				t.Fatal(err)
+			}
+			expected := ""
+			if proof == stock {
+				expected = tc.expected
+			}
+			assertSelectorCallbackArity(t, source, got, expected)
+		}
 	}
 
 	all := "#include <amxmodx>\n#include <fakemeta>\n#include <hamsandwich>\n"

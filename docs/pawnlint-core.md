@@ -52,7 +52,7 @@ Provide comma-separated rule IDs and a nonempty reason after `--`. The suppressi
 | `amxx.datapack-after-destroy` | `GetPackPosition` receives the same local handle immediately after stock `DestroyDataPack`; same proof requirements. |
 | `amxx.empty-array-read` | `ArrayGetCell` reads a literal index immediately after verified fresh `ArrayCreate` or `ArrayClear` on the same local handle. |
 | `amxx.missing-literal-callback` | A provably absent source name used as a callback in a byte-verified stock SDK. Requires the opt-in evidence below. |
-| `amxx.literal-callback-arity` | A same-file public handler requires more arguments than a byte-verified stock `register_clcmd` or `set_task` supplies. |
+| `amxx.literal-callback-arity` | A same-file public handler requires more arguments than a verified stock dispatcher supplies. |
 | `amxx.deprecated-native` | A call bound to an explicitly deprecated native in a byte-verified stock SDK. Requires the opt-in evidence below. |
 | `tags.repeated-cast` | Two consecutive casts to the same resolved source tag, such as `Badge:Badge:value`. This is not a compiler tag mismatch. |
 
@@ -198,3 +198,18 @@ means it passes the array and then the ID, regardless of scheduling flags.
 See the pinned [task dispatcher](https://github.com/alliedmodders/amxmodx/blob/edfa842d75d261bce362d40642a8c9731f75529e/amxmodx/CTask.cpp#L125).
 The rule skips computed or named lengths, dynamic names, alternative
 export forms, and ambiguous or nonlocal declarations; it does not infer types.
+
+The selector-based check supports the following stock hooks. The direct
+symbol must resolve to its verified SDK enum member; raw numbers, computed
+selectors, macro aliases and other hooks are intentionally unchecked.
+
+| Arguments supplied | Fakemeta `register_forward` | `RegisterHam` |
+| ---: | --- | --- |
+| 0 | `FM_StartFrame` | |
+| 1 | `FM_Spawn`, `FM_Think`, `FM_ClientDisconnect` | `Ham_Spawn`, `Ham_Think` |
+| 2 | `FM_Use`, `FM_Touch` | `Ham_Touch` |
+| 3 | | `Ham_Killed` |
+
+See the pinned [Fakemeta registrations](https://github.com/alliedmodders/amxmodx/blob/edfa842d75d261bce362d40642a8c9731f75529e/modules/fakemeta/forward.cpp#L1303),
+[Ham hook table](https://github.com/alliedmodders/amxmodx/blob/edfa842d75d261bce362d40642a8c9731f75529e/modules/hamsandwich/hook_native.cpp#L40)
+and [forward factories](https://github.com/alliedmodders/amxmodx/blob/edfa842d75d261bce362d40642a8c9731f75529e/modules/hamsandwich/hook_create.cpp#L16).
