@@ -5,10 +5,22 @@ import (
 	"github.com/wopox1337/go-amxx-compiler/pawn"
 )
 
-// Only diagnose a straight-line pair with two exact stock bindings and the
-// same local symbol. ArrayDestroy resets a valid handle passed by reference;
-// an already invalid input remains invalid. No ownership/alias inference.
 func checkArrayAfterDestroy(c *Context) {
+	checkStockHandleAfterDestroy(c, "cellarray.inc", "ArrayDestroy", "ArraySize")
+}
+
+func checkTrieAfterDestroy(c *Context) {
+	checkStockHandleAfterDestroy(c, "celltrie.inc", "TrieDestroy", "TrieGetSize")
+}
+
+func checkDataPackAfterDestroy(c *Context) {
+	checkStockHandleAfterDestroy(c, "datapack.inc", "DestroyDataPack", "GetPackPosition")
+}
+
+// Only diagnose a straight-line pair with two exact stock bindings and the
+// same local symbol. These stock destroy natives reset a valid handle passed
+// by reference; an already invalid input remains invalid. No alias inference.
+func checkStockHandleAfterDestroy(c *Context, header, destroy, read string) {
 	if c.language == nil || c.language.stockSymbols == nil {
 		return
 	}
@@ -22,7 +34,7 @@ func checkArrayAfterDestroy(c *Context) {
 		}
 	}
 	identify := func(stmt *syntax.Node) (name string, local pawn.SymbolID, use syntax.Span) {
-		call := arrayStatementCall(c, stmt)
+		call := stockHandleStatementCall(c, stmt)
 		if call == nil {
 			return "", 0, syntax.Span{}
 		}
@@ -39,10 +51,10 @@ func checkArrayAfterDestroy(c *Context) {
 			return "", 0, syntax.Span{}
 		}
 		native, ok := a.Declaration(bindings[callee.Span])
-		if !ok || (native.Name != "ArrayDestroy" && native.Name != "ArraySize") ||
+		if !ok || (native.Name != destroy && native.Name != read) ||
 			native.Kind != pawn.Native || native.Guard != 0 || native.Location.File <= 1 ||
-			a.Files[native.Location.File-1].Source.Name != "cellarray.inc" ||
-			(native.Name == "ArrayDestroy" && stmt.Kind != syntax.StatementNode) {
+			a.Files[native.Location.File-1].Source.Name != header ||
+			(native.Name == destroy && stmt.Kind != syntax.StatementNode) {
 			return "", 0, syntax.Span{}
 		}
 		var arg *syntax.Node
@@ -75,11 +87,11 @@ func checkArrayAfterDestroy(c *Context) {
 					continue
 				}
 				name, id, span := identify(child)
-				if destroyed != 0 && name == "ArraySize" && id == destroyed {
-					c.Emit(span, "ArraySize uses a local handle immediately after ArrayDestroy")
+				if destroyed != 0 && name == read && id == destroyed {
+					c.Emit(span, read+" uses a local handle immediately after "+destroy)
 				}
 				destroyed = 0
-				if name == "ArrayDestroy" {
+				if name == destroy {
 					destroyed = id
 				}
 			}
@@ -91,7 +103,7 @@ func checkArrayAfterDestroy(c *Context) {
 	visit(c.Tree.Root)
 }
 
-func arrayStatementCall(c *Context, stmt *syntax.Node) *syntax.Node {
+func stockHandleStatementCall(c *Context, stmt *syntax.Node) *syntax.Node {
 	if !c.Definite(stmt.Span) {
 		return nil
 	}

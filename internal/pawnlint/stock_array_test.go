@@ -89,6 +89,24 @@ func TestStockAMXX1105490ArrayAfterDestroy(t *testing.T) {
 		}
 		return data, ok
 	}
+	t.Run("Trie and DataPack with exact stock SDK", func(t *testing.T) {
+		for _, tc := range []struct {
+			id   RuleID
+			body string
+		}{
+			{TrieAfterDestroy, "new Trie:handle = TrieCreate(); TrieDestroy(handle); return TrieGetSize(handle);"},
+			{DataPackAfterDestroy, "new DataPack:handle = CreateDataPack(); DestroyDataPack(handle); GetPackPosition(handle);"},
+		} {
+			t.Run(string(tc.id), func(t *testing.T) {
+				src := "#include <amxmodx>\npublic plugin_init() { " + tc.body + " }\n"
+				eng := configured(t, `{"rules":{"amxx.trie-after-destroy":"warning","amxx.datapack-after-destroy":"warning"}}`)
+				got, err := eng.Analyze(File{Path: "test.sma", Source: []byte(src), StockIncludes: stock})
+				if err != nil || len(got) != 1 || got[0].Rule != tc.id || src[got[0].Start.Offset:got[0].End.Offset] != "handle" {
+					t.Fatalf("unexpected findings %+v (%v)", got, err)
+				}
+			})
+		}
+	})
 	engine := configured(t, `{"rules":{"amxx.array-after-destroy":"warning"}}`)
 	const base = "#include <amxmodx>\npublic plugin_init() {\nnew Array:items = ArrayCreate();\nArrayDestroy(items);\nreturn ArraySize(items);\n}\n"
 	defaults, err := New(Config{})
