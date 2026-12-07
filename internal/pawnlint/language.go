@@ -31,6 +31,7 @@ func languageRules() []Rule {
 		{ParameterShadowsFunction, Off, checkParameterShadow},
 		{UnreachableAfterBranch, Off, checkUnreachableAfterBranch},
 		{RepeatedTagCast, Off, checkRepeatedTagCast},
+		{EnumInitializerEllipsis, Off, checkEnumInitializerEllipsis},
 		{DeprecatedNative, Off, checkDeprecatedNative},
 		{MissingLiteralCallback, Off, checkMissingLiteralCallback},
 		{LiteralCallbackArity, Off, checkLiteralCallbackArity},
@@ -53,7 +54,7 @@ type languageFacts struct {
 
 func (c *Context) prepareLanguage(opts syntax.ParseOptions, severity map[RuleID]Severity) {
 	semantic := severity[UnusedPrivateStock] != Off || severity[ParameterShadowsFunction] != Off ||
-		severity[RepeatedTagCast] != Off
+		severity[RepeatedTagCast] != Off || severity[EnumInitializerEllipsis] != Off
 	if (!semantic && severity[UnreachableAfterBranch] == Off) || !closedSource(c.Tree) {
 		return
 	}
