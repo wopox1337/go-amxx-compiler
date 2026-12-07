@@ -182,7 +182,9 @@ Project headers can also declare contracts when the entire quoted include
 chain is in the lint input. For example, pass both files to
 `pawnlint plugin.sma api/notify.inc` with the format rule enabled, where
 `plugin.sma` uses `#include "api/notify.inc"`. Header paths resolve relative
-to the including file. Nested quoted includes work, but unknown headers,
+to the including file. A competing path in the supplied snapshot, including
+a case variant or a header too large to analyze, prevents the rule from
+choosing a declaration. Nested quoted includes work, but unknown headers,
 duplicates, cycles, macro/conditional guards, angle includes, and mixed
 stock/project include chains are not checked by this project proof. It does
 not read extra files or activate stock SDK-only rules.

@@ -1,6 +1,9 @@
 package pawnlint
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestProjectNativeFormatContract(t *testing.T) {
 	const header = "// pawnlint-format 2 4\nnative notify(id, const text[], flags, any:...);\n"
@@ -18,6 +21,10 @@ func TestProjectNativeFormatContract(t *testing.T) {
 		{"direct quoted include", direct + bad, `"%d"`, []File{f("api/notify.inc", header)}},
 		{"nested quoted include", "#include \"api/public.inc\"\n" + bad, `"%d"`, []File{f("api/public.inc", "#include \"notify.inc\"\n"), f("api/notify.inc", header)}},
 		{"nested include ambiguity", "#include \"api/public.inc\"\n" + bad, "", []File{f("api/public.inc", "#include \"notify.inc\"\n"), f("api/notify.inc", header), f("notify.inc", "native notify(const text[], any:...);\n")}},
+		{"oversized competing working-directory header", "#include \"api/public.inc\"\n" + bad, "", []File{f("api/public.inc", "#include \"notify.inc\"\n"), f("api/notify.inc", header), f("notify.inc", strings.Repeat(" ", 64<<10+1))}},
+		{"case-variant working-directory header", "#include \"api/public.inc\"\n" + bad, "", []File{f("api/public.inc", "#include \"notify.inc\"\n"), f("api/notify.inc", header), f("NOTIFY.INC", "native notify(const text[], any:...);\n")}},
+		{"case-variant sibling header", direct + bad, "", []File{f("api/notify.inc", header), f("API/NOTIFY.INC", "native notify(const text[], any:...);\n")}},
+		{"different case is not exact resolution", direct + bad, "", []File{f("api/NOTIFY.INC", header)}},
 		{"known compiler pragma in preamble", direct + "#pragma semicolon 1\n" + bad, `"%d"`, []File{f("api/notify.inc", header)}},
 		{"one operand supplied", direct + "public plugin_init() { notify(0, \"%d\", 0, 7); }\n", "", []File{f("api/notify.inc", header)}},
 		{"unrelated snapshot", bad, "", []File{f("api/notify.inc", header)}},

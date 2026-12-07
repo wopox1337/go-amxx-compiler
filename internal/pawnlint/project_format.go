@@ -15,10 +15,22 @@ type projectFormatFacts struct {
 	contracts map[pawn.FileID]map[syntax.Span]formatSlots
 }
 
+func projectIncludeAliases(files map[string][]byte) map[string][]string {
+	// Case-fold aliases also matter on case-insensitive compiler hosts.
+	// Keep the index separate from exact path resolution; never resolve
+	// to a case variant that would be missing on a case-sensitive host.
+	folded := make(map[string][]string, len(files))
+	for name := range files {
+		key := strings.ToLower(name)
+		folded[key] = append(folded[key], name)
+	}
+	return folded
+}
+
 // Analyze only a bounded, closed set of explicitly supplied, local quoted
 // include files. This is separate from the stock SDK proof: no other
 // SDK-aware rule may consume this result.
-func projectFormatBindings(root *syntax.Tree, opts syntax.ParseOptions, files map[string][]byte) *projectFormatFacts {
+func projectFormatBindings(root *syntax.Tree, opts syntax.ParseOptions, files map[string][]byte, folded map[string][]string) *projectFormatFacts {
 	if len(root.Lexed.Source) > 64<<10 || !strings.HasSuffix(root.Lexed.Name, ".sma") ||
 		opts.InitialEscape != 0 && opts.InitialEscape != '^' ||
 		!projectFormatPreamble(root, true) ||
@@ -40,9 +52,11 @@ func projectFormatBindings(root *syntax.Tree, opts syntax.ParseOptions, files ma
 			// Different compiler launchers may search the working or
 			// entry directory as well. If the supplied snapshot shows
 			// another candidate, don't choose between them.
-			for _, alternative := range []string{req.Path, path.Join(path.Dir(root.Lexed.Name), req.Path)} {
-				if _, exists := files[alternative]; alternative != name && exists {
-					return pawn.Source{}, false
+			for _, candidate := range []string{name, req.Path, path.Join(path.Dir(root.Lexed.Name), req.Path)} {
+				for _, match := range folded[strings.ToLower(candidate)] {
+					if match != name {
+						return pawn.Source{}, false
+					}
 				}
 			}
 			text, ok := files[name]

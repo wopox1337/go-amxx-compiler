@@ -7,6 +7,7 @@ import (
 	"cmp"
 	"errors"
 	"fmt"
+	"path"
 	"slices"
 	"sort"
 	"strings"
@@ -171,13 +172,17 @@ func (e *Engine) analyze(remaining *int, files ...File) ([]Finding, error) {
 			return nil, fmt.Errorf("duplicate input path %q", f.Path)
 		}
 		paths[f.Path] = true
-		if strings.HasSuffix(f.Path, ".inc") && len(f.Source) <= 64<<10 {
+		if strings.EqualFold(path.Ext(f.Path), ".inc") {
+			// Retain even files too large to analyze: they can still
+			// shadow a supported include on another search path.
 			projectHeaders[f.Path] = f.Source
-			hasProjectFormat = hasProjectFormat || bytes.Contains(f.Source, []byte(formatNativeDirective))
+			hasProjectFormat = hasProjectFormat || len(f.Source) <= 64<<10 &&
+				bytes.Contains(f.Source, []byte(formatNativeDirective))
 		}
 		inputs[i] = input{f, parts}
 	}
 	slices.SortFunc(inputs, func(a, b input) int { return cmp.Compare(a.Path, b.Path) })
+	var projectAliases map[string][]string
 	out := []Finding{}
 	for _, f := range inputs {
 		severity := map[RuleID]Severity{}
@@ -217,7 +222,10 @@ func (e *Engine) analyze(remaining *int, files ...File) ([]Finding, error) {
 		}
 		var projectFormat *Context
 		if stock == nil && hasProjectFormat && (severity[LiteralFormat] != Off || severity[LiteralFormatType] != Off) {
-			if binding := projectFormatBindings(&tree, f.Options, projectHeaders); binding != nil {
+			if projectAliases == nil {
+				projectAliases = projectIncludeAliases(projectHeaders)
+			}
+			if binding := projectFormatBindings(&tree, f.Options, projectHeaders, projectAliases); binding != nil {
 				proved := newContextWithResolvedModes(&tree, true)
 				proved.language = &languageFacts{projectFormats: binding}
 				proved.readSuppressions(e.ruleIDs, nil)
