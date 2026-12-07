@@ -28,6 +28,16 @@ func TestLiteralFormatTypeBinding(t *testing.T) {
 		{"computed format", `fmt(buf, 42);`, "", ""},
 		{"missing values are separate rule", `fmt("%s");`, "", ""},
 		{"local binding shadows stock", `new fmt; fmt("%s", 42);`, "", ""},
+		{"declared scalar to string", `new total = 3; fmt("%s", total);`, "total", "a declared scalar"},
+		{"declared array to integer", `new values[2]; format(buf, 31, "%d", values);`, "values", "a declared array"},
+		{"declared Float scalar to string", `formatex(buf, 31, "%s", view);`, "view", "a declared scalar"},
+		{"valid variable shapes", `new value, values[2]; fmt("%s %d %f", values, value, view);`, "", ""},
+		{"outer array does not shadow a scalar", `new values[2]; { new values = 4; fmt("%s", values); }`, "values", "a declared scalar"},
+		{"array element not inferred", `new values[2]; fmt("%s", values[1]);`, "", ""},
+		{"unknown identifier not inferred", `fmt("%s", external_value);`, "", ""},
+		{"local macros keep shapes unproven", "\n#define LOCAL_TEST 2\nnew count; fmt(\"%s\", count);", "", ""},
+		{"conditional use keeps shape unproven", "\nnew count;\n#if MAYBE\nfmt(\"%s\", count);\n#endif\n", "", ""},
+		{"unicode before operand", `new count; fmt("Привет %s", count);`, "count", "a declared scalar"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			src := "#include <string>\npublic run() { new buf[32], Float:view; " + tc.body + " }\n"
@@ -100,6 +110,13 @@ func TestStockAMXX1105490LiteralFormatTypes(t *testing.T) {
 		{eng, `server_print(fmt("score: %d", "text"));`, `"text"`, "operand 1 for %d", stock},
 		{eng, `format(buf, 31, "name: %s", 42);`, "42", "operand 1 for %s", stock},
 		{eng, `formatex(buf, 31, "%i", 1.5);`, "1.5", "operand 1 for %i", stock},
+		{eng, `new total = 3; fmt("%s", total);`, "total", "a declared scalar", stock},
+		{eng, `new values[2]; format(buf, 31, "%d", values);`, "values", "a declared array", stock},
+		{eng, `new Float:view; formatex(buf, 31, "%s", view);`, "view", "a declared scalar", stock},
+		{eng, `new value, values[2]; fmt("%s %d", values, value);`, "", "", stock},
+		{eng, `new total = 3; fmt("%s", total);`, "", "", &override},
+		{def, `new total = 3; fmt("%s", total);`, "", "", stock},
+
 		{eng, `fmt("%d", "text");`, "", "", &override},
 		{eng, `fmt("%d", "text");`, "", "", nil},
 		{def, `fmt("%d", "text");`, "", "", stock},
