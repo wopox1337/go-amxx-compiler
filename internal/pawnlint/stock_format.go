@@ -8,10 +8,22 @@ import (
 	"github.com/wopox1337/go-amxx-compiler/pawn"
 )
 
-// Zero-based position in the source call. These are the direct Pawn-vararg
-// APIs from the pinned AMXX SDK: vformat and vdformat read another argument
-// vector. The hidden array return argument for fmt isn't a source variadic.
-var stockFormatSlot = map[string]int{"format": 2, "formatex": 2, "fmt": 0}
+// Direct Pawn-vararg APIs in the pinned AMXX SDK and their zero-based
+// format positions. Verify the declaration's header as well as its name.
+// vformat/vdformat read a forwarded argument vector; fmt's hidden array
+// return argument isn't a source variadic argument.
+type stockFormatCall struct {
+	header string
+	slot   int
+}
+
+var stockFormatCalls = map[string]stockFormatCall{
+	"format": {"string.inc", 2}, "formatex": {"string.inc", 2}, "fmt": {"string.inc", 0},
+	// See format_amxstring calls in amxmodx/amxmodx.cpp at the pinned SDK revision.
+	"server_print": {"amxmodx.inc", 0}, "console_print": {"amxmodx.inc", 1},
+	"client_print": {"amxmodx.inc", 2}, "client_print_color": {"amxmodx.inc", 2},
+	"log_amx": {"amxmodx.inc", 0}, "log_message": {"amxmodx.inc", 0},
+}
 
 func checkLiteralFormat(c *Context) {
 	if c.language == nil || c.language.stockSymbols == nil {
@@ -20,14 +32,15 @@ func checkLiteralFormat(c *Context) {
 	a := c.language.stockSymbols
 	calls := map[syntax.Span]pawn.Reference{}
 	for _, r := range a.References {
-		if _, known := stockFormatSlot[r.Name]; !known || r.Location.File != 1 ||
+		formatCall, known := stockFormatCalls[r.Name]
+		if !known || r.Location.File != 1 ||
 			r.Namespace != pawn.ValueName || r.Guard != 0 || r.Status != pawn.Resolved || len(r.Candidates) != 1 ||
 			r.MacroStatus != pawn.Unresolved || len(r.MacroCandidates) != 0 {
 			continue
 		}
 		s, _ := a.Declaration(r.Candidates[0])
 		if s.Kind == pawn.Native && s.Guard == 0 && s.Location.File > 1 &&
-			a.Files[s.Location.File-1].Source.Name == "string.inc" {
+			a.Files[s.Location.File-1].Source.Name == formatCall.header {
 			calls[syntax.Span(r.Location.Span)] = r
 		}
 	}
@@ -82,7 +95,7 @@ func (c *Context) checkFormatArguments(name string, args *syntax.Node, shapes ma
 		}
 		positional = append(positional, ch)
 	}
-	slot := stockFormatSlot[name]
+	slot := stockFormatCalls[name].slot
 	if len(positional) <= slot {
 		return // A missing required parameter is the compiler's diagnostic.
 	}
