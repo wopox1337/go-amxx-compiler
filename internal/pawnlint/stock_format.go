@@ -139,6 +139,12 @@ func (c *Context) checkFormatOperandTypes(specs []byte, operands []*syntax.Node,
 				if spec == 's' {
 					expected, actual = "a string", "a declared scalar"
 				}
+			case formatCellFloatScalar:
+				if spec == 's' {
+					expected, actual = "a string", "a declared scalar (Float)"
+				} else if spec == 'd' || spec == 'i' || spec == 'u' {
+					expected, actual = "an integer cell", "a declared Float scalar"
+				}
 			case formatCellArray:
 				if spec != 's' {
 					expected, actual = "a scalar value", "a declared array"
@@ -163,6 +169,7 @@ const (
 	formatCellUnknown formatCellShape = iota
 	formatCellScalar
 	formatCellArray
+	formatCellFloatScalar
 )
 
 // The pinned atcprintf reads a cell for the known scalar specifiers, and a
@@ -200,6 +207,9 @@ func (c *Context) formatVariableShapes(a *pawn.Analysis) map[syntax.Span]formatC
 						break
 					}
 				}
+				if shape == formatCellScalar && stockFloatDeclaration(a, s) {
+					shape = formatCellFloatScalar
+				}
 				decls[id] = shape
 			}
 		}
@@ -220,6 +230,24 @@ func (c *Context) formatVariableShapes(a *pawn.Analysis) map[syntax.Span]formatC
 		}
 	}
 	return shapes
+}
+
+// Only classify a declaration whose tag uniquely binds to the pinned
+// float.inc pragma. Raw bit-printing specifiers and arbitrary casts stay
+// outside the check; the tag is evidence of declared intent, not runtime type.
+func stockFloatDeclaration(a *pawn.Analysis, sym pawn.Symbol) bool {
+	if len(sym.Tags) != 1 || sym.Tags[0] <= 0 || int(sym.Tags[0]) > len(a.References) {
+		return false
+	}
+	ref := a.References[sym.Tags[0]-1]
+	if ref.Name != "Float" || ref.Namespace != pawn.TagName || ref.Guard != 0 ||
+		ref.Status != pawn.Resolved || len(ref.Candidates) != 1 ||
+		ref.MacroStatus != pawn.Unresolved || len(ref.MacroCandidates) != 0 {
+		return false
+	}
+	tag, ok := a.Declaration(ref.Candidates[0])
+	return ok && tag.Kind == pawn.Tag && tag.Location.File > 1 &&
+		int(tag.Location.File) <= len(a.Files) && a.Files[tag.Location.File-1].Source.Name == "float.inc"
 }
 
 // Recognize only the fixed-arity common subset of pinned AMXX atcprintf.
