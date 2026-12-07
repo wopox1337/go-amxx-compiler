@@ -221,12 +221,16 @@ func (e *Engine) analyze(remaining *int, files ...File) ([]Finding, error) {
 			}
 		}
 		var projectFormat *Context
-		if stock == nil && hasProjectFormat && (severity[LiteralFormat] != Off || severity[LiteralFormatType] != Off) {
+		if stock == nil && (hasProjectFormat || len(projectHeaders) > 0 && wantStockSymbols) &&
+			(severity[LiteralFormat] != Off || severity[LiteralFormatType] != Off) {
 			if projectAliases == nil {
 				projectAliases = projectIncludeAliases(projectHeaders)
 			}
-			binding := projectFormatBindings(&tree, f.Options, projectHeaders, projectAliases)
-			if binding == nil {
+			var binding *projectFormatFacts
+			if hasProjectFormat {
+				binding = projectFormatBindings(&tree, f.Options, projectHeaders, projectAliases)
+			}
+			if binding == nil && wantStockSymbols {
 				binding = mixedProjectFormatBindings(&tree, f.Options, f.StockIncludes, projectHeaders, projectAliases)
 			}
 			if binding != nil {

@@ -23,6 +23,15 @@ var stockFormatCalls = map[string]stockFormatCall{
 	"server_print": {"amxmodx.inc", 0}, "console_print": {"amxmodx.inc", 1},
 	"client_print": {"amxmodx.inc", 2}, "client_print_color": {"amxmodx.inc", 2},
 	"log_amx": {"amxmodx.inc", 0}, "log_message": {"amxmodx.inc", 0},
+	// AlliedModders edfa842: amxmodx.cpp (HUD, console, logs and
+	// precache_event), natives.cpp (log_error), and file.cpp (file I/O).
+	"show_hudmessage": {"amxmodx.inc", 1}, "show_dhudmessage": {"amxmodx.inc", 1},
+	"ShowSyncHudMsg": {"amxmodx.inc", 2}, "engclient_print": {"amxmodx.inc", 2},
+	"console_cmd": {"amxmodx.inc", 1}, "client_cmd": {"amxmodx.inc", 1}, "server_cmd": {"amxmodx.inc", 0},
+	"elog_message": {"amxmodx.inc", 0}, "log_to_file": {"amxmodx.inc", 1}, "log_error": {"amxmodx.inc", 1},
+	"abort": {"amxmodx.inc", 1}, "precache_event": {"amxmodx.inc", 1},
+	"fprintf": {"file.inc", 1}, "filesize": {"file.inc", 0},
+	// set_fail_state treats a sole argument as raw text, not a format.
 }
 
 func checkLiteralFormat(c *Context) {
