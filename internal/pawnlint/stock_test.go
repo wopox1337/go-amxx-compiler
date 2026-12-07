@@ -10,7 +10,13 @@ import (
 	"testing"
 
 	"github.com/wopox1337/go-amxx-compiler/internal/syntax"
+	"github.com/wopox1337/go-amxx-compiler/pawn"
 )
+
+// Synthetic fixtures deliberately model angle-only stock resolution.
+func analyzeStockBindings(tree *syntax.Tree, opts syntax.ParseOptions, headers map[string][]byte) *pawn.Analysis {
+	return analyzeVerifiedBindings(tree, opts, headers, false)
+}
 
 func TestVerifiedStockClosureProof(t *testing.T) {
 	headers := map[string]string{
@@ -45,7 +51,7 @@ func TestVerifiedStockClosureProof(t *testing.T) {
 					text += "// modified\n"
 				}
 				return []byte(text), ok
-			}, hashes)
+			}, hashes, false)
 			if got != tc.want {
 				t.Fatalf("proof=%v want %v", got, tc.want)
 			}
