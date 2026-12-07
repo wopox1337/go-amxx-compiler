@@ -31,7 +31,9 @@ var stockFormatCalls = map[string]stockFormatCall{
 	"elog_message": {"amxmodx.inc", 0}, "log_to_file": {"amxmodx.inc", 1}, "log_error": {"amxmodx.inc", 1},
 	"abort": {"amxmodx.inc", 1}, "precache_event": {"amxmodx.inc", 1},
 	"fprintf": {"file.inc", 1}, "filesize": {"file.inc", 0},
-	// set_fail_state treats a sole argument as raw text, not a format.
+	// AlliedModders edfa842 amxmodx.cpp:set_fail_state: only calls the
+	// formatter if the actual AMX argument count is greater than one.
+	"set_fail_state": {"amxmodx.inc", 0},
 }
 
 func checkLiteralFormat(c *Context) {
@@ -56,8 +58,9 @@ func checkLiteralFormat(c *Context) {
 		forwarders = c.verifiedFormatForwarders(a)
 	}
 	type formatBinding struct {
-		name  string
-		slots formatSlots
+		name              string
+		slots             formatSlots
+		rawSingleArgument bool
 	}
 	calls := map[syntax.Span]formatBinding{}
 	for _, r := range a.References {
@@ -72,7 +75,7 @@ func checkLiteralFormat(c *Context) {
 		}
 		if s.Kind == pawn.Function && s.Location.File == 1 {
 			if slots, ok := forwarders[syntax.Span(s.Location.Span)]; ok {
-				calls[syntax.Span(r.Location.Span)] = formatBinding{r.Name, slots}
+				calls[syntax.Span(r.Location.Span)] = formatBinding{name: r.Name, slots: slots}
 			}
 			continue
 		}
@@ -80,6 +83,7 @@ func checkLiteralFormat(c *Context) {
 			continue
 		}
 		var slots formatSlots
+		var rawSingleArgument bool
 		if s.Location.File == 1 {
 			var ok bool
 			slots, ok = contracts[syntax.Span(s.Location.Span)]
@@ -98,8 +102,9 @@ func checkLiteralFormat(c *Context) {
 				continue
 			}
 			slots = formatSlots{firstFormat: spec.slot, firstArgument: spec.slot + 1}
+			rawSingleArgument = r.Name == "set_fail_state"
 		}
-		calls[syntax.Span(r.Location.Span)] = formatBinding{r.Name, slots}
+		calls[syntax.Span(r.Location.Span)] = formatBinding{name: r.Name, slots: slots, rawSingleArgument: rawSingleArgument}
 	}
 	if len(calls) == 0 {
 		return
@@ -122,7 +127,7 @@ func checkLiteralFormat(c *Context) {
 			}
 			if callee != nil && args != nil {
 				if ref, ok := calls[callee.Span]; ok {
-					c.checkFormatArguments(ref.name, ref.slots, args, shapes)
+					c.checkFormatArguments(ref.name, ref.slots, args, shapes, ref.rawSingleArgument)
 				}
 			}
 		}
@@ -133,7 +138,7 @@ func checkLiteralFormat(c *Context) {
 	visit(c.Tree.Root)
 }
 
-func (c *Context) checkFormatArguments(name string, slots formatSlots, args *syntax.Node, shapes map[syntax.Span]formatCellShape) {
+func (c *Context) checkFormatArguments(name string, slots formatSlots, args *syntax.Node, shapes map[syntax.Span]formatCellShape, rawSingleArgument bool) {
 	var positional []*syntax.Node
 	for _, ch := range args.Children {
 		switch ch.Kind {
@@ -151,6 +156,9 @@ func (c *Context) checkFormatArguments(name string, slots formatSlots, args *syn
 			}
 		}
 		positional = append(positional, ch)
+	}
+	if rawSingleArgument && len(positional) == 1 {
+		return
 	}
 	slot := slots.firstFormat
 	if len(positional) <= slot {
