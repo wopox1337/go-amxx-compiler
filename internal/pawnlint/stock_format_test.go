@@ -113,12 +113,24 @@ func TestStockAMXX1105490LiteralFormat(t *testing.T) {
 		}
 		return data, ok
 	}
+	modifiedCharsmax := *stock
+	modifiedCharsmax.ReadResolved = func(name string) ([]byte, bool) {
+		data, ok := stock.ReadResolved(name)
+		if name == "string_const.inc" {
+			data = append(data, ' ')
+		}
+		return data, ok
+	}
 	engine := configured(t, `{"rules":{"amxx.literal-format":"warning"}}`)
 	for _, tc := range []struct {
 		name, body, want string
 		sdk              *StockIncludes
 	}{
 		{"format", `format(buf, 31, "%d");`, `"%d"`, stock},
+		{"stock charsmax capacity", `format(buf, charsmax(buf), "%d");`, `"%d"`, stock},
+		{"unverified charsmax header", `format(buf, charsmax(buf), "%d");`, "", &modifiedCharsmax},
+		{"complex macro operand", `format(buf, charsmax(unknown()), "%d");`, "", stock},
+		{"similar spelling not a macro", `server_print("%d"); new charsmax_value;`, `"%d"`, stock},
 		{"formatex", `formatex(buf, 31, "%d %s", 1);`, `"%d %s"`, stock},
 		{"fmt", `fmt("%f");`, `"%f"`, stock},
 		{"fmt supplied", `fmt("%f", 1.0);`, "", stock},
@@ -203,10 +215,76 @@ func TestStockAMXX1105490LiteralFormat(t *testing.T) {
 		check(adapter, `make_text(.out=b, .cap=63, .msg="%d");`, stock, "")
 	})
 
+	t.Run("buffered stock logger format forwarding", func(t *testing.T) {
+		const logger = `stock audit(const msg[], any:...) {
+			new buffer[128];
+			vformat(buffer, sizeof(buffer) - 1, msg, 2);
+			server_print("%s", buffer);
+		}
+		`
+		for _, tc := range []struct {
+			name, definition, call, want string
+			sdk                          *StockIncludes
+		}{
+			{"missing", logger, `audit("Score: %d");`, `"Score: %d"`, stock},
+			{"provided", logger, `audit("Score: %d", 7);`, "", stock},
+			{"literal percent", logger, `audit("100%% ready");`, "", stock},
+			{"stock macro", strings.Replace(logger, "sizeof(buffer) - 1", "charsmax(buffer)", 1), `audit("%d");`, `"%d"`, stock},
+			{"static and return", strings.NewReplacer("new buffer", "static buffer", "server_print", "return log_amx").Replace(logger), `audit("%d");`, `"%d"`, stock},
+			{"bad index", strings.Replace(logger, "msg, 2", "msg, 1", 1), `audit("%d");`, "", stock},
+			{"conditional", strings.Replace(logger, "vformat(", "if (msg[0]) vformat(", 1), `audit("%d");`, "", stock},
+			{"format mutation", strings.Replace(logger, "vformat(", "msg[0] = 0; vformat(", 1), `audit("%d");`, "", stock},
+			{"shadowed logger", strings.Replace(logger, "server_print(", "new server_print; server_print(", 1), `audit("%d");`, "", stock},
+			{"different format", strings.Replace(logger, "msg, 2", `"fixed", 2`, 1), `audit("%d");`, "", stock},
+			{"unverified SDK", logger, `audit("%d");`, "", &override},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				source := "#include <amxmodx>\n" + tc.definition + "public plugin_init() { " + tc.call + " }\n"
+				findings, err := engine.Analyze(File{Path: "test.sma", Source: []byte(source), StockIncludes: tc.sdk})
+				if err != nil {
+					t.Fatal(err)
+				}
+				assertLiteralFormat(t, source, findings, tc.want)
+			})
+		}
+	})
+
 	t.Run("mixed project and pinned stock", func(t *testing.T) {
 		sdk := *stock
 		sdk.NoLocalShadows = true
 		checkMixedProjectFormatContracts(t, &sdk, &override)
 	})
 
+}
+
+// Exercise the forwarding matcher in the ordinary test matrix; the pinned
+// SDK integration test separately proves macro and stock-header identity.
+func TestBufferedStockFormatBinding(t *testing.T) {
+	headers := map[string][]byte{
+		"amxmodx.inc": []byte("#include <string>\nnative server_print(const fmt[], any:...);\n"),
+		"string.inc":  []byte("native vformat(buffer[], length, const fmt[], vararg);\n"),
+	}
+	const wrapper = `stock audit(const pattern[], any:...) {
+		new buf[128];
+		vformat(buf, sizeof(buf) - 1, pattern, 2);
+		server_print("%s", buf);
+	}`
+	for _, tc := range []struct{ name, definition, call, want string }{
+		{"missing argument", wrapper, `audit("%d");`, `"%d"`},
+		{"with argument", wrapper, `audit("%d", 7);`, ""},
+		{"wrong ABI index", strings.Replace(wrapper, "pattern, 2", "pattern, 3", 1), `audit("%d");`, ""},
+		{"not the stock logger", strings.Replace(wrapper, "server_print", "another_logger", 1), `audit("%d");`, ""},
+		{"conditional vformat", strings.Replace(wrapper, "vformat(", "if (pattern[0]) vformat(", 1), `audit("%d");`, ""},
+		{"different buffer", strings.Replace(wrapper, `"%s", buf`, `"%s", pattern`, 1), `audit("%d");`, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			source := "#include <amxmodx>\n" + tc.definition + "\npublic run() { " + tc.call + " }\n"
+			tree := syntax.Parse("test.sma", []byte(source), syntax.ParseOptions{})
+			c := newContextWithResolvedModes(&tree, true)
+			c.language = &languageFacts{stockSymbols: analyzeStockBindings(&tree, syntax.ParseOptions{}, headers)}
+			c.rule, c.severity = LiteralFormat, Warning
+			checkLiteralFormat(&c)
+			assertLiteralFormat(t, source, c.findings, tc.want)
+		})
+	}
 }

@@ -8,47 +8,94 @@ import (
 	"github.com/wopox1337/go-amxx-compiler/pawn"
 )
 
-// A source-proven forwarding wrapper needs neither a linter marker nor
-// a naming convention. Do not infer this contract from variadics alone.
-// Only validate the straight-through stock adapter:
-//
-//	stock name(output[], size, const pattern[], any:...) {
-//	    return vformat(output, size, pattern, 4);
-//	}
-//
-// AMXX 1.10.0.5490 string.cpp vformat reads index 4 in the caller's
-// one-based argument vector. The verified reference has to point to
-// that native in string.inc, not another declaration with that name.
+type forwardingProof struct {
+	words []string
+	slots formatSlots
+}
+
+var forwardToBuffer = forwardingProof{
+	[]string{"stock", "$name", "(", "$out", "[", "]", ",", "$size", ",",
+		"const", "$pattern", "[", "]", ",", "any", ":", "...", ")", "{", "return",
+		"vformat", "(", "$out", ",", "$size", ",", "$pattern", ",", "4", ")", ";", "}"},
+	formatSlots{firstFormat: 2, firstArgument: 3},
+}
+
+var forwardingProofs = [...]forwardingProof{
+	forwardToBuffer,
+	bufferedLogProof([]string{"sizeof", "(", "$out", ")", "-", "1"}, nil),
+	bufferedLogProof([]string{"sizeof", "(", "$out", ")", "-", "1"}, []string{"return"}),
+	bufferedLogProof([]string{"charsmax", "(", "$out", ")"}, nil),
+	bufferedLogProof([]string{"charsmax", "(", "$out", ")"}, []string{"return"}),
+}
+
+func bufferedLogProof(capacity, afterFormat []string) forwardingProof {
+	words := []string{"stock", "$name", "(", "const", "$pattern", "[", "]", ",", "any", ":", "...", ")", "{",
+		"@storage", "$out", "[", "@cells", "]", ";", "vformat", "(", "$out", ","}
+	words = append(words, capacity...)
+	words = append(words, ",", "$pattern", ",", "2", ")", ";")
+	words = append(words, afterFormat...)
+	words = append(words, "@logger", "(", "\"%s\"", ",", "$out", ")", ";", "}")
+	return forwardingProof{words, formatSlots{firstFormat: 0, firstArgument: 1}}
+}
+
+// Match only straight-through bodies: either a direct output adapter, or
+// a local buffer formatted unconditionally before being sent to a stock logger.
+// The verified reference must point to the pinned string.inc native, whose
+// fourth operand is an index in the caller's one-based argument vector.
 func (c *Context) verifiedFormatForwarders(a *pawn.Analysis) map[syntax.Span]formatSlots {
 	if !bytes.Contains(c.Tree.Lexed.Source, []byte("vformat")) {
 		return nil
 	}
-	var nativeRefs map[syntax.Span]bool
+	var nativeRefs, logRefs, charsmaxRefs map[syntax.Span]bool
 	for _, r := range a.References {
-		if r.Name != "vformat" || r.Location.File != 1 || r.Namespace != pawn.ValueName ||
-			r.Guard != 0 || r.Status != pawn.Resolved || len(r.Candidates) != 1 ||
+		if r.Location.File != 1 || r.Namespace != pawn.ValueName || r.Guard != 0 {
+			continue
+		}
+		span := syntax.Span(r.Location.Span)
+		if r.Name == "charsmax" && len(r.MacroCandidates) == 1 && r.MacroCandidates[0] > 0 {
+			m := a.Macros[r.MacroCandidates[0]-1]
+			if m.Patterned && m.Guard == 0 && m.Location.File > 1 &&
+				a.Files[m.Location.File-1].Source.Name == "string_const.inc" {
+				if charsmaxRefs == nil {
+					charsmaxRefs = make(map[syntax.Span]bool)
+				}
+				charsmaxRefs[span] = true
+			}
+		}
+		var expected string
+		switch r.Name {
+		case "vformat":
+			expected = "string.inc"
+		case "server_print", "log_amx", "log_message":
+			expected = "amxmodx.inc"
+		default:
+			continue
+		}
+		if r.Status != pawn.Resolved || len(r.Candidates) != 1 ||
 			r.MacroStatus != pawn.Unresolved || len(r.MacroCandidates) != 0 {
 			continue
 		}
 		s, _ := a.Declaration(r.Candidates[0])
-		if s.Kind == pawn.Native && s.Guard == 0 && s.Location.File > 1 &&
-			a.Files[s.Location.File-1].Source.Name == "string.inc" {
+		if s.Kind != pawn.Native || s.Guard != 0 || s.Location.File < 2 ||
+			a.Files[s.Location.File-1].Source.Name != expected {
+			continue
+		}
+		if r.Name == "vformat" {
 			if nativeRefs == nil {
 				nativeRefs = make(map[syntax.Span]bool)
 			}
-			nativeRefs[syntax.Span(r.Location.Span)] = true
+			nativeRefs[span] = true
+		} else {
+			if logRefs == nil {
+				logRefs = make(map[syntax.Span]bool)
+			}
+			logRefs[span] = true
 		}
 	}
 	if len(nativeRefs) == 0 {
 		return nil
 	}
 
-	// The placeholders identify four distinct identifiers
-	// (wrapper, output, size, pattern) and match each forwarded name
-	// exactly where it is used. All other tokens are fixed.
-	pattern := [...]string{"stock", "$name", "(", "$out", "[", "]", ",", "$size", ",",
-		"const", "$pattern", "[", "]", ",", "any", ":", "...", ")", "{", "return",
-		"vformat", "(", "$out", ",", "$size", ",", "$pattern", ",", "4", ")", ";", "}"}
 	found := make(map[syntax.Span]formatSlots)
 	items := c.Tree.Lexed.Items
 	for _, node := range c.Tree.Root.Children {
@@ -56,7 +103,7 @@ func (c *Context) verifiedFormatForwarders(a *pawn.Analysis) map[syntax.Span]for
 			continue
 		}
 		start := sort.Search(len(items), func(i int) bool { return items[i].Start >= node.Start })
-		var tokens [len(pattern)]syntax.Item
+		var tokens [48]syntax.Item
 		count := 0
 		for _, t := range items[start:] {
 			if t.Start >= node.End {
@@ -72,31 +119,71 @@ func (c *Context) verifiedFormatForwarders(a *pawn.Analysis) map[syntax.Span]for
 			tokens[count] = t
 			count++
 		}
-		if count != len(pattern) {
+		if count < 2 || count > len(tokens) || c.sourceWord(tokens[0]) != "stock" {
 			continue
 		}
-		captures := map[string]string{}
-		valid := true
-		for i, word := range pattern {
-			got := c.sourceWord(tokens[i])
-			if word[0] != '$' {
-				valid = got == word && (word != "vformat" || nativeRefs[tokens[i].Span])
-			} else if prev := captures[word]; prev != "" {
-				valid = tokens[i].Kind == syntax.Identifier && got == prev
-			} else {
-				valid = tokens[i].Kind == syntax.Identifier
-				for _, prev := range captures {
-					valid = valid && got != prev
-				}
-				captures[word] = got
-			}
-			if !valid {
+		for _, proof := range forwardingProofs {
+			if c.matchForwarder(tokens[:count], proof.words, nativeRefs, logRefs, charsmaxRefs) {
+				found[tokens[1].Span] = proof.slots
 				break
 			}
 		}
-		if valid {
-			found[tokens[1].Span] = formatSlots{firstFormat: 2, firstArgument: 3}
-		}
 	}
 	return found
+}
+
+func (c *Context) matchForwarder(tokens []syntax.Item, words []string, nativeRefs, logRefs, charsmaxRefs map[syntax.Span]bool) bool {
+	if len(tokens) != len(words) {
+		return false
+	}
+	captures := map[string]string{}
+	for i, word := range words {
+		t := tokens[i]
+		got := c.sourceWord(t)
+		switch word {
+		case "vformat":
+			if got != word || !nativeRefs[t.Span] {
+				return false
+			}
+		case "charsmax":
+			if got != word || !charsmaxRefs[t.Span] {
+				return false
+			}
+		case "@logger":
+			if !logRefs[t.Span] {
+				return false
+			}
+		case "@storage":
+			if got != "new" && got != "static" {
+				return false
+			}
+		case "@cells":
+			if t.Kind != syntax.Integer {
+				return false
+			}
+		default:
+			if word[0] != '$' {
+				if got != word {
+					return false
+				}
+				continue
+			}
+			if t.Kind != syntax.Identifier {
+				return false
+			}
+			if prev := captures[word]; prev != "" {
+				if got != prev {
+					return false
+				}
+				continue
+			}
+			for _, prev := range captures {
+				if got == prev {
+					return false
+				}
+			}
+			captures[word] = got
+		}
+	}
+	return true
 }
