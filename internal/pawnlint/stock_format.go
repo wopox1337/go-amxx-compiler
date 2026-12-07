@@ -127,7 +127,7 @@ func checkLiteralFormat(c *Context) {
 			}
 			if callee != nil && args != nil {
 				if ref, ok := calls[callee.Span]; ok {
-					c.checkFormatArguments(ref.name, ref.slots, args, shapes, ref.rawSingleArgument)
+					c.checkFormatArguments(ref.name, ref.slots, args, shapes, ref.rawSingleArgument, stock)
 				}
 			}
 		}
@@ -138,7 +138,7 @@ func checkLiteralFormat(c *Context) {
 	visit(c.Tree.Root)
 }
 
-func (c *Context) checkFormatArguments(name string, slots formatSlots, args *syntax.Node, shapes map[syntax.Span]formatCellShape, rawSingleArgument bool) {
+func (c *Context) checkFormatArguments(name string, slots formatSlots, args *syntax.Node, shapes map[syntax.Span]formatCellShape, rawSingleArgument, verifiedStock bool) {
 	var positional []*syntax.Node
 	for _, ch := range args.Children {
 		switch ch.Kind {
@@ -164,19 +164,11 @@ func (c *Context) checkFormatArguments(name string, slots formatSlots, args *syn
 	if len(positional) <= slot {
 		return // A missing required parameter is the compiler's diagnostic.
 	}
-	format := positional[slot]
-	if format.Kind != syntax.AtomNode {
+	format, span, ok := c.fixedFormatString(positional[slot], verifiedStock)
+	if !ok {
 		return
 	}
-	ts := c.significant(format)
-	if len(ts) != 1 || ts[0].Kind != syntax.String || ts[0].Flags&(syntax.Packed|syntax.Raw|syntax.Malformed) != 0 {
-		return
-	}
-	text := c.sourceWord(ts[0])
-	if len(text) < 2 || text[0] != '"' || text[len(text)-1] != '"' {
-		return
-	}
-	specs, ok := parseFormatOperands(text[1 : len(text)-1])
+	specs, ok := parseFormatOperands(format)
 	if !ok {
 		return
 	}
@@ -184,8 +176,69 @@ func (c *Context) checkFormatArguments(name string, slots formatSlots, args *syn
 	if c.rule == LiteralFormatType {
 		c.checkFormatOperandTypes(specs, operands, shapes)
 	} else if len(operands) < len(specs) {
-		c.Emit(ts[0].Span, fmt.Sprintf("%s format describes %d variadic arguments; only %d supplied", name, len(specs), len(operands)))
+		c.Emit(span, fmt.Sprintf("%s format describes %d variadic arguments; only %d supplied", name, len(specs), len(operands)))
 	}
+}
+
+// The pinned AMXX scanner (libpc300/sc2.c) joins plain literal segments
+// before decoding them. Preserve the source range, and parse the combined
+// string so a specifier or %% can cross a segment boundary. Limit this proof
+// to one physical line; preprocessing between lines is not modeled here.
+func (c *Context) fixedFormatString(n *syntax.Node, verifiedStock bool) (string, syntax.Span, bool) {
+	for verifiedStock && n.Kind == syntax.GroupNode {
+		children := semanticChildren(n)
+		if len(children) != 1 {
+			return "", syntax.Span{}, false
+		}
+		n = children[0]
+	}
+	if n.Kind == syntax.AtomNode {
+		tokens := c.significant(n)
+		if len(tokens) == 1 {
+			s, ok := c.plainFormatSegment(tokens[0])
+			return s, tokens[0].Span, ok
+		}
+		return "", syntax.Span{}, false
+	}
+	if !verifiedStock || n.Kind != syntax.StringConcatNode ||
+		n.End-n.Start > 4095 || strings.ContainsAny(string(c.Tree.Lexed.Bytes(n.Span)), "\r\n") {
+		return "", syntax.Span{}, false
+	}
+	segments, operators := semanticChildren(n), c.significant(n)
+	if len(segments) < 2 || len(operators) != len(segments)-1 {
+		return "", syntax.Span{}, false
+	}
+	for _, op := range operators {
+		if c.sourceWord(op) != "+" {
+			return "", syntax.Span{}, false
+		}
+	}
+	var out strings.Builder
+	for _, segment := range segments {
+		tokens := c.significant(segment)
+		if segment.Kind != syntax.AtomNode || len(tokens) != 1 {
+			return "", syntax.Span{}, false
+		}
+		s, ok := c.plainFormatSegment(tokens[0])
+		if !ok || strings.IndexFunc(s, func(r rune) bool { return r < ' ' }) >= 0 {
+			return "", syntax.Span{}, false
+		}
+		out.WriteString(s)
+	}
+	return out.String(), n.Span, true
+}
+
+func (c *Context) plainFormatSegment(t syntax.Item) (string, bool) {
+	if t.Kind != syntax.String || t.Flags&(syntax.Packed|syntax.Raw|syntax.Malformed) != 0 {
+		return "", false
+	}
+	s := c.sourceWord(t)
+	if len(s) < 2 || s[0] != '"' || s[len(s)-1] != '"' {
+		return "", false
+	}
+	s = s[1 : len(s)-1]
+	// Never let an unmodeled escape disappear at a concatenation boundary.
+	return s, !strings.ContainsAny(s, "^\\\x00\r\n")
 }
 
 // Source literals and unambiguous declarations supply narrow shape evidence;
