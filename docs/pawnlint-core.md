@@ -148,9 +148,9 @@ rule does not infer operand tags or array shapes, check surplus arguments,
 or interpret translation directives, escaped strings, named/defaulted
 arguments, or the forwarded argument vectors in `vformat` and `vdformat`.
 
-The same checks also cover the direct formatting arguments of stock
-`server_print`, `console_print`, `client_print`, `client_print_color`,
-`log_amx` and `log_message`. For example, `server_print("%s")` needs a
+The same checks cover the pinned stock SDK's direct formatting calls,
+including the console and HUD printers, logging, formatted commands, and
+`fprintf`. For example, `server_print("%s")` needs a
 string argument; `server_print("100%%")` does not. A literal in an ordinary
 assignment or a call without a verified formatting contract is not checked.
 
