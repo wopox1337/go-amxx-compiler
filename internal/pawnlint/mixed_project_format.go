@@ -1,8 +1,10 @@
 package pawnlint
 
 import (
+	"bytes"
 	"io/fs"
 	"path"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -28,6 +30,40 @@ func quotedMixedFormatPath(words []string) string {
 	return name
 }
 
+// The pinned compiler installs only __DATE__, __TIME__, __FILE__, and
+// __BINARY__ as built-in substitutes; its predefined constants also fall
+// outside this private name shape. Opt in only to an empty, one-shot guard
+// on a declaration-only header. Do not model arbitrary conditional code.
+var projectFormatGuard = regexp.MustCompile(`^[ \t\r\n]*#if[ \t]+defined[ \t]+(_[A-Za-z0-9_]{1,39}_included)[ \t]*\r?\n[ \t]*#endinput[ \t]*\r?\n[ \t]*#endif[ \t]*\r?\n[ \t]*#define[ \t]+(_[A-Za-z0-9_]{1,39}_included)[ \t]*\r?\n`)
+
+// Derive the single reachable declaration view while preserving byte spans.
+// The caller must still exclude all other occurrences of the guard name
+// throughout the proven closure before trusting this derived view.
+func mixedFormatProjectSource(text []byte, dep *syntax.Tree) ([]byte, string, bool) {
+	if len(dep.Lexed.Directives) == 0 {
+		return text, "", true
+	}
+	match := projectFormatGuard.FindSubmatchIndex(text)
+	if len(dep.Lexed.Directives) != 4 || len(match) != 6 ||
+		!bytes.Equal(text[match[2]:match[3]], text[match[4]:match[5]]) ||
+		dep.Lexed.Directives[3].End != match[1] {
+		return nil, "", false
+	}
+	for i, d := range dep.Lexed.Directives {
+		if d.Continued || d.Name != [...]string{"if", "endinput", "endif", "define"}[i] {
+			return nil, "", false
+		}
+	}
+	guard := string(text[match[2]:match[3]])
+	view := slices.Clone(text)
+	for i, c := range view[:match[1]] {
+		if c != '\r' && c != '\n' {
+			view[i] = ' '
+		}
+	}
+	return view, guard, true
+}
+
 func mixedProjectFormatBindings(root *syntax.Tree, opts syntax.ParseOptions, sdk *StockIncludes, files map[string][]byte, folded map[string][]string) *projectFormatFacts {
 	if !stockBindingsEligible(root, sdk) || sdk.SDK != StockAMXX1105490 ||
 		!sdk.NoImplicitPrefix || !sdk.NoLocalShadows ||
@@ -37,6 +73,7 @@ func mixedProjectFormatBindings(root *syntax.Tree, opts syntax.ParseOptions, sdk
 	}
 	project := make(map[string]*syntax.Tree)
 	known := make(map[string]map[syntax.Span]formatSlots)
+	guards := make(map[string]bool)
 	total := 0
 	for _, d := range root.Lexed.Directives {
 		if d.Name != "include" {
@@ -56,7 +93,15 @@ func mixedProjectFormatBindings(root *syntax.Tree, opts syntax.ParseOptions, sdk
 			return nil
 		}
 		dep := syntax.Parse(name, text, opts)
-		if len(dep.Lexed.Directives) != 0 || !projectFormatPreamble(&dep, false) {
+		view, guard, ok := mixedFormatProjectSource(text, &dep)
+		if !ok || guards[guard] {
+			return nil
+		}
+		if guard != "" {
+			guards[guard] = true
+			dep = syntax.Parse(name, view, opts)
+		}
+		if !projectFormatPreamble(&dep, false) {
 			return nil
 		}
 		ctx := newContextWithResolvedModes(&dep, true)
@@ -90,6 +135,26 @@ func mixedProjectFormatBindings(root *syntax.Tree, opts syntax.ParseOptions, sdk
 		return data, ok
 	}, stock1105490, sdk.NoLocalShadows, project) {
 		return nil
+	}
+	// All compiler input capable of defining or observing these names
+	// has now been determined. Raw occurrence checks deliberately also
+	// reject comments/strings: it is safer than treating an occurrence
+	// in preprocessor patterns or replacements as harmless.
+	for guard := range guards {
+		key := []byte(guard)
+		if bytes.Contains(root.Lexed.Source, key) {
+			return nil
+		}
+		for _, dep := range project {
+			if bytes.Contains(dep.Lexed.Source, key) {
+				return nil
+			}
+		}
+		for _, header := range headers {
+			if bytes.Contains(header, key) {
+				return nil
+			}
+		}
 	}
 	model := analyzeVerifiedMixedBindings(root, opts, headers, sdk.NoLocalShadows, project)
 	if model == nil {
