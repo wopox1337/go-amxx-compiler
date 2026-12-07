@@ -60,14 +60,16 @@ policies. It compares artifacts, diagnostics, and output byte-for-byte against
 serial invocations. This detects state leaking between requests; it does not
 prove the engine can safely run two translated compilations at the same time.
 
-On Linux/amd64, `TestEngineRequestsOverlapWithPrivateVirtualSources`
-starts two translated invocations through a package-private entry point and
-waits until both are inside their source callbacks. It then compares each
-binary or assembly result, log, and numbered diagnostics with its serial
-baseline. Both builds use the same path names and different include contents.
-This is evidence for the tested Linux virtual workload only. It does not
-exercise native response files or codepages, other targets, or a public
-concurrency contract; public calls still acquire the engine slot.
+On native Linux, macOS, and Windows builds,
+`TestEngineRequestsOverlapWithPrivateVirtualSources` waits until three
+translated invocations are inside their source callbacks. They use the same
+path names with different include contents, producing a binary, assembly, and
+an intentional compile error without an artifact, respectively. Their
+artifacts, logs and numbered diagnostics must match the corresponding serial
+baselines. The normal test matrix runs each native runner; the existing Linux
+race check additionally uses Go's race detector. This test does not exercise
+WASI, native response files, codepages, or a public concurrency contract;
+public calls still acquire the engine slot.
 
 `TestParallelResponseAndCodepageInvocations` compiles independent ordinary
 sources using nested response files, CRLF mappings and different flags. It
