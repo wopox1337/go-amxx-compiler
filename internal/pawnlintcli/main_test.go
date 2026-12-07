@@ -226,3 +226,26 @@ func TestReadLimitAndWriteError(t *testing.T) {
 type failingWriter struct{}
 
 func (failingWriter) Write([]byte) (int, error) { return 0, io.ErrClosedPipe }
+
+func TestCyclomaticComplexityConfigAndExit(t *testing.T) {
+	root := t.TempDir()
+	put(t, root, "lint.json", `{"rules":{"flow.cyclomatic-complexity":"warning"},"complexity":{"max":1,"variant":"modified"}}`)
+	args := []string{"-root", root, "-config", "lint.json", "-format", "json", "-"}
+	src := "public think(x) { if (x) return 1; return 0; }\n"
+	code, out, stderr := invoke(t, src, args...)
+	if code != 1 || stderr != "" {
+		t.Fatalf("exit %d, output %q, stderr %q", code, out, stderr)
+	}
+	var got []pawnlint.Finding
+	if err := json.Unmarshal([]byte(out), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Rule != pawnlint.CyclomaticComplexity ||
+		got[0].Message != `Function "think" has cyclomatic complexity 2 (maximum 1)` {
+		t.Fatalf("got %+v", got)
+	}
+	put(t, root, "lint.json", `{"complexity":{"max":1,"variant":"classic","varaint":false}}`)
+	if code, out, stderr := invoke(t, src, args...); code != 2 || out != "" || !strings.Contains(stderr, "unknown complexity field") {
+		t.Fatalf("invalid config: exit %d, output %q, stderr %q", code, out, stderr)
+	}
+}

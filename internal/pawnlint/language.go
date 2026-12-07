@@ -30,6 +30,7 @@ func languageRules() []Rule {
 		{UnusedPrivateStock, Off, checkUnusedPrivateStock},
 		{ParameterShadowsFunction, Off, checkParameterShadow},
 		{UnreachableAfterBranch, Off, checkUnreachableAfterBranch},
+		{CyclomaticComplexity, Off, checkCyclomaticComplexity},
 		{RepeatedTagCast, Off, checkRepeatedTagCast},
 		{EnumInitializerEllipsis, Off, checkEnumInitializerEllipsis},
 		{DeprecatedNative, Off, checkDeprecatedNative},

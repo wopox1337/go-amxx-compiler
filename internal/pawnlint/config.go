@@ -27,8 +27,9 @@ func (s Severity) valid() bool {
 // Config has project-wide settings followed by path overrides in listed
 // order. The last matching override wins separately for each rule.
 type Config struct {
-	Rules     map[RuleID]Severity `json:"rules,omitempty"`
-	Overrides []Override          `json:"overrides,omitempty"`
+	Rules      map[RuleID]Severity `json:"rules,omitempty"`
+	Overrides  []Override          `json:"overrides,omitempty"`
+	Complexity ComplexityOptions   `json:"complexity,omitzero"`
 }
 
 type Override struct {
@@ -55,6 +56,10 @@ func DecodeConfig(r io.Reader) (Config, error) {
 		case "overrides":
 			var err error
 			c.Overrides, err = readOverrides(dec)
+			return err
+		case "complexity":
+			var err error
+			c.Complexity, err = readComplexity(dec)
 			return err
 		default:
 			return fmt.Errorf("unknown field %q", key)
@@ -122,6 +127,35 @@ func readRules(dec *json.Decoder) (map[RuleID]Severity, error) {
 		return nil
 	})
 	return rules, err
+}
+
+func readComplexity(dec *json.Decoder) (ComplexityOptions, error) {
+	opts := ComplexityOptions{}
+	if err := consume(dec, '{'); err != nil {
+		return opts, fmt.Errorf("complexity: %w", err)
+	}
+	err := readObject(dec, func(key string) error {
+		switch key {
+		case "max":
+			if err := dec.Decode(&opts.Max); err != nil || opts.Max == nil {
+				return fmt.Errorf("complexity.max must be a nonnegative integer")
+			}
+		case "variant":
+			value, err := dec.Token()
+			variant, ok := value.(string)
+			if err != nil || !ok || variant == "" {
+				return fmt.Errorf("complexity.variant must be classic or modified")
+			}
+			opts.Variant = ComplexityVariant(variant)
+		default:
+			return fmt.Errorf("unknown complexity field %q", key)
+		}
+		return nil
+	})
+	if err == nil {
+		_, err = opts.resolve()
+	}
+	return opts, err
 }
 
 func readOverrides(dec *json.Decoder) ([]Override, error) {

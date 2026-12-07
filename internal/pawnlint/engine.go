@@ -50,10 +50,11 @@ type File struct {
 // Engine is reusable after construction; supplied callbacks must be safe to
 // call concurrently if their Engine is shared between goroutines.
 type Engine struct {
-	rules     []Rule
-	ruleIDs   map[RuleID]bool
-	settings  map[RuleID]Severity
-	overrides []resolvedOverride
+	rules      []Rule
+	ruleIDs    map[RuleID]bool
+	settings   map[RuleID]Severity
+	overrides  []resolvedOverride
+	complexity complexitySettings
 }
 
 type resolvedOverride struct {
@@ -81,7 +82,11 @@ func validRuleID(id RuleID) bool {
 
 // New registers the built-in rules and any extra rules.
 func New(config Config, extra ...Rule) (*Engine, error) {
-	e := &Engine{ruleIDs: map[RuleID]bool{}}
+	options, err := config.Complexity.resolve()
+	if err != nil {
+		return nil, err
+	}
+	e := &Engine{ruleIDs: map[RuleID]bool{}, complexity: options}
 	e.rules = append(append([]Rule{{ID: TODOComment, Default: Off, Check: checkTODO}}, languageRules()...), extra...)
 	for _, r := range e.rules {
 		if !validRuleID(r.ID) || strings.HasPrefix(string(r.ID), "pawnlint.") ||
@@ -107,7 +112,6 @@ func New(config Config, extra ...Rule) (*Engine, error) {
 		}
 		return out, nil
 	}
-	var err error
 	e.settings, err = validate(config.Rules)
 	if err != nil {
 		return nil, err
@@ -172,7 +176,7 @@ func (e *Engine) Analyze(files ...File) ([]Finding, error) {
 		var stock *Context
 		wantStockSymbols := (severity[DeprecatedNative] != Off || severity[MissingLiteralCallback] != Off || severity[LiteralCallbackArity] != Off || severity[LiteralFormat] != Off || severity[LiteralFormatType] != Off || severity[ArrayAfterDestroy] != Off ||
 			severity[TrieAfterDestroy] != Off || severity[DataPackAfterDestroy] != Off || severity[EmptyArrayRead] != Off) && stockBindingsEligible(&tree, f.StockIncludes)
-		wantStockFlow := c.language == nil && severity[UnreachableAfterBranch] != Off
+		wantStockFlow := (c.language == nil && severity[UnreachableAfterBranch] != Off) || severity[CyclomaticComplexity] != Off && stockBindingsEligible(&tree, f.StockIncludes)
 		if wantStockSymbols || wantStockFlow {
 			if verified, model := stockLintFacts(&tree, f.Options, f.StockIncludes, wantStockSymbols); verified {
 				proved := newContextWithResolvedModes(&tree, true)
@@ -187,11 +191,12 @@ func (e *Engine) Analyze(files ...File) ([]Finding, error) {
 				continue
 			}
 			ctx := c
-			if stock != nil && (r.ID == UnreachableAfterBranch || r.ID == DeprecatedNative || r.ID == MissingLiteralCallback || r.ID == LiteralCallbackArity || r.ID == LiteralFormat || r.ID == LiteralFormatType || r.ID == ArrayAfterDestroy ||
+			if stock != nil && (r.ID == UnreachableAfterBranch || r.ID == CyclomaticComplexity || r.ID == DeprecatedNative || r.ID == MissingLiteralCallback || r.ID == LiteralCallbackArity || r.ID == LiteralFormat || r.ID == LiteralFormatType || r.ID == ArrayAfterDestroy ||
 				r.ID == TrieAfterDestroy || r.ID == DataPackAfterDestroy || r.ID == EmptyArrayRead) {
 				ctx = *stock
 			}
 			ctx.rule, ctx.severity = r.ID, severity[r.ID]
+			ctx.complexity = e.complexity
 			r.Check(&ctx)
 			if ctx.err != nil {
 				return nil, ctx.err
@@ -212,15 +217,16 @@ func compareFindings(a, b Finding) int {
 // Context and the Tree it references are read-only apart from Emit, and apply
 // only during the call to Rule.Check. This is raw syntax, not semantic proof.
 type Context struct {
-	Tree     *syntax.Tree
-	language *languageFacts
-	excluded []syntax.Span
-	muted    map[int]map[RuleID]bool
-	fileMute map[RuleID]bool
-	rule     RuleID
-	severity Severity
-	findings []Finding
-	err      error
+	Tree       *syntax.Tree
+	language   *languageFacts
+	excluded   []syntax.Span
+	muted      map[int]map[RuleID]bool
+	fileMute   map[RuleID]bool
+	rule       RuleID
+	severity   Severity
+	complexity complexitySettings
+	findings   []Finding
+	err        error
 }
 
 func newContext(tree *syntax.Tree) Context {

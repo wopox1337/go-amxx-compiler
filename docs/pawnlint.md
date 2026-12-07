@@ -33,6 +33,19 @@ Reports are ordered by path and position. Report data goes to stdout; CLI, confi
 
 The threshold only changes the exit code: lower-severity findings are still reported, and `-fail-on off` reports everything without returning 1.
 
+## Check function complexity
+
+Enable the source rule and set a project-wide limit:
+
+```json
+{"rules":{"flow.cyclomatic-complexity":"warning"},"complexity":{"max":20,"variant":"classic"}}
+```
+
+Run `pawnlint -config pawnlint.json scripting/` as usual. The same options work
+with `pawn lint`, `pawn check`, and the WASI command. The score starts at 1
+per function. See [how it is counted](pawnlint-core.md#cyclomatic-complexity-flowcyclomatic-complexity)
+and how to count a switch as one branch regardless of its cases.
+
 ## Check against stock AMX Mod X headers (native CLI)
 
 Enable one or more SDK rules in the explicit JSON config:

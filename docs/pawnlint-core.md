@@ -271,3 +271,55 @@ input files before accepting them.
 See the pinned [Fakemeta registrations](https://github.com/alliedmodders/amxmodx/blob/edfa842d75d261bce362d40642a8c9731f75529e/modules/fakemeta/forward.cpp#L1303),
 [Ham hook table](https://github.com/alliedmodders/amxmodx/blob/edfa842d75d261bce362d40642a8c9731f75529e/modules/hamsandwich/hook_native.cpp#L40)
 and [forward factories](https://github.com/alliedmodders/amxmodx/blob/edfa842d75d261bce362d40642a8c9731f75529e/modules/hamsandwich/hook_create.cpp#L16).
+
+## Cyclomatic complexity (`flow.cyclomatic-complexity`)
+
+This maintainability rule is off by default. To enable it with a project-wide
+threshold, set its severity and optionally provide `complexity` options:
+
+```json
+{
+  "rules": { "flow.cyclomatic-complexity": "warning" },
+  "complexity": { "max": 20, "variant": "classic" }
+}
+```
+
+The check reports the function name only when its score is **greater than the
+limit**. The default `max` is 20 (zero is allowed) and the default `variant` is
+`classic`. Path overrides can change the rule's severity, including turning
+it off; the options themselves are project-wide. This is a lint finding,
+not a compiler error or an automatic refactoring.
+
+A function starts at 1. Each `if` (including `else if`), `for`, `while`, `do … while`,
+ternary `?:`, or short-circuit `&&` and `||` in the body adds 1. In classic
+mode each non-default `case` arm adds 1: a Pawn comma list or range is one arm,
+not separate branches. In modified mode every `switch` adds 1 instead,
+irrespective of its cases. Branching inside an arm counts in either variant.
+
+For example with `max: 2`:
+
+```pawn
+// Reports 3: baseline + if + &&.
+can_open_menu(player, enabled)
+{
+    if (player && enabled)
+        return 1;
+    return 0;
+}
+
+// No finding: exactly 2, the baseline plus &&.
+can_open_menu(player, enabled)
+{
+    return player && enabled;
+}
+```
+
+This applies to parsed, written source, not a bytecode control-flow graph.
+Comments, strings, parameter defaults and compile-time case labels do not
+count. The check does not expand macros, infer read-time includes, or
+calculate paths through `goto`. Functions with unresolved conditional
+directives or recovered syntax are skipped rather than partially counted.
+When an include makes lexical settings uncertain, the existing explicit
+stock SDK proof can enable analysis for eligible inputs. For an intentional
+exception, put `// pawnlint-disable-next-line flow.cyclomatic-complexity -- reason`
+immediately before the declaration or disable the named rule for that path.
