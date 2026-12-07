@@ -39,6 +39,10 @@ func verifiedStockFlow(root *syntax.Tree, opts syntax.ParseOptions, sdk *StockIn
 }
 
 func proveStockFlow(root *syntax.Tree, read func(string) ([]byte, bool), hashes map[string][]string, local bool) bool {
+	return proveStockFlowWithProject(root, read, hashes, local, nil)
+}
+
+func proveStockFlowWithProject(root *syntax.Tree, read func(string) ([]byte, bool), hashes map[string][]string, local bool, project map[string]*syntax.Tree) bool {
 	// Built-in text substitutions inserted by the pinned compiler.
 	prefixes := map[string]bool{"__DATE__": true, "__TIME__": true, "__FILE__": true, "__BINARY__": true}
 	seen := map[string]bool{}
@@ -132,9 +136,11 @@ func proveStockFlow(root *syntax.Tree, read func(string) ([]byte, bool), hashes 
 		words := directiveWords(root.Lexed, d)
 		switch d.Name {
 		case "include":
-			name, ok := stockPath(root.Lexed, d, local)
-			if !ok || !verify(name) {
-				return false
+			if project[qualifiedQuotedFormatPath(words)] == nil {
+				name, ok := stockPath(root.Lexed, d, local)
+				if !ok || !verify(name) {
+					return false
+				}
 			}
 		case "pragma":
 			if len(words) != 4 {
@@ -164,7 +170,19 @@ func proveStockFlow(root *syntax.Tree, read func(string) ([]byte, bool), hashes 
 		return false
 	}
 
-	for _, item := range items[i:] {
+	if !stockMacroFree(root.Lexed, items[i:], prefixes) {
+		return false
+	}
+	for _, dep := range project {
+		if !stockMacroFree(dep.Lexed, dep.Lexed.Items, prefixes) {
+			return false
+		}
+	}
+	return true
+}
+
+func stockMacroFree(src syntax.Result, items []syntax.Item, prefixes map[string]bool) bool {
+	for _, item := range items {
 		if item.Flags&syntax.Malformed != 0 || item.Kind == syntax.Unknown ||
 			item.Kind == syntax.LineContinuation || item.Kind == syntax.BlockComment {
 			return false
@@ -174,7 +192,7 @@ func proveStockFlow(root *syntax.Tree, read func(string) ([]byte, bool), hashes 
 		}
 		// Match the pinned scanner's alphabetic prefixes, including
 		// alpha suffixes in numeric tokens (e.g. xF in 0xF).
-		if containsMacroPrefix(root.Lexed.Bytes(item.Span), prefixes) {
+		if containsMacroPrefix(src.Bytes(item.Span), prefixes) {
 			return false
 		}
 	}

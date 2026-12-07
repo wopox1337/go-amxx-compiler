@@ -225,7 +225,11 @@ func (e *Engine) analyze(remaining *int, files ...File) ([]Finding, error) {
 			if projectAliases == nil {
 				projectAliases = projectIncludeAliases(projectHeaders)
 			}
-			if binding := projectFormatBindings(&tree, f.Options, projectHeaders, projectAliases); binding != nil {
+			binding := projectFormatBindings(&tree, f.Options, projectHeaders, projectAliases)
+			if binding == nil {
+				binding = mixedProjectFormatBindings(&tree, f.Options, f.StockIncludes, projectHeaders, projectAliases)
+			}
+			if binding != nil {
 				proved := newContextWithResolvedModes(&tree, true)
 				proved.language = &languageFacts{projectFormats: binding}
 				proved.readSuppressions(e.ruleIDs, nil)

@@ -56,6 +56,10 @@ func stockLintFacts(tree *syntax.Tree, opts syntax.ParseOptions, sdk *StockInclu
 }
 
 func analyzeVerifiedBindings(tree *syntax.Tree, opts syntax.ParseOptions, headers map[string][]byte, local bool) *pawn.Analysis {
+	return analyzeVerifiedMixedBindings(tree, opts, headers, local, nil)
+}
+
+func analyzeVerifiedMixedBindings(tree *syntax.Tree, opts syntax.ParseOptions, headers map[string][]byte, local bool, project map[string]*syntax.Tree) *pawn.Analysis {
 	absent := make(map[string]bool)
 	for _, data := range headers {
 		if match := stockGuard.FindSubmatch(data); match != nil && string(match[1]) == string(match[2]) {
@@ -67,6 +71,9 @@ func analyzeVerifiedBindings(tree *syntax.Tree, opts syntax.ParseOptions, header
 		MaxIncludes: 64, MaxIncludeBytes: 1 << 20, EvaluateConditions: true,
 		ConditionInputs: pawn.ConditionInputs{Absent: absent},
 		ResolveInclude: func(req pawn.IncludeRequest) (pawn.Source, bool) {
+			if dep := project[req.Path]; dep != nil && req.Quoted && req.From == tree.Lexed.Name && !req.Optional {
+				return pawn.Source{Name: req.Path, Text: string(dep.Lexed.Source)}, true
+			}
 			if req.LocalSearch && !local || req.Optional {
 				return pawn.Source{}, false
 			}

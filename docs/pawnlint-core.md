@@ -185,9 +185,17 @@ chain is in the lint input. For example, pass both files to
 to the including file. A competing path in the supplied snapshot, including
 a case variant or a header too large to analyze, prevents the rule from
 choosing a declaration. Nested quoted includes work, but unknown headers,
-duplicates, cycles, macro/conditional guards, angle includes, and mixed
-stock/project include chains are not checked by this project proof. It does
-not read extra files or activate stock SDK-only rules.
+duplicates, cycles, macro/conditional guards and angle includes are not
+checked by this project proof. It does not read extra files or activate
+stock SDK-only rules.
+
+An embedding caller that supplies the verified stock SDK and confirms the
+absence of local SDK shadows can also check an entry at the workspace root
+that mixes verified SDK includes with explicitly qualified project includes,
+for example `#include "api/notify.inc"`. These project headers must be leaf
+files containing only annotated native declarations. Stock macros must not
+rewrite tokens in those headers. Only the two format rules use the mixed
+result; this does not enable full SDK linting for a mixed workspace.
 
 The separate opt-in `amxx.literal-format-type` rule uses the same fixed
 literal formats and points at the mismatched operand. It checks obvious

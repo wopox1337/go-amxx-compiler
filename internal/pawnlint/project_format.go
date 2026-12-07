@@ -11,8 +11,9 @@ import (
 )
 
 type projectFormatFacts struct {
-	model     *pawn.Analysis
-	contracts map[pawn.FileID]map[syntax.Span]formatSlots
+	model         *pawn.Analysis
+	contracts     map[pawn.FileID]map[syntax.Span]formatSlots
+	verifiedStock bool
 }
 
 func projectIncludeAliases(files map[string][]byte) map[string][]string {
