@@ -136,7 +136,7 @@ func proveStockFlowWithProject(root *syntax.Tree, read func(string) ([]byte, boo
 		words := directiveWords(root.Lexed, d)
 		switch d.Name {
 		case "include":
-			if project[qualifiedQuotedFormatPath(words)] == nil {
+			if project[quotedMixedFormatPath(words)] == nil {
 				name, ok := stockPath(root.Lexed, d, local)
 				if !ok || !verify(name) {
 					return false

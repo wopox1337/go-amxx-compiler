@@ -10,14 +10,13 @@ import (
 	"github.com/wopox1337/go-amxx-compiler/pawn"
 )
 
-// Qualified path operands cannot collide with stock names, which don't
-// accept separators. Keep the initial path subset portable.
-func qualifiedQuotedFormatPath(words []string) string {
+// Exact quoted paths only. Keep the path subset portable.
+func quotedMixedFormatPath(words []string) string {
 	if len(words) != 3 || len(words[2]) < 3 || words[2][0] != '"' || words[2][len(words[2])-1] != '"' {
 		return ""
 	}
 	name := words[2][1 : len(words[2])-1]
-	if !fs.ValidPath(name) || !strings.Contains(name, "/") || !strings.HasSuffix(name, ".inc") {
+	if !fs.ValidPath(name) || !strings.HasSuffix(name, ".inc") {
 		return ""
 	}
 	for i := range len(name) {
@@ -43,12 +42,16 @@ func mixedProjectFormatBindings(root *syntax.Tree, opts syntax.ParseOptions, sdk
 		if d.Name != "include" {
 			continue
 		}
-		name := qualifiedQuotedFormatPath(directiveWords(root.Lexed, d))
+		name := quotedMixedFormatPath(directiveWords(root.Lexed, d))
 		if name == "" {
 			continue // The ordinary stock proof verifies this directive.
 		}
+		key := strings.ToLower(name)
 		text, ok := files[name]
-		if !ok || project[name] != nil || len(folded[strings.ToLower(name)]) != 1 ||
+		if !ok && len(folded[key]) == 0 {
+			continue // A quoted SDK header is still eligible for stock proof.
+		}
+		if !ok || mixedSDKPath(key) || project[name] != nil || len(folded[key]) != 1 ||
 			len(project) >= 8 || len(text) > 64<<10 || len(text) > (128<<10)-total {
 			return nil
 		}
@@ -60,13 +63,13 @@ func mixedProjectFormatBindings(root *syntax.Tree, opts syntax.ParseOptions, sdk
 		contracts := ctx.localFormatContracts()
 		declarations := 0
 		for _, child := range dep.Root.Children {
-			if child.Kind == syntax.FunctionNode {
+			if child.Kind == syntax.FunctionNode && plainNativeDeclaration(&ctx, child) {
 				declarations++
 			} else if child.Kind != syntax.TokenNode || len(ctx.significant(child)) != 0 {
 				return nil
 			}
 		}
-		if len(contracts) == 0 || len(contracts) != declarations {
+		if declarations == 0 {
 			return nil
 		}
 		project[name] = &dep
@@ -93,13 +96,70 @@ func mixedProjectFormatBindings(root *syntax.Tree, opts syntax.ParseOptions, sdk
 		return nil
 	}
 	resolved := make(map[pawn.FileID]map[syntax.Span]formatSlots)
+	bound := 0
 	for i, file := range model.Files {
-		if contracts := known[file.Source.Name]; len(contracts) != 0 {
-			resolved[pawn.FileID(i+1)] = contracts
+		if contracts, ok := known[file.Source.Name]; ok {
+			bound++
+			if len(contracts) != 0 {
+				resolved[pawn.FileID(i+1)] = contracts
+			}
 		}
 	}
-	if len(resolved) != len(project) {
+	if bound != len(project) {
 		return nil
 	}
 	return &projectFormatFacts{model: model, contracts: resolved, verifiedStock: true}
+}
+
+// The stock and project files must have distinct identities even on hosts
+// with case-insensitive lookup. A qualified name never matches a stock key.
+func mixedSDKPath(name string) bool {
+	if strings.Contains(name, "/") {
+		return false
+	}
+	if name == "default.inc" {
+		return true
+	}
+	for stockName := range stock1105490 {
+		if strings.EqualFold(name, stockName) {
+			return true
+		}
+	}
+	for stockName := range compatiblePackageHeaders {
+		if strings.EqualFold(name, stockName) {
+			return true
+		}
+	}
+	return false
+}
+
+func plainNativeDeclaration(c *Context, decl *syntax.Node) bool {
+	if !c.Definite(decl.Span) {
+		return false
+	}
+	tokens := c.significant(decl)
+	if len(tokens) < 3 || c.sourceWord(tokens[0]) != "native" || c.sourceWord(tokens[len(tokens)-1]) != ";" {
+		return false
+	}
+	var params *syntax.Node
+	for _, child := range decl.Children {
+		switch child.Kind {
+		case syntax.ParametersNode:
+			params = child
+		case syntax.TokenNode:
+		default:
+			return false
+		}
+	}
+	if params == nil {
+		return false
+	}
+	// A native alias isn't a declaration with the same callable
+	// identity. Decline instead of proving compatibility.
+	for _, t := range tokens {
+		if t.Start >= params.End && c.sourceWord(t) != ";" {
+			return false
+		}
+	}
+	return true
 }

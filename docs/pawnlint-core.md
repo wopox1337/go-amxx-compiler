@@ -191,11 +191,13 @@ stock SDK-only rules.
 
 An embedding caller that supplies the verified stock SDK and confirms the
 absence of local SDK shadows can also check an entry at the workspace root
-that mixes verified SDK includes with explicitly qualified project includes,
-for example `#include "api/notify.inc"`. These project headers must be leaf
-files containing only annotated native declarations. Stock macros must not
-rewrite tokens in those headers. Only the two format rules use the mixed
-result; this does not enable full SDK linting for a mixed workspace.
+that mixes verified SDK includes with direct quoted project includes,
+for example `#include "api/notify.inc"`. Plain native declarations in these
+leaf headers require no annotations or tool-specific configuration: verified
+SDK calls remain checked. An unannotated third-party native is not treated
+as a formatter based on its signature alone. The header must not contain
+preprocessor directives or tokens subject to SDK macro substitution. Only
+the two format rules use these mixed bindings.
 
 The separate opt-in `amxx.literal-format-type` rule uses the same fixed
 literal formats and points at the mismatched operand. It checks obvious

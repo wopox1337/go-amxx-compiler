@@ -34,10 +34,17 @@ func checkMixedProjectFormatContracts(t *testing.T, sdk, altered *StockIncludes)
 		{"no SDK dependency", loc + bad, header, sdk, []string{`"%d"`}, false},
 		{"stock macro may rewrite project declaration", stock + loc + bad, strings.ReplaceAll(header, "notify", "charsmax"), sdk, nil, false},
 		{"guard not modeled", stock + loc + bad, "#if defined _notify_included\n#endinput\n#endif\n#define _notify_included\n" + header, sdk, nil, false},
-		{"unannotated native disallowed", stock + loc + bad, header + "native missing(const text[], any:...);\n", sdk, nil, false},
+		{"ordinary unqualified path", stock + strings.ReplaceAll(loc, "api/", "") + bad, "native notify(const text[], any:...);\n", sdk, []string{`"%s"`}, false},
+		{"ordinary header, no custom guess", stock + loc + bad, "native notify(const text[], any:...);\n", sdk, []string{`"%s"`}, false},
+		{"annotated and ordinary declarations together", stock + loc + bad, header + "native bool:available();\n", sdk, []string{`"%d"`, `"%s"`}, false},
+		{"ordinary native body not modeled", stock + loc + bad, "stock notify(const text[], any:...) { return 1; }\n", sdk, nil, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			files := []File{{Path: "plugin.sma", Source: []byte(tc.source), StockIncludes: tc.sdk}, {Path: "api/notify.inc", Source: []byte(tc.header)}}
+			name := "api/notify.inc"
+			if strings.Contains(tc.source, `"notify.inc"`) {
+				name = "notify.inc"
+			}
+			files := []File{{Path: "plugin.sma", Source: []byte(tc.source), StockIncludes: tc.sdk}, {Path: name, Source: []byte(tc.header)}}
 			if tc.alias {
 				files = append(files, File{Path: "api/NOTIFY.INC", Source: []byte(tc.header)})
 			}
