@@ -143,14 +143,17 @@ arguments of `format`, `formatex` and `fmt` when the entire format is
 a plain source literal. For example, `fmt("%d %s", 42)` describes two
 values but supplies only one. In verified stock AMXX code, the rules also
 read nested parentheses and same-line literal joins, such as
-`server_print(("Score %" + "d"), 7)`. Joins with computed strings, escapes,
-or segments on separate source lines are not inferred.
+`server_print(("Score %" + "d"), 7)`. With the verified stock escape mode,
+standalone literals may also contain `^n`, `^r`, and `^t`, for example
+`server_print("Score: %d^n", 7)`. These escapes don't consume arguments.
+Joins with computed strings, escapes, or segments on separate source lines
+are not inferred.
 
 `%%` is an escaped percent, not an
 argument. The message describes the source contract; a destination
 buffer can truncate output before reaching a missing value. This initial
 rule does not infer operand tags or array shapes, check surplus arguments,
-or interpret translation directives, escaped strings, named/defaulted
+or interpret translation directives, other escapes, named/defaulted
 arguments, or the forwarded argument vectors in `vformat` and `vdformat`.
 
 A same-file `stock` adapter can also be checked without a special comment

@@ -146,6 +146,15 @@ func TestStockAMXX1105490LiteralFormat(t *testing.T) {
 		{"joined across source lines", "server_print(\"Score %\" +\n \"d\");", "", stock},
 		{"not a join of literals", `server_print("%d" + buf);`, "", stock},
 		{"joined raw single argument", `set_fail_state("Score %" + "d");`, "", stock},
+		{"format with escaped whitespace", `server_print("Team^t%1d^r^nScore: %d", 7);`, `"Team^t%1d^r^nScore: %d"`, stock},
+		{"escaped whitespace and all operands", `server_print("Team^t%1d^r^nScore: %d", 7, 9);`, "", stock},
+		{"escaped whitespace and literal percent", `server_print("100%%^n");`, "", stock},
+		{"escaped whitespace does not join a specifier", `server_print("%^nd");`, "", stock},
+		{"escaped whitespace does not join two percent signs", `server_print("%^t%d");`, "", stock},
+		{"numeric escape may terminate the format", `server_print("Score ^0;%d^n");`, "", stock},
+		{"other escapes stay unmodeled", `server_print("Score ^^%d^n");`, "", stock},
+		{"no escaped whitespace inference without SDK proof", `server_print("Score %d^n");`, "", nil},
+		{"raw fail state with escaped whitespace", `set_fail_state("Score %d^n");`, "", stock},
 		{"reported server print", `server_print("%s");`, `"%s"`, stock},
 		{"next line skips server print", "// pawnlint-disable-next-line amxx.literal-format -- test\n" + `server_print("%s");`, "", stock},
 		{"server print with operand", `server_print("%s", "hello");`, "", stock},
@@ -195,6 +204,15 @@ func TestStockAMXX1105490LiteralFormat(t *testing.T) {
 			assertLiteralFormat(t, source, got, tc.want)
 		})
 	}
+
+	t.Run("custom ctrlchar leaves escaped formats unmodeled", func(t *testing.T) {
+		source := "#include <amxmodx>\n#pragma ctrlchar 92\npublic plugin_init() { server_print(\"Score %d^n\"); }\n"
+		got, err := engine.Analyze(File{Path: "test.sma", Source: []byte(source), StockIncludes: stock})
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertLiteralFormat(t, source, got, "")
+	})
 	t.Run("annotated local native beside stock SDK calls", func(t *testing.T) {
 		source := "#include <amxmodx>\n// pawnlint-format 2 4\nnative audit_log(id, const text[], flags, any:...);\npublic plugin_init() { audit_log(0, \"%d\", 0); server_print(\"ok\"); }\n"
 		got, err := engine.Analyze(File{Path: "test.sma", Source: []byte(source), StockIncludes: stock})
