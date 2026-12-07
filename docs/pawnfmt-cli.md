@@ -57,6 +57,10 @@ copied. Review with `--diff` first when formatting a large tree.
 | `stock-tabs` | One literal tab per level | Keep existing spacing and physical lines |
 | `strict` | Four spaces per level | Allman block braces, normalized spacing and explicit statement terminators |
 
+The default preset removes horizontal padding before existing semicolons on
+verified lines (for example, `call() ;` becomes `call();`). It does not insert
+semicolons or edit strings, comments, macro lines, or unresolved includes.
+
 `stock-tabs` matches the indentation seen in the pinned stock [Admin
 Base](https://github.com/alliedmodders/amxmodx/blob/edfa842d75d261bce362d40642a8c9731f75529e/plugins/admin.sma#L42-L60)
 and [Next Map](https://github.com/alliedmodders/amxmodx/blob/edfa842d75d261bce362d40642a8c9731f75529e/plugins/nextmap.sma#L37-L47)
