@@ -17,6 +17,7 @@ const (
 	ArrayAfterDestroy        RuleID = "amxx.array-after-destroy"
 	TrieAfterDestroy         RuleID = "amxx.trie-after-destroy"
 	DataPackAfterDestroy     RuleID = "amxx.datapack-after-destroy"
+	EmptyArrayRead           RuleID = "amxx.empty-array-read"
 	MissingLiteralCallback   RuleID = "amxx.missing-literal-callback"
 	DeprecatedNative         RuleID = "amxx.deprecated-native"
 	RepeatedTagCast          RuleID = "tags.repeated-cast"
@@ -34,6 +35,7 @@ func languageRules() []Rule {
 		{ArrayAfterDestroy, Off, checkArrayAfterDestroy},
 		{TrieAfterDestroy, Off, checkTrieAfterDestroy},
 		{DataPackAfterDestroy, Off, checkDataPackAfterDestroy},
+		{EmptyArrayRead, Off, checkEmptyArrayRead},
 	}
 }
 
