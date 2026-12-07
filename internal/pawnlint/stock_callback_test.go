@@ -123,6 +123,8 @@ func TestStockAMXX1105490MissingLiteralCallback(t *testing.T) {
 		assertTaskCallbackArity(t, task, got, expected)
 		for _, tc := range []struct{ header, call, expected string }{
 			{"fakemeta", `register_forward(FM_StartFrame, "FrameHook")`, "register_forward supplies only 0"},
+			{"fakemeta", `register_forward(FM_GetGameDescription, "FrameHook")`, "register_forward supplies only 0"},
+			{"fakemeta", `register_forward(FM_CreateInstBaseline, "FrameHook")`, ""},
 			{"hamsandwich", `RegisterHam(Ham_Spawn, "player", "FrameHook")`, "RegisterHam supplies only 1"},
 		} {
 			source := "#include <" + tc.header + ">\npublic FrameHook(id, extra) {}\npublic run() { " + tc.call + "; }\n"
