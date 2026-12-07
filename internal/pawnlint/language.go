@@ -1,6 +1,7 @@
 package pawnlint
 
 import (
+	"bytes"
 	"fmt"
 	"sort"
 	"strings"
@@ -56,6 +57,9 @@ type languageFacts struct {
 func (c *Context) prepareLanguage(opts syntax.ParseOptions, severity map[RuleID]Severity) {
 	semantic := severity[UnusedPrivateStock] != Off || severity[ParameterShadowsFunction] != Off ||
 		severity[RepeatedTagCast] != Off || severity[EnumInitializerEllipsis] != Off
+	if !semantic && (severity[LiteralFormat] != Off || severity[LiteralFormatType] != Off) {
+		semantic = bytes.Contains(c.Tree.Lexed.Source, []byte(formatNativeDirective))
+	}
 	if (!semantic && severity[UnreachableAfterBranch] == Off) || !closedSource(c.Tree) {
 		return
 	}
