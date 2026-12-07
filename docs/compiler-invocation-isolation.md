@@ -20,6 +20,19 @@ remaining roots after terminal cleanup, including after a cancelled build.
 Neither freeing an allocation from the wrong TLS nor using a TLS-owned
 pointer after it closes is valid.
 
+## Translated libc boundary
+
+`TestGeneratedCoreLibcInventory` checks the direct C-runtime selectors
+in all six generated engine variants. It separates allocation, memory and
+string operations, formatting and conversion (including the Linux/WASI codepage
+scanner), character classification and locale (including Darwin's default
+rune locale), host path access, and assertions. A new selector requires an
+explicit classification instead of silently expanding the audit surface.
+
+The inventory does not trace Go adapter calls or prove the underlying libc
+implementations are safe to run in parallel. In particular, it does not
+replace the engine slot or the tests for independent invocations.
+
 ## Windows legacy working directory
 
 A valid `-D` changes the base for subsequent file operations in that compile.
