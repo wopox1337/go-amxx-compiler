@@ -1,10 +1,20 @@
-# AMX Mod X Compiler 1.10.0 (Go)
+# Pawn toolchain for AMX Mod X
 
-A Go port of AMX Mod X Compiler 1.10.0 and its batch frontend `compile`.
-Copyright (c) 2026 wopox1337. The `v0.2.0` release pins the compatibility copy
-of the original Pawn compiler. The current source adds compiler improvements.
-The comparison baseline is
-[alliedmodders/amxmodx@edfa842](https://github.com/alliedmodders/amxmodx/tree/edfa842d75d261bce362d40642a8c9731f75529e).
+Compile Pawn (`.sma`) plugins into `.amxx`, format source consistently, and catch Pawn and AMX Mod X mistakes before loading a plugin. The compiler is a Go port of `amxxpc` from AMX Mod X 1.10.0. Your plugin code stays in Pawn.
+
+**Download:** [v0.2.0](https://github.com/wopox1337/go-amxx-compiler/releases/tag/v0.2.0) is the published compatibility baseline, with native and WASI compiler builds. It was tested against the [original AMX Mod X compiler](https://github.com/alliedmodders/amxmodx/tree/edfa842d75d261bce362d40642a8c9731f75529e); see [Compatibility](#compatibility) for the comparison and its limits.
+
+**Build from `main`:** The current source adds reproducible build options, richer diagnostics, and developer tools. To format or lint your own code, start with the [unified `pawn` CLI](docs/pawn-cli.md) or try the [Pawn Playground](https://hlds-run.github.io/docs/tools/pawn-playground/) in your browser. The Playground can use a pinned toolchain revision different from `main`.
+
+| Tool | What to use it for |
+| --- | --- |
+| `amxxpc` | Compile a Pawn plugin using existing AMX Mod X flags and SDK includes. |
+| `compile` | Build multiple plugins at once, with an optional terminal UI. |
+| `pawn` | Run `build`, `fmt`, `lint`, or a read-only `check` from one CLI. |
+| `pawnfmt` | Apply a formatting preset, or show and check changes without writing. |
+| `pawnlint` | Report Pawn and optional SDK-aware findings for local use or CI. |
+
+See the [roadmap](ROADMAP.md) for what is still in development.
 
 ## Build and use
 
@@ -20,9 +30,9 @@ The executable uses the AMX Mod X include files from the installed SDK.
 It accepts the legacy option spelling and produces a version 0x0300 AMXX
 container with 32-bit Pawn cells.
 
-New native release archives include `amxxpc`, `compile`, `pawn`, `pawnfmt`, and
-`pawnlint`, plus usage guides and license notices. The historical v0.2.0
-archives are unchanged. Verify downloads from the archive directory with
+Native packages built from `main` include `amxxpc`, `compile`, `pawn`,
+`pawnfmt`, and `pawnlint`, plus usage guides and license notices. The published
+v0.2.0 archives are unchanged. Verify downloads from the archive directory with
 `shasum -a 256 -c SHA256SUMS`; keep the manifest alongside the release assets.
 To create a local package, use `scripts/package.sh dev dist` with Go, zip,
 tar, and shasum installed.
