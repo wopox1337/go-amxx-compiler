@@ -51,3 +51,20 @@ go test ./internal/compat -run TestInheritedOptimizerContract -count=1
 The probe checks compiler/assembler behavior, retained native call, bounds/checkpoint modes, and line mappings pointing to real `BREAK` opcodes. The original VM gate also runs `vm_optimizer_effects.sma` in five build modes with both the Go and pinned reference compilers. It asserts short-circuit evaluation, right-to-left argument evaluation, native argument-byte counts, local and global reference writes, and retention of an effectful call multiplied by zero. The test compares return values and an ordered trace, not just emitted instruction names.
 
 This is a baseline fixture, not evidence that an optimization pass preserves behavior. The remaining effect cases and any opt-in pass still need differential runtime tests.
+
+### Measured legacy starting point
+
+The [staged probe](../internal/compat/staged_optimizer_opportunity_test.go)
+finds four unlabelled direct jumps immediately after `RETN` in the benchmark's
+`element_value` switch in all four debug modes. Its no-op lift preserves the
+staged text exactly. In uncompact `-d0` output it also checks the actual
+assembled jump opcode and its operand against each staged label address.
+The four jump instructions occupy 32 logical code bytes in that fixture.
+That is an opportunity, not a measured reduction in output size or VM dispatches.
+
+Deleting the staged lines alone is not safe. The assembler scans labels
+again, but its code/data boundary still comes from the compiler's
+`code_idx`, and the public table uses addresses from the symbol table. Any
+rewrite that changes width must also account for public and call targets,
+code-relative debug records, and data alignment. This probe changes neither
+the compiler nor the assembled image.
