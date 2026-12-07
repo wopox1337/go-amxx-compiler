@@ -29,15 +29,16 @@ func checkLiteralCallbackArity(c *Context) {
 			formals[name] = required
 		}
 	}
+	selectors := c.stockCallbackSelectors()
 	c.forEachStockLiteralCallback(func(t syntax.Item, name, native string, args []*syntax.Node) {
-		supplied, proved := c.stockCallbackArity(native, args)
+		supplied, proved := c.stockCallbackArity(native, args, selectors)
 		if required := formals[name]; proved && required > supplied {
 			c.Emit(t.Span, fmt.Sprintf("Callback %q declares %d required parameters, but %s supplies only %d", name, required, native, supplied))
 		}
 	})
 }
 
-func (c *Context) stockCallbackArity(native string, args []*syntax.Node) (int, bool) {
+func (c *Context) stockCallbackArity(native string, args []*syntax.Node, selectors map[syntax.Span]callbackSelector) (int, bool) {
 	switch native {
 	case "register_clcmd":
 		// register_clcmd registers three FP_CELLs and the dispatcher sends
@@ -76,6 +77,9 @@ func (c *Context) stockCallbackArity(native string, args []*syntax.Node) (int, b
 			return 1, true
 		}
 		return 2, true
+	case "register_forward", "RegisterHam":
+		spec, ok := selectors[args[0].Span]
+		return spec.arity, ok && spec.native == native && len(args) <= spec.maxArguments
 	}
 	return 0, false
 }
