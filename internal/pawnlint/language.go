@@ -14,6 +14,7 @@ const (
 	ParameterShadowsFunction RuleID = "scope.parameter-shadows-function"
 	UnreachableAfterBranch   RuleID = "flow.unreachable-after-branch"
 	LiteralFormat            RuleID = "amxx.literal-format"
+	ArrayAfterDestroy        RuleID = "amxx.array-after-destroy"
 	MissingLiteralCallback   RuleID = "amxx.missing-literal-callback"
 	DeprecatedNative         RuleID = "amxx.deprecated-native"
 	RepeatedTagCast          RuleID = "tags.repeated-cast"
@@ -28,6 +29,7 @@ func languageRules() []Rule {
 		{DeprecatedNative, Off, checkDeprecatedNative},
 		{MissingLiteralCallback, Off, checkMissingLiteralCallback},
 		{LiteralFormat, Off, checkLiteralFormat},
+		{ArrayAfterDestroy, Off, checkArrayAfterDestroy},
 	}
 }
 

@@ -46,6 +46,7 @@ Provide comma-separated rule IDs and a nonempty reason after `--`. The suppressi
 | `scope.parameter-shadows-function` | A parameter whose spelling hides a unique, known file-scope function. Ordinary variable shadowing is left to compiler warning 219. |
 | `flow.unreachable-after-branch` | The statement after a simple two-arm `if` when one arm returns and the other exits. Direct returns and two branches that both return remain the compiler's warning 225. Functions containing labels or `goto` are excluded. |
 | `amxx.literal-format` | A fixed-argument string literal in stock `format`, `formatex` or `fmt` describes more arguments than the call supplies. Requires the opt-in evidence below. |
+| `amxx.array-after-destroy` | `ArraySize` receives the same local handle immediately after a stock `ArrayDestroy` in the same block. Off by default; requires verified stock SDK evidence. |
 | `amxx.missing-literal-callback` | A provably absent source name used as a callback in a byte-verified stock SDK. Requires the opt-in evidence below. |
 | `amxx.deprecated-native` | A call bound to an explicitly deprecated native in a byte-verified stock SDK. Requires the opt-in evidence below. |
 | `tags.repeated-cast` | Two consecutive casts to the same resolved source tag, such as `Badge:Badge:value`. This is not a compiler tag mismatch. |
@@ -63,7 +64,8 @@ The existing comment rule is independent of these semantic gates.
 
 An embedder can attach `File.StockIncludes` to enable
 `flow.unreachable-after-branch`, `amxx.deprecated-native`, and
-`amxx.missing-literal-callback`, and `amxx.literal-format` in a file
+`amxx.missing-literal-callback`, `amxx.literal-format`, and
+`amxx.array-after-destroy` in a file
 with known includes:
 
 ```go
@@ -111,6 +113,13 @@ buffer can truncate output before reaching a missing value. This initial
 rule does not infer operand tags or array shapes, check surplus arguments,
 or interpret translation directives, escaped strings, named/defaulted
 arguments, or the forwarded argument vectors in `vformat` and `vdformat`.
+
+The opt-in `amxx.array-after-destroy` rule reports `ArrayDestroy(items);`
+immediately followed by `ArraySize(items)` or `return ArraySize(items)` in
+the same block. Both names must bind to the verified stock natives and
+both arguments must refer to the same local variable. Labels, intervening
+statements, aliasing, array elements, and conditional paths are not modeled.
+This is not a general ownership check for arrays, tries, or data packs.
 
 SDK evidence is not a JSON setting and is never discovered automatically.
 On native CLI builds, use `pawnlint -stock-amxx-include /path/to/stock/include`
