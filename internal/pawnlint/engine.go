@@ -5,6 +5,7 @@ package pawnlint
 import (
 	"bytes"
 	"cmp"
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -134,7 +135,24 @@ func New(config Config, extra ...Rule) (*Engine, error) {
 	return e, nil
 }
 
+// ErrFindingLimit is returned when an analysis exceeds its report budget.
+var ErrFindingLimit = errors.New("Pawn lint finding limit exceeded")
+
 func (e *Engine) Analyze(files ...File) ([]Finding, error) {
+	return e.analyze(nil, files...)
+}
+
+// AnalyzeWithLimit analyzes one complete snapshot but stops collecting after
+// limit reportable findings (including invalid suppressions, before
+// deduplication). An overflow returns ErrFindingLimit and no partial report.
+func (e *Engine) AnalyzeWithLimit(limit int, files ...File) ([]Finding, error) {
+	if limit < 0 {
+		return nil, fmt.Errorf("finding limit must be nonnegative")
+	}
+	return e.analyze(&limit, files...)
+}
+
+func (e *Engine) analyze(remaining *int, files ...File) ([]Finding, error) {
 	type input struct {
 		File
 		parts []string
@@ -180,7 +198,11 @@ func (e *Engine) Analyze(files ...File) ([]Finding, error) {
 		tree := syntax.Parse(f.Path, f.Source, f.Options)
 		c := newContext(&tree)
 		c.prepareLanguage(f.Options, severity)
+		c.remainingFindings = remaining
 		c.readSuppressions(e.ruleIDs, &out)
+		if c.err != nil {
+			return nil, c.err
+		}
 		var stock *Context
 		wantStockSymbols := (severity[DeprecatedNative] != Off || severity[MissingLiteralCallback] != Off || severity[LiteralCallbackArity] != Off || severity[LiteralFormat] != Off || severity[LiteralFormatType] != Off || severity[ArrayAfterDestroy] != Off ||
 			severity[TrieAfterDestroy] != Off || severity[DataPackAfterDestroy] != Off || severity[EmptyArrayRead] != Off) && stockBindingsEligible(&tree, f.StockIncludes)
@@ -189,8 +211,7 @@ func (e *Engine) Analyze(files ...File) ([]Finding, error) {
 			if verified, model := stockLintFacts(&tree, f.Options, f.StockIncludes, wantStockSymbols); verified {
 				proved := newContextWithResolvedModes(&tree, true)
 				proved.language = &languageFacts{stockFlow: true, stockSymbols: model}
-				var ignored []Finding
-				proved.readSuppressions(e.ruleIDs, &ignored)
+				proved.readSuppressions(e.ruleIDs, nil)
 				stock = &proved
 			}
 		}
@@ -199,8 +220,7 @@ func (e *Engine) Analyze(files ...File) ([]Finding, error) {
 			if binding := projectFormatBindings(&tree, f.Options, projectHeaders); binding != nil {
 				proved := newContextWithResolvedModes(&tree, true)
 				proved.language = &languageFacts{projectFormats: binding}
-				var ignored []Finding
-				proved.readSuppressions(e.ruleIDs, &ignored)
+				proved.readSuppressions(e.ruleIDs, nil)
 				projectFormat = &proved
 			}
 		}
@@ -217,6 +237,7 @@ func (e *Engine) Analyze(files ...File) ([]Finding, error) {
 			}
 			ctx.rule, ctx.severity = r.ID, severity[r.ID]
 			ctx.complexity = e.complexity
+			ctx.remainingFindings = remaining
 			r.Check(&ctx)
 			if ctx.err != nil {
 				return nil, ctx.err
@@ -237,16 +258,17 @@ func compareFindings(a, b Finding) int {
 // Context and the Tree it references are read-only apart from Emit, and apply
 // only during the call to Rule.Check. This is raw syntax, not semantic proof.
 type Context struct {
-	Tree       *syntax.Tree
-	language   *languageFacts
-	excluded   []syntax.Span
-	muted      map[int]map[RuleID]bool
-	fileMute   map[RuleID]bool
-	rule       RuleID
-	severity   Severity
-	complexity complexitySettings
-	findings   []Finding
-	err        error
+	Tree              *syntax.Tree
+	language          *languageFacts
+	excluded          []syntax.Span
+	muted             map[int]map[RuleID]bool
+	fileMute          map[RuleID]bool
+	rule              RuleID
+	severity          Severity
+	complexity        complexitySettings
+	findings          []Finding
+	remainingFindings *int
+	err               error
 }
 
 func newContext(tree *syntax.Tree) Context {
@@ -336,15 +358,30 @@ func (c *Context) finding(id RuleID, severity Severity, span syntax.Span, messag
 	return Finding{c.Tree.Lexed.Name, id, severity, c.position(span.Start), c.position(span.End), message}
 }
 
+func (c *Context) reserveFinding() bool {
+	if c.remainingFindings == nil {
+		return true
+	}
+	if *c.remainingFindings == 0 {
+		c.err = ErrFindingLimit
+		return false
+	}
+	*c.remainingFindings--
+	return true
+}
+
 // Emit reports a nonempty raw-source span from the current rule. The engine
 // discards findings in uncertain/recovered areas independently of the rule.
 func (c *Context) Emit(span syntax.Span, message string) {
+	if c.err != nil {
+		return
+	}
 	if span.Start < 0 || span.End <= span.Start || span.End > len(c.Tree.Lexed.Source) || strings.TrimSpace(message) == "" {
 		c.err = fmt.Errorf("%s: rule %s emitted invalid finding at %d..%d",
 			c.Tree.Lexed.Name, c.rule, span.Start, span.End)
 		return
 	}
-	if !c.eligible(span) || c.suppressed(span) {
+	if !c.eligible(span) || c.suppressed(span) || !c.reserveFinding() {
 		return
 	}
 	c.findings = append(c.findings, c.finding(c.rule, c.severity, span, message))
