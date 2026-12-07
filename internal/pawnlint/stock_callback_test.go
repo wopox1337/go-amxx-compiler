@@ -126,6 +126,8 @@ func TestStockAMXX1105490MissingLiteralCallback(t *testing.T) {
 			{"fakemeta", `register_forward(FM_GetGameDescription, "FrameHook")`, "register_forward supplies only 0"},
 			{"fakemeta", `register_forward(FM_CreateInstBaseline, "FrameHook")`, ""},
 			{"hamsandwich", `RegisterHam(Ham_Spawn, "player", "FrameHook")`, "RegisterHam supplies only 1"},
+			{"hamsandwich", `RegisterHam(Ham_Player_Jump, "player", "FrameHook")`, "RegisterHam supplies only 1"},
+			{"hamsandwich", `RegisterHam(Ham_CS_Item_CanDrop, "player", "FrameHook")`, ""},
 		} {
 			source := "#include <" + tc.header + ">\npublic FrameHook(id, extra) {}\npublic run() { " + tc.call + "; }\n"
 			got, err := arityEngine.Analyze(File{Path: "test.sma", Source: []byte(source), StockIncludes: proof})

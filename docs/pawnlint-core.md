@@ -204,7 +204,11 @@ enum member. Raw numbers, computed selectors and macro aliases are not
 interpreted. The generated stock Fakemeta table contains 124 selectors whose
 Pawn and native enum name and ordinal agree and whose forward registration
 is a single fixed signature. Alias spellings and complex registrations are
-intentionally unchecked. For example:
+intentionally unchecked. For Ham the generator proves 428 selectors against
+the Pawn and C++ enum ordinals, hook table keys and fixed forward factories.
+Removed hooks, mismatched keys and complex factories remain unchecked.
+These checks count arguments; they don't establish parameter types or whether
+an engine or mod provides the selected hook. For example:
 
 | Arguments supplied | Fakemeta `register_forward` | `RegisterHam` |
 | ---: | --- | --- |
@@ -212,10 +216,11 @@ intentionally unchecked. For example:
 | 1 | `FM_Spawn`, `FM_Think`, `FM_ClientDisconnect` | `Ham_Spawn`, `Ham_Think` |
 | 2 | `FM_Use`, `FM_Touch` | `Ham_Touch` |
 | 3 | | `Ham_Killed` |
+| 5 | | `Ham_TakeDamage` |
 
-To verify the checked-in table against the pinned SDK source, run
-`python3 scripts/generate-fakemeta-callbacks.py --check /path/to/amxmodx`
-with `gofmt` on your PATH. The generator checks the SHA-256 of all three
+To verify the checked-in tables against the pinned SDK source, run
+`python3 scripts/generate-stock-callbacks.py --check /path/to/amxmodx`
+with `gofmt` on your PATH. The generator checks the SHA-256 of all seven
 input files before accepting them.
 
 See the pinned [Fakemeta registrations](https://github.com/alliedmodders/amxmodx/blob/edfa842d75d261bce362d40642a8c9731f75529e/modules/fakemeta/forward.cpp#L1303),
