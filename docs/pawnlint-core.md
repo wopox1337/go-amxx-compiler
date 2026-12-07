@@ -199,9 +199,12 @@ See the pinned [task dispatcher](https://github.com/alliedmodders/amxmodx/blob/e
 The rule skips computed or named lengths, dynamic names, alternative
 export forms, and ambiguous or nonlocal declarations; it does not infer types.
 
-The selector-based check supports the following stock hooks. The direct
-symbol must resolve to its verified SDK enum member; raw numbers, computed
-selectors, macro aliases and other hooks are intentionally unchecked.
+The selector-based check requires a direct reference to the verified SDK
+enum member. Raw numbers, computed selectors and macro aliases are not
+interpreted. The generated stock Fakemeta table contains 124 selectors whose
+Pawn and native enum name and ordinal agree and whose forward registration
+is a single fixed signature. Alias spellings and complex registrations are
+intentionally unchecked. For example:
 
 | Arguments supplied | Fakemeta `register_forward` | `RegisterHam` |
 | ---: | --- | --- |
@@ -209,6 +212,11 @@ selectors, macro aliases and other hooks are intentionally unchecked.
 | 1 | `FM_Spawn`, `FM_Think`, `FM_ClientDisconnect` | `Ham_Spawn`, `Ham_Think` |
 | 2 | `FM_Use`, `FM_Touch` | `Ham_Touch` |
 | 3 | | `Ham_Killed` |
+
+To verify the checked-in table against the pinned SDK source, run
+`python3 scripts/generate-fakemeta-callbacks.py --check /path/to/amxmodx`
+with `gofmt` on your PATH. The generator checks the SHA-256 of all three
+input files before accepting them.
 
 See the pinned [Fakemeta registrations](https://github.com/alliedmodders/amxmodx/blob/edfa842d75d261bce362d40642a8c9731f75529e/modules/fakemeta/forward.cpp#L1303),
 [Ham hook table](https://github.com/alliedmodders/amxmodx/blob/edfa842d75d261bce362d40642a8c9731f75529e/modules/hamsandwich/hook_native.cpp#L40)

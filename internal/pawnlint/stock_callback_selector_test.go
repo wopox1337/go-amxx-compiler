@@ -10,7 +10,7 @@ import (
 func TestVerifiedSelectorCallbackArity(t *testing.T) {
 	headers := map[string][]byte{
 		"fakemeta.inc":       []byte("#include <fakemeta_const>\nnative register_forward(type, const fn[], post = 0);\n"),
-		"fakemeta_const.inc": []byte("enum { FM_Spawn, FM_Think, FM_Use, FM_Touch, FM_ClientDisconnect, FM_StartFrame, FM_Other };\n"),
+		"fakemeta_const.inc": []byte("enum { FM_Spawn, FM_Think, FM_Use, FM_Touch, FM_ClientDisconnect, FM_StartFrame, FM_AddToFullPack, FM_GetGameDescription, FM_KeyValue, FM_CreateInstBaseline, FM_Other };\n"),
 		"hamsandwich.inc":    []byte("#include <ham_const>\nnative HamHook:RegisterHam(Ham:kind, const target[], const fn[], post = 0, bool:specialbot = false);\n"),
 		"ham_const.inc":      []byte("enum Ham { Ham_Spawn, Ham_Think, Ham_Touch, Ham_Killed };\n"),
 	}
@@ -21,6 +21,10 @@ func TestVerifiedSelectorCallbackArity(t *testing.T) {
 		{"FM post", "id, extra", `register_forward(FM_Spawn, "FrameHook", 1)`, "register_forward supplies only 1"},
 		{"FM no args", "id", `register_forward(FM_StartFrame, "FrameHook")`, "register_forward supplies only 0"},
 		{"FM two args", "id, other, extra", `register_forward(FM_Touch, "FrameHook")`, "register_forward supplies only 2"},
+		{"FM pack seven args", "entityState, ent, e, host, flags, player, set, extra", `register_forward(FM_AddToFullPack, "FrameHook")`, "register_forward supplies only 7"},
+		{"FM description zero", "id", `register_forward(FM_GetGameDescription, "FrameHook")`, "register_forward supplies only 0"},
+		{"FM complex registration abstains", "id, extra", `register_forward(FM_KeyValue, "FrameHook")`, ""},
+		{"FM differently named selector abstains", "id, extra", `register_forward(FM_CreateInstBaseline, "FrameHook")`, ""},
 		{"FM ignore trailing", "id", `register_forward(FM_Use, "FrameHook")`, ""},
 		{"Ham entity", "id, extra", `RegisterHam(Ham_Spawn, "player", "FrameHook")`, "RegisterHam supplies only 1"},
 		{"Ham exact", "id, attacker, gib", `RegisterHam(Ham_Killed, "player", "FrameHook")`, ""},
