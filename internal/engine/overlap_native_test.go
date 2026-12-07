@@ -1,3 +1,5 @@
+//go:build linux || darwin || windows
+
 package engine
 
 import (
@@ -6,14 +8,16 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 )
 
 func TestEngineRequestsOverlapWithPrivateVirtualSources(t *testing.T) {
-	// Test the translated Linux/amd64 backend itself: public calls still
+	// Test the translated native backend itself: public calls still
 	// hold the slot and cannot prove that two cores were active at once.
 	type result struct {
 		output Output
@@ -24,14 +28,19 @@ func TestEngineRequestsOverlapWithPrivateVirtualSources(t *testing.T) {
 	type build struct {
 		value    int
 		assembly bool
+		invalid  bool
 	}
 	run := func(ctx context.Context, b build, rendezvous func(context.Context) error, overlap bool) result {
 		files := map[string]string{
 			"plugin.sma": "#include \"common.inc\"\npublic result() {\n    new unused;\n    return TEST_VALUE * 2;\n}\n",
 			"common.inc": fmt.Sprintf("#define TEST_VALUE %d\n", b.value),
 		}
+		if b.invalid {
+			files["common.inc"] = "#define TEST_VALUE missing_fixture_constant\n"
+		}
 		enter := rendezvous
 		open := SourceOpener(func(ctx context.Context, name string) (io.ReadCloser, int64, error) {
+			name = path.Clean(strings.ReplaceAll(name, "\\", "/"))
 			source, ok := files[name]
 			if !ok {
 				return nil, 0, os.ErrNotExist
@@ -60,12 +69,21 @@ func TestEngineRequestsOverlapWithPrivateVirtualSources(t *testing.T) {
 		return result{output, log.String(), diags, err}
 	}
 
-	builds := []build{{17, false}, {88, true}}
+	builds := []build{{value: 17}, {value: 88, assembly: true}, {invalid: true}}
 	var expected []result
 	for _, b := range builds {
 		r := run(t.Context(), b, nil, false)
-		if r.err != nil || len(r.output.Data) == 0 || len(r.diags) == 0 {
+		if r.err != nil || len(r.diags) == 0 {
 			t.Fatalf("invalid serial baseline for %+v: code %d, err %v, output %q", b, r.output.Code, r.err, r.log)
+		}
+		if b.invalid {
+			if r.output.Code <= 1 || len(r.output.Data) != 0 || !slices.ContainsFunc(r.diags, func(d Diagnostic) bool {
+				return d.Severity == "error" && strings.Contains(d.Message, "missing_fixture_constant")
+			}) {
+				t.Fatalf("invalid fixture must fail without an artifact: code %d, diagnostics %+v", r.output.Code, r.diags)
+			}
+		} else if r.output.Code > 1 || len(r.output.Data) == 0 {
+			t.Fatalf("valid fixture must produce an artifact: code %d, output %q", r.output.Code, r.log)
 		}
 		expected = append(expected, r)
 	}
