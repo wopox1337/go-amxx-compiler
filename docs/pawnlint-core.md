@@ -54,16 +54,33 @@ Provide comma-separated rule IDs and a nonempty reason after `--`. The suppressi
 | `amxx.missing-literal-callback` | A provably absent source name used as a callback in a byte-verified stock SDK. Requires the opt-in evidence below. |
 | `amxx.literal-callback-arity` | A same-file public handler requires more arguments than a verified stock dispatcher supplies. |
 | `amxx.deprecated-native` | A call bound to an explicitly deprecated native in a byte-verified stock SDK. Requires the opt-in evidence below. |
+| `amxx.enum-initializer-ellipsis` | File-scope scalar initialization such as `new row[Rows] = { -7, ... };` when the dimension resolves to a simple enum root, not an ordinary count. |
 | `tags.repeated-cast` | Two consecutive casts to the same resolved source tag, such as `Badge:Badge:value`. This is not a compiler tag mismatch. |
 
 All are off by default. Enable them by ID in project configuration or an
 override, and use any supported severity. The
 [example configuration](../internal/pawnlint/testdata/language/config.json)
-enables all four. An unresolved include, any macro directive, and unknown
+enables the baseline language checks. An unresolved include, any macro directive, and unknown
 directives make these rules opt out rather than guessing what preprocessing
 will produce. Findings also exclude unknown conditional arms and recovered
 spans. They do not prove a plugin builds or replace the compiler's warnings.
 The existing comment rule is independent of these semantic gates.
+
+### Enum layout versus numeric extent
+
+In `enum _:Rows { First, Second, End }`, the root `Rows` describes
+fields. In `new row[Rows] = { -7, ... };` the ellipsis does not
+repeat `-7` into the remaining fields. By contrast, `[3]` or the
+enum **member** used as a numeric count has ordinary flat array behavior.
+Use explicit field entries if the layout matters, or a numeric extent if
+you want an array of repeated cells. See the [VM regression](compiler-regressions.md).
+
+The opt-in rule deliberately checks only a single nonzero decimal seed
+followed by outer `...`, on a file-scope dimension bound to an earlier
+simple enum of at least two scalar fields. It skips nested field
+initializers, computed extents, custom offsets or steps, zero-filled
+arrays, includes, macros, and ambiguous or recovered source. It changes no
+compiler warning, source or bytecode and offers no automatic fix.
 
 ## Optional stock SDK include evidence
 
