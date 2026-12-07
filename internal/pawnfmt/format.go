@@ -34,6 +34,8 @@ type Options struct {
 	Width  int
 	Braces BraceStyle
 	Parse  syntax.ParseOptions
+	// TightSemicolons removes safe horizontal gaps before existing semicolons.
+	TightSemicolons bool
 	// Strict opts into verified layout changes and explicit statement terminators.
 	Strict bool
 }
@@ -54,7 +56,7 @@ type Result struct {
 	Withheld bool
 }
 
-// Format edits known CST indentation and, optionally, safe inline brace gaps.
+// Format edits known CST indentation and, optionally, safe brace and semicolon gaps.
 // Only the explicitly selected strict preset can change physical lines or add terminators.
 func Format(name string, source []byte, opts Options) (Result, error) {
 	return format(name, source, opts, false)
@@ -140,6 +142,9 @@ func format(name string, source []byte, opts Options, proveAMXX bool) (Result, e
 		p.unsafe[i] += p.unsafe[i-1]
 	}
 	p.visit(tree.Root, 0)
+	if opts.TightSemicolons && (!p.macros || resolved) {
+		p.tightenSemicolons()
+	}
 	if len(p.edits) == 0 {
 		return Result{Source: source}, nil
 	}
@@ -309,6 +314,22 @@ func (p *planner) indent(offset, depth int) {
 		p.levels = append(p.levels, p.levels[len(p.levels)-1]+p.unit)
 	}
 	p.edit(span.Start, span.End, p.levels[depth])
+}
+
+func (p *planner) tightenSemicolons() {
+	for i := 2; i < len(p.lex.Items); i++ {
+		tok, gap, left := p.lex.Items[i], p.lex.Items[i-1], p.lex.Items[i-2]
+		if tok.Kind != syntax.Punctuation || string(p.lex.Bytes(tok.Span)) != ";" ||
+			gap.Kind != syntax.Whitespace || left.Kind.IsTrivia() {
+			continue
+		}
+		line := p.line(tok.Start)
+		if p.unsafe[line] != 0 || p.line(left.End-1) != line ||
+			left.End != gap.Start || gap.End != tok.Start || !horizontalOnly(p.lex.Bytes(gap.Span)) {
+			continue
+		}
+		p.edit(gap.Start, gap.End, "")
+	}
 }
 
 func (p *planner) inlineBrace(index int) {
