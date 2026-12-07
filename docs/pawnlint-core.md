@@ -49,6 +49,7 @@ Provide comma-separated rule IDs and a nonempty reason after `--`. The suppressi
 | `amxx.array-after-destroy` | `ArraySize` receives the same local handle immediately after a stock `ArrayDestroy` in the same block. Off by default; requires verified stock SDK evidence. |
 | `amxx.trie-after-destroy` | `TrieGetSize` receives the same local handle immediately after stock `TrieDestroy`; same proof requirements. |
 | `amxx.datapack-after-destroy` | `GetPackPosition` receives the same local handle immediately after stock `DestroyDataPack`; same proof requirements. |
+| `amxx.empty-array-read` | `ArrayGetCell` reads a literal index immediately after verified fresh `ArrayCreate` or `ArrayClear` on the same local handle. |
 | `amxx.missing-literal-callback` | A provably absent source name used as a callback in a byte-verified stock SDK. Requires the opt-in evidence below. |
 | `amxx.deprecated-native` | A call bound to an explicitly deprecated native in a byte-verified stock SDK. Requires the opt-in evidence below. |
 | `tags.repeated-cast` | Two consecutive casts to the same resolved source tag, such as `Badge:Badge:value`. This is not a compiler tag mismatch. |
@@ -67,8 +68,8 @@ The existing comment rule is independent of these semantic gates.
 An embedder can attach `File.StockIncludes` to enable
 `flow.unreachable-after-branch`, `amxx.deprecated-native`, and
 `amxx.missing-literal-callback`, `amxx.literal-format`,
-`amxx.array-after-destroy`, `amxx.trie-after-destroy`, and
-`amxx.datapack-after-destroy` in a file
+`amxx.array-after-destroy`, `amxx.trie-after-destroy`,
+`amxx.datapack-after-destroy` and `amxx.empty-array-read` in a file
 with known includes:
 
 ```go
@@ -125,6 +126,13 @@ statements, aliasing, array elements, and conditional paths are not modeled.
 The companion rules apply the same proof to `TrieDestroy` → `TrieGetSize`
 and `DestroyDataPack` → `GetPackPosition`. All three rules are off by
 default and do not provide general ownership, iterator, or bounds analysis.
+
+The opt-in `amxx.empty-array-read` rule points at the literal index in
+`ArrayGetCell(items, 0)` after a fresh `new Array:items = ArrayCreate(1, 16)`
+or `ArrayClear(items)` in the same block. Reserved capacity allocates room
+for items but does not insert them. No warning is emitted across intervening
+statements, aliases, conditional paths, or computed indices. These checks do
+not track capacity, element counts, or arbitrary offsets through the program.
 
 SDK evidence is not a JSON setting and is never discovered automatically.
 On native CLI builds, use `pawnlint -stock-amxx-include /path/to/stock/include`

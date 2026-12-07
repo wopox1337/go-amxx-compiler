@@ -21,62 +21,18 @@ func checkDataPackAfterDestroy(c *Context) {
 // same local symbol. These stock destroy natives reset a valid handle passed
 // by reference; an already invalid input remains invalid. No alias inference.
 func checkStockHandleAfterDestroy(c *Context, header, destroy, read string) {
-	if c.language == nil || c.language.stockSymbols == nil {
+	a, bindings := stockHandleEvidence(c)
+	if a == nil {
 		return
 	}
-	a := c.language.stockSymbols
-	bindings := map[syntax.Span]pawn.SymbolID{}
-	for _, ref := range a.References {
-		if ref.Location.File == 1 && ref.Namespace == pawn.ValueName && ref.Guard == 0 &&
-			ref.Status == pawn.Resolved && len(ref.Candidates) == 1 &&
-			ref.MacroStatus == pawn.Unresolved && len(ref.MacroCandidates) == 0 {
-			bindings[syntax.Span(ref.Location.Span)] = ref.Candidates[0]
-		}
-	}
 	identify := func(stmt *syntax.Node) (name string, local pawn.SymbolID, use syntax.Span) {
-		call := stockHandleStatementCall(c, stmt)
-		if call == nil {
+		name, args := stockHandleNativeCall(a, bindings, stockHandleStatementCall(c, stmt), header)
+		if len(args) != 1 || (name != destroy && name != read) ||
+			(name == destroy && stmt.Kind != syntax.StatementNode) {
 			return "", 0, syntax.Span{}
 		}
-		var callee, args *syntax.Node
-		for _, child := range call.Children {
-			switch child.Kind {
-			case syntax.AtomNode:
-				callee = child
-			case syntax.ArgumentsNode:
-				args = child
-			}
-		}
-		if callee == nil || args == nil {
-			return "", 0, syntax.Span{}
-		}
-		native, ok := a.Declaration(bindings[callee.Span])
-		if !ok || (native.Name != destroy && native.Name != read) ||
-			native.Kind != pawn.Native || native.Guard != 0 || native.Location.File <= 1 ||
-			a.Files[native.Location.File-1].Source.Name != header ||
-			(native.Name == destroy && stmt.Kind != syntax.StatementNode) {
-			return "", 0, syntax.Span{}
-		}
-		var arg *syntax.Node
-		for _, child := range args.Children {
-			if child.Kind == syntax.TokenNode {
-				continue
-			}
-			if child.Kind != syntax.AtomNode || arg != nil {
-				return "", 0, syntax.Span{}
-			}
-			arg = child
-		}
-		if arg == nil {
-			return "", 0, syntax.Span{}
-		}
-		id := bindings[arg.Span]
-		sym, ok := a.Declaration(id)
-		if !ok || sym.Kind != pawn.Variable || sym.Guard != 0 || sym.Location.File != 1 ||
-			sym.Scope == 0 || a.Scopes[sym.Scope-1].Kind == pawn.FileScope {
-			return "", 0, syntax.Span{}
-		}
-		return native.Name, id, arg.Span
+		id := stockLocalHandle(a, bindings, args[0])
+		return name, id, args[0].Span
 	}
 	var visit func(*syntax.Node)
 	visit = func(n *syntax.Node) {
@@ -101,6 +57,62 @@ func checkStockHandleAfterDestroy(c *Context, header, destroy, read string) {
 		}
 	}
 	visit(c.Tree.Root)
+}
+
+func stockHandleEvidence(c *Context) (*pawn.Analysis, map[syntax.Span]pawn.SymbolID) {
+	if c.language == nil || c.language.stockSymbols == nil {
+		return nil, nil
+	}
+	a := c.language.stockSymbols
+	bindings := map[syntax.Span]pawn.SymbolID{}
+	for _, ref := range a.References {
+		if ref.Location.File == 1 && ref.Namespace == pawn.ValueName && ref.Guard == 0 &&
+			ref.Status == pawn.Resolved && len(ref.Candidates) == 1 &&
+			ref.MacroStatus == pawn.Unresolved && len(ref.MacroCandidates) == 0 {
+			bindings[syntax.Span(ref.Location.Span)] = ref.Candidates[0]
+		}
+	}
+	return a, bindings
+}
+
+func stockHandleNativeCall(a *pawn.Analysis, bindings map[syntax.Span]pawn.SymbolID, call *syntax.Node, header string) (string, []*syntax.Node) {
+	if call == nil {
+		return "", nil
+	}
+	var callee, args *syntax.Node
+	for _, child := range call.Children {
+		switch child.Kind {
+		case syntax.AtomNode:
+			callee = child
+		case syntax.ArgumentsNode:
+			args = child
+		}
+	}
+	if callee == nil || args == nil {
+		return "", nil
+	}
+	native, ok := a.Declaration(bindings[callee.Span])
+	if !ok || native.Kind != pawn.Native || native.Guard != 0 || native.Location.File <= 1 ||
+		a.Files[native.Location.File-1].Source.Name != header {
+		return "", nil
+	}
+	return native.Name, semanticChildren(args)
+}
+
+func stockLocalHandle(a *pawn.Analysis, bindings map[syntax.Span]pawn.SymbolID, arg *syntax.Node) pawn.SymbolID {
+	if arg.Kind != syntax.AtomNode {
+		return 0
+	}
+	id := bindings[arg.Span]
+	if sym, ok := a.Declaration(id); ok && stockLocalVariable(a, sym) {
+		return id
+	}
+	return 0
+}
+
+func stockLocalVariable(a *pawn.Analysis, sym pawn.Symbol) bool {
+	return sym.Kind == pawn.Variable && sym.Guard == 0 && sym.Location.File == 1 &&
+		sym.Scope != 0 && a.Scopes[sym.Scope-1].Kind != pawn.FileScope
 }
 
 func stockHandleStatementCall(c *Context, stmt *syntax.Node) *syntax.Node {
