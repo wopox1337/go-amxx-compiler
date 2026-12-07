@@ -143,7 +143,11 @@ literal mismatches, such as `fmt("%d", "42")`, and the declared shape of
 an unambiguous variable in the same file. For example, `new values[2]` passed
 directly to `%d` is an array, not a scalar; pass the intended element instead.
 A declared scalar passed to `%s` is also flagged. An array passed to `%s`
-is not proof of a valid string.
+is not proof of a valid string. A scalar declared with the verified SDK's
+`Float:` tag also warns with `%d`, `%i`, or `%u`: these specifiers print
+the cell as an integer, not as a float. Use `%f` to print the float or
+`floatround(value)` to convert it. Hexadecimal and binary output may be
+intentional raw-bit inspection; they do not get this tag warning.
 
 This declaration check abstains on parameters, indexed/computed expressions,
 explicit casts, and unresolved or conditional bindings. Local macro
