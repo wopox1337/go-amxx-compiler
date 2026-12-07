@@ -271,6 +271,10 @@ func TestBufferedStockFormatBinding(t *testing.T) {
 	}`
 	for _, tc := range []struct{ name, definition, call, want string }{
 		{"missing argument", wrapper, `audit("%d");`, `"%d"`},
+		{"implicit terminators", "#pragma semicolon 0\n" + strings.ReplaceAll(wrapper, ";", ""), `audit("%d");`, `"%d"`},
+		{"implicit terminators with argument", "#pragma semicolon 0\n" + strings.ReplaceAll(wrapper, ";", ""), `audit("%d", 7);`, ""},
+		{"strict needs semicolons", "#pragma semicolon 1\n" + strings.ReplaceAll(wrapper, ";", ""), `audit("%d");`, ""},
+		{"same line is not a terminator", strings.Replace(wrapper, ";\n\t\tvformat", " vformat", 1), `audit("%d");`, ""},
 		{"with argument", wrapper, `audit("%d", 7);`, ""},
 		{"wrong ABI index", strings.Replace(wrapper, "pattern, 2", "pattern, 3", 1), `audit("%d");`, ""},
 		{"not the stock logger", strings.Replace(wrapper, "server_print", "another_logger", 1), `audit("%d");`, ""},
