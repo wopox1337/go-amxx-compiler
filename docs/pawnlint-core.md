@@ -52,6 +52,7 @@ Provide comma-separated rule IDs and a nonempty reason after `--`. The suppressi
 | `amxx.datapack-after-destroy` | `GetPackPosition` receives the same local handle immediately after stock `DestroyDataPack`; same proof requirements. |
 | `amxx.empty-array-read` | `ArrayGetCell` reads a literal index immediately after verified fresh `ArrayCreate` or `ArrayClear` on the same local handle. |
 | `amxx.missing-literal-callback` | A provably absent source name used as a callback in a byte-verified stock SDK. Requires the opt-in evidence below. |
+| `amxx.literal-callback-arity` | A same-file public handler requires more arguments than a byte-verified stock `register_clcmd` supplies. |
 | `amxx.deprecated-native` | A call bound to an explicitly deprecated native in a byte-verified stock SDK. Requires the opt-in evidence below. |
 | `tags.repeated-cast` | Two consecutive casts to the same resolved source tag, such as `Badge:Badge:value`. This is not a compiler tag mismatch. |
 
@@ -68,7 +69,7 @@ The existing comment rule is independent of these semantic gates.
 
 An embedder can attach `File.StockIncludes` to enable
 `flow.unreachable-after-branch`, `amxx.deprecated-native`, and
-`amxx.missing-literal-callback`, `amxx.literal-format`, `amxx.literal-format-type`,
+`amxx.missing-literal-callback`, `amxx.literal-callback-arity`, `amxx.literal-format`, `amxx.literal-format-type`,
 `amxx.array-after-destroy`, `amxx.trie-after-destroy`,
 `amxx.datapack-after-destroy` and `amxx.empty-array-read` in a file
 with known includes:
@@ -184,3 +185,11 @@ or selector-dependent signatures, and does not guarantee that a declaration
 actually exports the name or has the right parameters. All plausible same-name
 declarations veto a warning; unknown SDKs (including ReAPI and custom include
 overrides) also cause it to abstain. No automatic rewrite is offered.
+
+Enable the separate `amxx.literal-callback-arity` rule to catch an ordinary
+same-file `public` command handler with four or more required parameters.
+The pinned [command dispatcher](https://github.com/alliedmodders/amxmodx/blob/edfa842d75d261bce362d40642a8c9731f75529e/amxmodx/meta_api.cpp#L1150)
+passes three cells: the player index, access flags, and command ID. Fewer
+parameters are valid when a handler ignores trailing values. This rule
+currently covers only stock `register_clcmd`. It skips dynamic names, alternative
+export forms, and ambiguous or nonlocal declarations; it does not infer types.
