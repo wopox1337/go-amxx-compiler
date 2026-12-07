@@ -52,7 +52,7 @@ Provide comma-separated rule IDs and a nonempty reason after `--`. The suppressi
 | `amxx.datapack-after-destroy` | `GetPackPosition` receives the same local handle immediately after stock `DestroyDataPack`; same proof requirements. |
 | `amxx.empty-array-read` | `ArrayGetCell` reads a literal index immediately after verified fresh `ArrayCreate` or `ArrayClear` on the same local handle. |
 | `amxx.missing-literal-callback` | A provably absent source name used as a callback in a byte-verified stock SDK. Requires the opt-in evidence below. |
-| `amxx.literal-callback-arity` | A same-file public handler requires more arguments than a byte-verified stock `register_clcmd` supplies. |
+| `amxx.literal-callback-arity` | A same-file public handler requires more arguments than a byte-verified stock `register_clcmd` or `set_task` supplies. |
 | `amxx.deprecated-native` | A call bound to an explicitly deprecated native in a byte-verified stock SDK. Requires the opt-in evidence below. |
 | `tags.repeated-cast` | Two consecutive casts to the same resolved source tag, such as `Badge:Badge:value`. This is not a compiler tag mismatch. |
 
@@ -190,6 +190,11 @@ Enable the separate `amxx.literal-callback-arity` rule to catch an ordinary
 same-file `public` command handler with four or more required parameters.
 The pinned [command dispatcher](https://github.com/alliedmodders/amxmodx/blob/edfa842d75d261bce362d40642a8c9731f75529e/amxmodx/meta_api.cpp#L1150)
 passes three cells: the player index, access flags, and command ID. Fewer
-parameters are valid when a handler ignores trailing values. This rule
-currently covers only stock `register_clcmd`. It skips dynamic names, alternative
+parameters are valid when a handler ignores trailing values.
+
+For stock `set_task`, omitting the fifth argument or passing a plain decimal
+`0` means the timer passes only its ID. A proven positive decimal length
+means it passes the array and then the ID, regardless of scheduling flags.
+See the pinned [task dispatcher](https://github.com/alliedmodders/amxmodx/blob/edfa842d75d261bce362d40642a8c9731f75529e/amxmodx/CTask.cpp#L125).
+The rule skips computed or named lengths, dynamic names, alternative
 export forms, and ambiguous or nonlocal declarations; it does not infer types.

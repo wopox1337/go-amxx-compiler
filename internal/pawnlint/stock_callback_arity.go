@@ -2,6 +2,7 @@ package pawnlint
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/wopox1337/go-amxx-compiler/internal/syntax"
@@ -12,10 +13,6 @@ func checkLiteralCallbackArity(c *Context) {
 	if c.language == nil || c.language.stockSymbols == nil {
 		return
 	}
-	// The pinned amxmodx.cpp register_clcmd registers three FP_CELLs
-	// unconditionally, and meta_api.cpp passes client id, access flags,
-	// and command id. Shorter signatures can ignore trailing cells.
-	const commandArgs = 3
 	names := make(map[string]int)
 	for _, s := range c.language.stockSymbols.Symbols {
 		if s.Namespace == pawn.ValueName {
@@ -27,21 +24,65 @@ func checkLiteralCallbackArity(c *Context) {
 		if n.Kind != syntax.FunctionNode || !c.Definite(n.Span) {
 			continue
 		}
-		name, required, ok := c.commandCallbackFormals(n)
+		name, required, ok := c.stockCallbackFormals(n)
 		if ok && names[name] == 1 {
 			formals[name] = required
 		}
 	}
-	c.forEachStockLiteralCallback(func(t syntax.Item, name, native string) {
-		if required := formals[name]; native == "register_clcmd" && required > commandArgs {
-			c.Emit(t.Span, fmt.Sprintf("Callback %q declares %d required parameters, but %s supplies only %d", name, required, native, commandArgs))
+	c.forEachStockLiteralCallback(func(t syntax.Item, name, native string, args []*syntax.Node) {
+		supplied, proved := c.stockCallbackArity(native, args)
+		if required := formals[name]; proved && required > supplied {
+			c.Emit(t.Span, fmt.Sprintf("Callback %q declares %d required parameters, but %s supplies only %d", name, required, native, supplied))
 		}
 	})
 }
 
+func (c *Context) stockCallbackArity(native string, args []*syntax.Node) (int, bool) {
+	switch native {
+	case "register_clcmd":
+		// register_clcmd registers three FP_CELLs and the dispatcher sends
+		// the client id, access flags and command id.
+		return 3, len(args) <= 6
+	case "set_task":
+		// The pinned include defaults len to 0; amxmodx.cpp registers 1
+		// cell for a zero length, or an array and a cell otherwise.
+		// CTask::execute follows the same layouts. Task flags only schedule
+		// the callback; the fifth argument chooses its actual call shape.
+		if len(args) <= 4 {
+			return 1, true
+		}
+		if len(args) > 7 || args[4].Kind != syntax.AtomNode {
+			return 0, false
+		}
+		tokens := c.significant(args[4])
+		if len(tokens) != 1 || tokens[0].Kind != syntax.Integer {
+			return 0, false
+		}
+		raw := c.sourceWord(tokens[0])
+		if raw != "0" && strings.HasPrefix(raw, "0") {
+			return 0, false
+		}
+		// No evaluator here: accept only plain decimal cells within range.
+		for _, ch := range raw {
+			if ch < '0' || ch > '9' {
+				return 0, false
+			}
+		}
+		length, err := strconv.ParseInt(raw, 10, 32)
+		if err != nil {
+			return 0, false
+		}
+		if length == 0 {
+			return 1, true
+		}
+		return 2, true
+	}
+	return 0, false
+}
+
 // Prove only an ordinary same-file public definition. Defaulted or variadic
 // parameters, aliases, state labels and unsupported formals stay out.
-func (c *Context) commandCallbackFormals(n *syntax.Node) (string, int, bool) {
+func (c *Context) stockCallbackFormals(n *syntax.Node) (string, int, bool) {
 	var params, body *syntax.Node
 	for _, ch := range n.Children {
 		switch ch.Kind {

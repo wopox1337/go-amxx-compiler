@@ -111,6 +111,16 @@ func TestStockAMXX1105490MissingLiteralCallback(t *testing.T) {
 			t.Fatal(err)
 		}
 		assertCallbackArity(t, call, got, proof == stock)
+		task := "#include <amxmodx>\npublic TaskTick(data[], id) {}\npublic run() { set_task(1.0, \"TaskTick\"); }\n"
+		got, err = arityEngine.Analyze(File{Path: "test.sma", Source: []byte(task), StockIncludes: proof})
+		if err != nil {
+			t.Fatal(err)
+		}
+		expected := ""
+		if proof == stock {
+			expected = "1"
+		}
+		assertTaskCallbackArity(t, task, got, expected)
 	}
 
 	all := "#include <amxmodx>\n#include <fakemeta>\n#include <hamsandwich>\n"

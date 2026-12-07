@@ -50,7 +50,7 @@ func checkMissingLiteralCallback(c *Context) {
 		seenInSDK[name] = false
 		return false
 	}
-	c.forEachStockLiteralCallback(func(t syntax.Item, name, native string) {
+	c.forEachStockLiteralCallback(func(t syntax.Item, name, native string, _ []*syntax.Node) {
 		if !names[name] && !inSDK(name) {
 			c.Emit(t.Span, fmt.Sprintf("Callback %q passed to %s has no source declaration", name, native))
 		}
@@ -79,7 +79,7 @@ func (c *Context) stockCallbackCalls() map[syntax.Span]pawn.Reference {
 	return calls
 }
 
-func (c *Context) forEachStockLiteralCallback(report func(syntax.Item, string, string)) {
+func (c *Context) forEachStockLiteralCallback(report func(syntax.Item, string, string, []*syntax.Node)) {
 	calls := c.stockCallbackCalls()
 	if len(calls) == 0 {
 		return
@@ -98,9 +98,12 @@ func (c *Context) forEachStockLiteralCallback(report func(syntax.Item, string, s
 			}
 			if callee != nil && args != nil {
 				if ref, ok := calls[callee.Span]; ok {
-					t, name, ok := c.literalCallback(args, stockCallbackNative[ref.Name].index)
-					if ok {
-						report(t, name, ref.Name)
+					positional := stockCallbackArguments(args)
+					index := stockCallbackNative[ref.Name].index
+					if index < len(positional) {
+						if t, name, ok := c.literalCallback(positional[index]); ok {
+							report(t, name, ref.Name, positional)
+						}
 					}
 				}
 			}
@@ -112,21 +115,23 @@ func (c *Context) forEachStockLiteralCallback(report func(syntax.Item, string, s
 	visit(c.Tree.Root)
 }
 
-func (c *Context) literalCallback(args *syntax.Node, index int) (syntax.Item, string, bool) {
-	var arg *syntax.Node
+func stockCallbackArguments(args *syntax.Node) []*syntax.Node {
+	var positional []*syntax.Node
 	for _, ch := range args.Children {
 		switch ch.Kind {
 		case syntax.TokenNode:
 			continue
 		case syntax.NamedArgumentNode, syntax.ErrorNode, syntax.MissingNode:
-			return syntax.Item{}, "", false
+			return nil
+		default:
+			positional = append(positional, ch)
 		}
-		if index == 0 {
-			arg = ch
-		}
-		index--
 	}
-	if arg == nil || arg.Kind != syntax.AtomNode {
+	return positional
+}
+
+func (c *Context) literalCallback(arg *syntax.Node) (syntax.Item, string, bool) {
+	if arg.Kind != syntax.AtomNode {
 		return syntax.Item{}, "", false
 	}
 	tokens := c.significant(arg)
