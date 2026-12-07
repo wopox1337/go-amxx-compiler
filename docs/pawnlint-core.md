@@ -224,6 +224,9 @@ is a single fixed signature. Alias spellings and complex registrations are
 intentionally unchecked. For Ham the generator proves 428 selectors against
 the Pawn and C++ enum ordinals, hook table keys and fixed forward factories.
 Removed hooks, mismatched keys and complex factories remain unchecked.
+The warning points at the first formal that the dispatcher does not supply.
+Identical registrations share one finding at that declaration. Suppressions
+before either the offending formal or the original callback literal still work.
 These checks count arguments; they don't establish parameter types or whether
 an engine or mod provides the selected hook. For example:
 

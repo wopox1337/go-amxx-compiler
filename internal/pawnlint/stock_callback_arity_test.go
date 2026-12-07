@@ -50,10 +50,10 @@ func assertCallbackArity(t *testing.T, source string, got []Finding, want bool) 
 		return
 	}
 	if len(got) != 1 || got[0].Rule != LiteralCallbackArity ||
-		source[got[0].Start.Offset:got[0].End.Offset] != "\"Command\"" ||
+		source[got[0].Start.Offset:got[0].End.Offset] != "extra" ||
 		!strings.Contains(got[0].Message, "4 required parameters") ||
 		!strings.Contains(got[0].Message, "supplies only 3") {
-		t.Fatalf("expected one warning on callback literal; got %+v", got)
+		t.Fatalf("expected one warning on the extra formal; got %+v", got)
 	}
 }
 
@@ -100,9 +100,40 @@ func assertTaskCallbackArity(t *testing.T, source string, got []Finding, expecte
 		}
 		return
 	}
+	formal := "extra"
+	if expected == "1" && strings.Contains(source, "TaskTick(data[], id)") {
+		formal = "id"
+	}
 	if len(got) != 1 || got[0].Rule != LiteralCallbackArity ||
-		source[got[0].Start.Offset:got[0].End.Offset] != "\"TaskTick\"" ||
+		source[got[0].Start.Offset:got[0].End.Offset] != formal ||
 		!strings.HasSuffix(got[0].Message, "set_task supplies only "+expected) {
-		t.Fatalf("expected a warning on callback literal for %s supplied args; got %+v", expected, got)
+		t.Fatalf("expected a warning on the extra formal for %s supplied args; got %+v", expected, got)
+	}
+}
+
+func TestStockCallbackArityReportsFirstExtraFormalOnce(t *testing.T) {
+	headers := map[string][]byte{"amxmodx.inc": []byte("native register_clcmd(cmd[], function[]);\n")}
+	const source = `#include <amxmodx>
+public Handler(id, level, cid,
+    Float:extra[2],
+    another) {}
+public run() {
+    register_clcmd("one", "Handler");
+    register_clcmd("two", "Handler");
+}
+`
+	tree := syntax.Parse("test.sma", []byte(source), syntax.ParseOptions{})
+	if len(tree.Diagnostics) != 0 {
+		t.Fatalf("invalid fixture: %+v", tree.Diagnostics)
+	}
+	c := newContextWithResolvedModes(&tree, true)
+	c.language = &languageFacts{stockSymbols: analyzeStockBindings(&tree, syntax.ParseOptions{}, headers)}
+	c.rule, c.severity = LiteralCallbackArity, Warning
+	checkLiteralCallbackArity(&c)
+	got := c.findings
+	if len(got) != 1 || got[0].Start.Line != 3 ||
+		source[got[0].Start.Offset:got[0].End.Offset] != "Float:extra[2]" ||
+		!strings.Contains(got[0].Message, "5 required parameters") {
+		t.Fatalf("expected one warning on the first extra formal; got %+v", got)
 	}
 }

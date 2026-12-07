@@ -19,21 +19,39 @@ func checkLiteralCallbackArity(c *Context) {
 			names[strings.TrimPrefix(s.Name, "@")]++
 		}
 	}
-	formals := make(map[string]int)
+	formals := make(map[string][]syntax.Span)
 	for _, n := range c.Tree.Root.Children {
 		if n.Kind != syntax.FunctionNode || !c.Definite(n.Span) {
 			continue
 		}
-		name, required, ok := c.stockCallbackFormals(n)
+		name, spans, ok := c.stockCallbackFormals(n)
 		if ok && names[name] == 1 {
-			formals[name] = required
+			formals[name] = spans
 		}
 	}
 	selectors := c.stockCallbackSelectors()
+	type diagnosticKey struct {
+		span    syntax.Span
+		message string
+	}
+	reported := make(map[diagnosticKey]bool)
 	c.forEachStockLiteralCallback(func(t syntax.Item, name, native string, args []*syntax.Node) {
 		supplied, proved := c.stockCallbackArity(native, args, selectors)
-		if required := formals[name]; proved && required > supplied {
-			c.Emit(t.Span, fmt.Sprintf("Callback %q declares %d required parameters, but %s supplies only %d", name, required, native, supplied))
+		spans := formals[name]
+		if !proved || len(spans) <= supplied {
+			return
+		}
+		// Keep existing call-site suppressions valid. Emit also accepts a
+		// suppression immediately before the now-highlighted formal.
+		if !c.eligible(t.Span) || c.muted[c.position(t.Start).Line][c.rule] {
+			return
+		}
+		span := spans[supplied]
+		message := fmt.Sprintf("Callback %q declares %d required parameters, but %s supplies only %d", name, len(spans), native, supplied)
+		key := diagnosticKey{span, message}
+		if !reported[key] {
+			reported[key] = true
+			c.Emit(span, message)
 		}
 	})
 }
@@ -86,7 +104,7 @@ func (c *Context) stockCallbackArity(native string, args []*syntax.Node, selecto
 
 // Prove only an ordinary same-file public definition. Defaulted or variadic
 // parameters, aliases, state labels and unsupported formals stay out.
-func (c *Context) stockCallbackFormals(n *syntax.Node) (string, int, bool) {
+func (c *Context) stockCallbackFormals(n *syntax.Node) (string, []syntax.Span, bool) {
 	var params, body *syntax.Node
 	for _, ch := range n.Children {
 		switch ch.Kind {
@@ -97,14 +115,14 @@ func (c *Context) stockCallbackFormals(n *syntax.Node) (string, int, bool) {
 		}
 	}
 	if params == nil || body == nil {
-		return "", 0, false
+		return "", nil, false
 	}
 	tokens := c.significant(n)
 	if len(tokens) != 2 || c.sourceWord(tokens[0]) != "public" ||
 		tokens[1].Kind != syntax.Identifier || tokens[1].End > params.Start {
-		return "", 0, false
+		return "", nil, false
 	}
-	required := 0
+	var spans []syntax.Span
 	for _, ch := range params.Children {
 		switch ch.Kind {
 		case syntax.TokenNode:
@@ -112,13 +130,13 @@ func (c *Context) stockCallbackFormals(n *syntax.Node) (string, int, bool) {
 		case syntax.ParameterNode:
 			for _, t := range c.significant(ch) {
 				if word := c.sourceWord(t); word == "=" || word == "..." {
-					return "", 0, false
+					return "", nil, false
 				}
 			}
-			required++
+			spans = append(spans, ch.Span)
 		default:
-			return "", 0, false
+			return "", nil, false
 		}
 	}
-	return c.sourceWord(tokens[1]), required, true
+	return c.sourceWord(tokens[1]), spans, true
 }
