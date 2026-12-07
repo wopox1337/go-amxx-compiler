@@ -46,7 +46,7 @@ Provide comma-separated rule IDs and a nonempty reason after `--`. The suppressi
 | `scope.parameter-shadows-function` | A parameter whose spelling hides a unique, known file-scope function. Ordinary variable shadowing is left to compiler warning 219. |
 | `flow.unreachable-after-branch` | The statement after a simple two-arm `if` when one arm returns and the other exits. Direct returns and two branches that both return remain the compiler's warning 225. Functions containing labels or `goto` are excluded. |
 | `amxx.literal-format` | A fixed-argument string literal in stock `format`, `formatex` or `fmt` describes more arguments than the call supplies. Requires the opt-in evidence below. |
-| `amxx.literal-format-type` | Plain scalar/string literals that mismatch verified stock format operands; off by default. |
+| `amxx.literal-format-type` | Source literals and unambiguous scalar/array declarations that mismatch verified stock format operands; off by default. |
 | `amxx.array-after-destroy` | `ArraySize` receives the same local handle immediately after a stock `ArrayDestroy` in the same block. Off by default; requires verified stock SDK evidence. |
 | `amxx.trie-after-destroy` | `TrieGetSize` receives the same local handle immediately after stock `TrieDestroy`; same proof requirements. |
 | `amxx.datapack-after-destroy` | `GetPackPosition` receives the same local handle immediately after stock `DestroyDataPack`; same proof requirements. |
@@ -138,13 +138,17 @@ or interpret translation directives, escaped strings, named/defaulted
 arguments, or the forwarded argument vectors in `vformat` and `vdformat`.
 
 The separate opt-in `amxx.literal-format-type` rule uses the same fixed
-literal formats and reports only obvious source literal mismatches, such as a
-string literal for `%d`, a scalar literal for `%s`, or a rational literal for
-an integer conversion. It points at the mismatched operand. For example,
-`fmt("%d", "42")` should use `%s` for text or pass the cell `42`.
-Variables, computed values, explicit casts, and packed or raw literals are not
-inferred. Integer literals with `%f` are left to the caller; the rule does
-not infer runtime tag conversions.
+literal formats and points at the mismatched operand. It checks obvious
+literal mismatches, such as `fmt("%d", "42")`, and the declared shape of
+an unambiguous variable in the same file. For example, `new values[2]` passed
+directly to `%d` is an array, not a scalar; pass the intended element instead.
+A declared scalar passed to `%s` is also flagged. An array passed to `%s`
+is not proof of a valid string.
+
+This declaration check abstains on parameters, indexed/computed expressions,
+explicit casts, and unresolved or conditional bindings. Local macro
+definitions disable the declaration proof, not existing literal checks.
+Packed/raw literals and runtime tag conversions remain outside the rule.
 
 The opt-in `amxx.array-after-destroy` rule reports `ArrayDestroy(items);`
 immediately followed by `ArraySize(items)` or `return ArraySize(items)` in
