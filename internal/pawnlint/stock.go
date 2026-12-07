@@ -12,7 +12,7 @@ import (
 const StockAMXX1105490 = "amxx-1.10.0.5490"
 
 // StockIncludes is optional proof supplied by an embedding caller. It must
-// read the exact source the compiler would select for the angle include, in
+// read the exact source the compiler would select for an include, in
 // order (not a copy from a different include search path). The name passed
 // to ReadResolved ends in .inc. The analyzer never opens a file.
 // NoImplicitPrefix additionally asserts that the compiler has no implicit
@@ -24,6 +24,10 @@ type StockIncludes struct {
 	// NoExternalSymbols additionally asserts no command-line or injected
 	// preprocessor symbols. Required for SDK symbol binding, not stock flow.
 	NoExternalSymbols bool
+	// NoLocalShadows asserts that relative lookup cannot replace any
+	// verified include. Leave false when working-directory contents or
+	// resolution precedence are unknown, as in the standalone CLI.
+	NoLocalShadows bool
 }
 
 func verifiedStockFlow(root *syntax.Tree, opts syntax.ParseOptions, sdk *StockIncludes) bool {
@@ -31,10 +35,10 @@ func verifiedStockFlow(root *syntax.Tree, opts syntax.ParseOptions, sdk *StockIn
 		opts.InitialEscape != 0 && opts.InitialEscape != '^' {
 		return false
 	}
-	return proveStockFlow(root, sdk.ReadResolved, stock1105490)
+	return proveStockFlow(root, sdk.ReadResolved, stock1105490, sdk.NoLocalShadows)
 }
 
-func proveStockFlow(root *syntax.Tree, read func(string) ([]byte, bool), hashes map[string][]string) bool {
+func proveStockFlow(root *syntax.Tree, read func(string) ([]byte, bool), hashes map[string][]string, local bool) bool {
 	// Built-in text substitutions inserted by the pinned compiler.
 	prefixes := map[string]bool{"__DATE__": true, "__TIME__": true, "__FILE__": true, "__BINARY__": true}
 	seen := map[string]bool{}
@@ -44,10 +48,9 @@ func proveStockFlow(root *syntax.Tree, read func(string) ([]byte, bool), hashes 
 		if seen[name] {
 			return true
 		}
-		allowedHashes, reapi := hashes[name], false
+		allowedHashes := hashes[name]
 		if len(allowedHashes) == 0 {
-			allowedHashes, reapi = compatibleReAPI5290358[name]
-			reapi = len(allowedHashes) > 0
+			allowedHashes = compatiblePackageHeaders[name]
 		}
 		if len(seen) >= 64 || len(allowedHashes) == 0 {
 			return false
@@ -72,7 +75,7 @@ func proveStockFlow(root *syntax.Tree, read func(string) ([]byte, bool), hashes 
 			words := directiveWords(header, d)
 			switch d.Name {
 			case "include":
-				dep, ok := stockPath(header, d)
+				dep, ok := stockPath(header, d, local)
 				if !ok || !verify(dep) {
 					return false
 				}
@@ -98,11 +101,9 @@ func proveStockFlow(root *syntax.Tree, read func(string) ([]byte, bool), hashes 
 				switch words[2] {
 				case "rational", "deprecated":
 				case "loadlib", "reqlib", "library":
-					// Pinned Fakemeta/Ham headers set runtime library
-					// requirements, not lexical modes or declarations.
-					if len(words) != 4 || !(reapi && name == "reapi.inc" && words[3] == "reapi" ||
-						words[2] != "library" && ((name == "fakemeta.inc" && words[3] == "fakemeta") ||
-							(name == "hamsandwich.inc" && words[3] == "hamsandwich"))) {
+					// These exact SDK headers register runtime library
+					// requirements; these pragmas do not change parsing modes.
+					if len(words) != 4 || !verifiedLibraryPragma(name, words[2], words[3]) {
 						return false
 					}
 				default:
@@ -131,7 +132,7 @@ func proveStockFlow(root *syntax.Tree, read func(string) ([]byte, bool), hashes 
 		words := directiveWords(root.Lexed, d)
 		switch d.Name {
 		case "include":
-			name, ok := stockPath(root.Lexed, d)
+			name, ok := stockPath(root.Lexed, d, local)
 			if !ok || !verify(name) {
 				return false
 			}
@@ -180,6 +181,26 @@ func proveStockFlow(root *syntax.Tree, read func(string) ([]byte, bool), hashes 
 	return true
 }
 
+func verifiedLibraryPragma(header, pragma, library string) bool {
+	switch header {
+	case "reapi.inc":
+		return library == "reapi"
+	case "hl_wpnmod.inc":
+		return library == "weaponmod"
+	case "EnvironmentVariables.inc":
+		return library == "environmentvariables"
+	case "addtofullpack_manager.inc":
+		return pragma != "library" && library == "addtofullpack_manager"
+	case "easy_http.inc", "easy_http_json.inc":
+		return pragma != "library" && library == "easy_http"
+	case "fakemeta.inc":
+		return pragma != "library" && library == "fakemeta"
+	case "hamsandwich.inc":
+		return pragma != "library" && library == "hamsandwich"
+	}
+	return false
+}
+
 func directiveTokens(src syntax.Result, d syntax.Directive) []syntax.Item {
 	start := sort.Search(len(src.Items), func(i int) bool { return src.Items[i].Start >= d.Start })
 	var tokens []syntax.Item
@@ -202,14 +223,24 @@ func directiveWords(src syntax.Result, d syntax.Directive) []string {
 	return words
 }
 
-func stockPath(src syntax.Result, d syntax.Directive) (string, bool) {
+func stockPath(src syntax.Result, d syntax.Directive, local bool) (string, bool) {
 	t := directiveTokens(src, d)
-	if len(t) < 5 || string(src.Bytes(t[2].Span)) != "<" || string(src.Bytes(t[len(t)-1].Span)) != ">" {
+	if d.Continued || len(t) < 3 {
 		return "", false
 	}
-	// Take the exact bytes, not a reconstruction that could join parts
-	// from an include like <amx modx>.
-	name := string(src.Source[t[2].End:t[len(t)-1].Start])
+	// Take exact contiguous bytes; do not join tokens in <amx modx>.
+	operand := src.Source[t[2].Start:t[len(t)-1].End]
+	var name string
+	switch {
+	case len(operand) >= 3 && operand[0] == '<' && operand[len(operand)-1] == '>':
+		name = string(operand[1 : len(operand)-1])
+	case local && len(operand) >= 3 && operand[0] == '"' && operand[len(operand)-1] == '"':
+		name = string(operand[1 : len(operand)-1])
+	case local:
+		name = string(operand)
+	default:
+		return "", false
+	}
 	if name == "" || len(name) > 64 {
 		return "", false
 	}

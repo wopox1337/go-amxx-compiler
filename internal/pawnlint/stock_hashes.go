@@ -43,7 +43,7 @@ var stock1105490 = map[string][]string{
 // ReAPI 5.29.0.358 at 1c448d06e8c1cebaea061d6b81b94e85f6262649,
 // with reapi_version.inc from that release's binary asset. These exact
 // bytes match the Playground package and no workspace substitute is trusted.
-var compatibleReAPI5290358 = map[string][]string{
+var compatiblePackageHeaders = map[string][]string{
 	"cssdk_const.inc":         {"88bfe602a7c01414436f49c8e38e6b6d82dea62fd398c4e9ba9bde94eedf3041"},
 	"reapi.inc":               {"b704a522cf4fef7d1d2885c453f541d40dcb11b34d40c8847a72dbe5712379f1"},
 	"reapi_engine.inc":        {"193238175a53206928d8b60d3c36c85bf82f3e09fcae1a564284cbc22a48f610"},
@@ -54,4 +54,15 @@ var compatibleReAPI5290358 = map[string][]string{
 	"reapi_reunion.inc":       {"0622b6a0365e33c4399dba6d90791748c6e8a6c11be61fc7794fc3de582b15d2"},
 	"reapi_version.inc":       {"00668810544393a942391b93cf0e42c7987b2edac97743304b020f3c701780c1"},
 	"reapi_vtc.inc":           {"ff03d8612961065584745004bd0ba570669ebcf4139c8ac4a58f6010739f71a3"},
+	// amxxeasyhttp 1.5.0 at 06bc647b2a8897280ce87891d114c4111d85e034.
+	"easy_http.inc":      {"31b2e852ceaa2012bdfc8725f8dad41cbf0b67a271c7c97ea60c130807af9bdd"},
+	"easy_http_json.inc": {"9b804efd85b2d2b1bc9fa125e0de4789db84bcdd1f964ebb2f2faec8ed4f831d"},
+	// addtofullpack-manager 1.1.0 at c83d11d80fccc137c49faed7dee7747e6f16e103.
+	"addtofullpack_manager.inc": {"6259fe32a287fe773e1d45d6486f1e89ee74dc7c7b5031ca4db4085e4c40e3ef"},
+	// weaponmod 2025-10-05 at ec67f02d3353d6bf5a41eedcec1033aa7af308d6.
+	"hl_wpnmod.inc":        {"c2ae722e7671461e2e33c2b17a7798258ee953c7439f3deae569122193fb7c96"},
+	"hl_wpnmod_compat.inc": {"ef69ccbf490681c5a6e43adad86f43c17b669346a28b3739bbc9ce0d435633d6"},
+	"hl_wpnmod_const.inc":  {"7d849400881b01f5925c6a95e306d4ea937a3f0e65f73a7e5fe478d574e3aa61"},
+	// environmentvariables 0.0.2 at 6acc8a82782acdb901ee1a09fa6b39de0688dafa.
+	"EnvironmentVariables.inc": {"970d9eac02d727959c9760230719decf9a7d97c52ddef19b3128df8d1e45056d"},
 }

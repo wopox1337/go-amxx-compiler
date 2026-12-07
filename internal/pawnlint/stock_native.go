@@ -52,10 +52,10 @@ func stockLintFacts(tree *syntax.Tree, opts syntax.ParseOptions, sdk *StockInclu
 	if !verifiedStockFlow(tree, opts, &proof) {
 		return false, nil
 	}
-	return true, analyzeStockBindings(tree, opts, headers)
+	return true, analyzeVerifiedBindings(tree, opts, headers, sdk.NoLocalShadows)
 }
 
-func analyzeStockBindings(tree *syntax.Tree, opts syntax.ParseOptions, headers map[string][]byte) *pawn.Analysis {
+func analyzeVerifiedBindings(tree *syntax.Tree, opts syntax.ParseOptions, headers map[string][]byte, local bool) *pawn.Analysis {
 	absent := make(map[string]bool)
 	for _, data := range headers {
 		if match := stockGuard.FindSubmatch(data); match != nil && string(match[1]) == string(match[2]) {
@@ -67,7 +67,7 @@ func analyzeStockBindings(tree *syntax.Tree, opts syntax.ParseOptions, headers m
 		MaxIncludes: 64, MaxIncludeBytes: 1 << 20, EvaluateConditions: true,
 		ConditionInputs: pawn.ConditionInputs{Absent: absent},
 		ResolveInclude: func(req pawn.IncludeRequest) (pawn.Source, bool) {
-			if req.Quoted || req.LocalSearch || req.Optional {
+			if req.LocalSearch && !local || req.Optional {
 				return pawn.Source{}, false
 			}
 			name := req.Path
