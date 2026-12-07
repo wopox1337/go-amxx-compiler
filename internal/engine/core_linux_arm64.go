@@ -2676,7 +2676,7 @@ func setopt(tls *compilerContext, argc int32, argv uintptr, oname uintptr, ename
 		} else {
 			libc.Xstrcpy(tls.TLS, bp, __ccgo_ts+885)
 		} /* if */
-		if !tls.ignoreConfig && libc.Xaccess(tls.TLS, bp, int32(4)) == 0 {
+		if !tls.ignoreConfig && canReadCompilerConfig(tls, bp) {
 			parserespf(tls, bp, oname, ename, pname, rname, codepage)
 		}
 	} /* if */

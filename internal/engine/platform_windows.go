@@ -108,14 +108,15 @@ func resolveWindowsPath(base, name string, driveDirs map[string]string) (string,
 	return filepath.Join(base, name), true
 }
 
-func accessCompilerInput(tls *compilerContext, name uintptr, mode int32) int32 {
+func canReadCompilerConfig(tls *compilerContext, name uintptr) bool {
+	const readMode = 4
 	if tls.workingDir == "" {
-		return libc.Xaccess(tls.TLS, name, mode)
+		return libc.Xaccess(tls.TLS, name, readMode) == 0
 	}
 	resolved := tls.hostPath(libc.GoString(name))
 	value := compilerString(tls, resolved)
 	defer libc.Xfree(tls.TLS, value)
-	return libc.Xaccess(tls.TLS, value, mode)
+	return libc.Xaccess(tls.TLS, value, readMode) == 0
 }
 
 // Preserve a failed translated C assertion as a fatal Go panic, but retain
