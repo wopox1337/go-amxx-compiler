@@ -22,14 +22,25 @@ Use clean project-relative slash paths. Segment globs follow Go's `path.Match` f
 
 ## Local suppression
 
-Use a standalone line comment followed by the physical line whose finding should be hidden:
+For one line, put a standalone comment immediately above the line whose finding should be hidden:
 
 ```pawn
 // pawnlint-disable-next-line style.todo-comment -- tracked in the map cleanup issue
 // TODO: update the old map name.
 ```
 
-Provide comma-separated rule IDs and a nonempty reason after `--`. The suppression covers only findings **starting** on the next physical line, never a later nonblank line or a whole block. Multiple IDs are validated together. A typo, duplicate ID or missing reason produces `pawnlint.suppression`, a warning that cannot itself be suppressed or configured; an invalid directive suppresses nothing. Comments within conditional branches, unsafe lexer spans or parser recovery regions do not apply suppressions. The linter does not change `#pragma` or compiler diagnostics.
+For a whole file, add a standalone comment in its header, before the first
+`#include`, other preprocessor directive, or code:
+
+```pawn
+// pawnlint-disable-file style.todo-comment -- imported file, tracked upstream
+#include <amxmodx>
+```
+
+This applies to the named rules in that file only, not the rest of the
+workspace or included files. Both forms take comma-separated rule IDs and
+a nonempty reason after `--`. Wildcards and disabling all rules without IDs
+are not supported. The next-line form covers only findings **starting** on the next physical line, never a later nonblank line or a whole block. Multiple IDs are validated together. A typo, duplicate ID, missing reason, or misplaced file directive produces `pawnlint.suppression`, a warning that cannot itself be suppressed or configured; an invalid directive suppresses nothing. Comments within conditional branches, unsafe lexer spans or parser recovery regions do not apply suppressions. The linter does not change `#pragma` or compiler diagnostics.
 
 ## Engine contract
 
@@ -45,7 +56,7 @@ Provide comma-separated rule IDs and a nonempty reason after `--`. The suppressi
 | `scope.unused-private-stock` | A `static stock` function without any source reference in a self-contained `.sma`. Ordinary unused declarations (compiler warnings 203/204) and reusable stocks in includes are not reported. |
 | `scope.parameter-shadows-function` | A parameter whose spelling hides a unique, known file-scope function. Ordinary variable shadowing is left to compiler warning 219. |
 | `flow.unreachable-after-branch` | The statement after a simple two-arm `if` when one arm returns and the other exits. Direct returns and two branches that both return remain the compiler's warning 225. Functions containing labels or `goto` are excluded. |
-| `amxx.literal-format` | A fixed-argument string literal in stock `format`, `formatex` or `fmt` describes more arguments than the call supplies. Requires the opt-in evidence below. |
+| `amxx.literal-format` | A fixed-argument string literal in a supported stock formatting native describes more arguments than the call supplies. Requires the opt-in evidence below. |
 | `amxx.literal-format-type` | Source literals and unambiguous scalar/array declarations that mismatch verified stock format operands; off by default. |
 | `amxx.array-after-destroy` | `ArraySize` receives the same local handle immediately after a stock `ArrayDestroy` in the same block. Off by default; requires verified stock SDK evidence. |
 | `amxx.trie-after-destroy` | `TrieGetSize` receives the same local handle immediately after stock `TrieDestroy`; same proof requirements. |
@@ -136,6 +147,12 @@ buffer can truncate output before reaching a missing value. This initial
 rule does not infer operand tags or array shapes, check surplus arguments,
 or interpret translation directives, escaped strings, named/defaulted
 arguments, or the forwarded argument vectors in `vformat` and `vdformat`.
+
+The same checks also cover the direct formatting arguments of stock
+`server_print`, `console_print`, `client_print`, `client_print_color`,
+`log_amx` and `log_message`. For example, `server_print("%s")` needs a
+string argument; `server_print("100%%")` does not. A literal in an ordinary
+assignment or a call without a verified formatting contract is not checked.
 
 The separate opt-in `amxx.literal-format-type` rule uses the same fixed
 literal formats and points at the mismatched operand. It checks obvious
