@@ -104,6 +104,11 @@ func (c *Context) verifiedFormatForwarders(a *pawn.Analysis) map[syntax.Span]for
 		}
 		start := sort.Search(len(items), func(i int) bool { return items[i].Start >= node.Start })
 		var tokens [48]syntax.Item
+		var implicitEnds [3]int
+		ends, ok := forwardingImplicitEnds(node, implicitEnds[:0])
+		if !ok {
+			continue
+		}
 		count := 0
 		for _, t := range items[start:] {
 			if t.Start >= node.End {
@@ -112,6 +117,16 @@ func (c *Context) verifiedFormatForwarders(a *pawn.Analysis) map[syntax.Span]for
 			if t.Kind.IsTrivia() {
 				continue
 			}
+			if len(ends) != 0 && ends[0] <= t.Start {
+				if count >= len(tokens) {
+					count++
+					break
+				}
+				pos := ends[0]
+				tokens[count] = syntax.Item{Span: syntax.Span{Start: pos, End: pos}}
+				ends = ends[1:]
+				count++
+			}
 			if count >= len(tokens) {
 				count++
 				break
@@ -119,7 +134,7 @@ func (c *Context) verifiedFormatForwarders(a *pawn.Analysis) map[syntax.Span]for
 			tokens[count] = t
 			count++
 		}
-		if count < 2 || count > len(tokens) || c.sourceWord(tokens[0]) != "stock" {
+		if len(ends) != 0 || count < 2 || count > len(tokens) || c.sourceWord(tokens[0]) != "stock" {
 			continue
 		}
 		for _, proof := range forwardingProofs {
@@ -132,6 +147,41 @@ func (c *Context) verifiedFormatForwarders(a *pawn.Analysis) map[syntax.Span]for
 	return found
 }
 
+// Normalize only implicit terminators recognized by the raw parser at the
+// end of a top-level body statement. Do not equate arbitrary line breaks
+// with semicolons or look inside guarded or nested statements.
+func forwardingImplicitEnds(node *syntax.Node, ends []int) ([]int, bool) {
+	for _, body := range node.Children {
+		if body.Kind != syntax.BlockNode {
+			continue
+		}
+		statements := 0
+		for _, stmt := range body.Children {
+			switch stmt.Kind {
+			case syntax.TokenNode:
+				continue
+			case syntax.VariableNode, syntax.StatementNode, syntax.JumpNode:
+				statements++
+				if statements > cap(ends) {
+					return nil, false
+				}
+			default:
+				return nil, false
+			}
+			for _, part := range stmt.Children {
+				if part.Kind != syntax.ImplicitEndNode {
+					continue
+				}
+				if len(ends) == cap(ends) {
+					return nil, false
+				}
+				ends = append(ends, part.Start)
+			}
+		}
+	}
+	return ends, true
+}
+
 func (c *Context) matchForwarder(tokens []syntax.Item, words []string, nativeRefs, logRefs, charsmaxRefs map[syntax.Span]bool) bool {
 	if len(tokens) != len(words) {
 		return false
@@ -139,6 +189,12 @@ func (c *Context) matchForwarder(tokens []syntax.Item, words []string, nativeRef
 	captures := map[string]string{}
 	for i, word := range words {
 		t := tokens[i]
+		if t.Start == t.End {
+			if word != ";" {
+				return false
+			}
+			continue
+		}
 		got := c.sourceWord(t)
 		switch word {
 		case "vformat":
