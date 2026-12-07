@@ -65,8 +65,15 @@ func assertSelectorCallbackArity(t *testing.T, source string, got []Finding, exp
 		}
 		return
 	}
+	formal := "extra"
+	switch {
+	case strings.HasSuffix(expected, "only 0"):
+		formal = "id"
+	case strings.HasSuffix(expected, "only 1") && strings.Contains(source, "FrameHook(id, other"):
+		formal = "other"
+	}
 	if len(got) != 1 || got[0].Rule != LiteralCallbackArity ||
-		source[got[0].Start.Offset:got[0].End.Offset] != "\"FrameHook\"" ||
+		source[got[0].Start.Offset:got[0].End.Offset] != formal ||
 		!strings.HasSuffix(got[0].Message, expected) {
 		t.Fatalf("expected callback warning ending in %q; got %+v", expected, got)
 	}
