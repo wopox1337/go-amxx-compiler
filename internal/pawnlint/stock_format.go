@@ -51,6 +51,10 @@ func checkLiteralFormat(c *Context) {
 		return
 	}
 	contracts := c.localFormatContracts()
+	var forwarders map[syntax.Span]formatSlots
+	if stock {
+		forwarders = c.verifiedFormatForwarders(a)
+	}
 	type formatBinding struct {
 		name  string
 		slots formatSlots
@@ -63,7 +67,16 @@ func checkLiteralFormat(c *Context) {
 			continue
 		}
 		s, _ := a.Declaration(r.Candidates[0])
-		if s.Kind != pawn.Native || s.Guard != 0 {
+		if s.Guard != 0 {
+			continue
+		}
+		if s.Kind == pawn.Function && s.Location.File == 1 {
+			if slots, ok := forwarders[syntax.Span(s.Location.Span)]; ok {
+				calls[syntax.Span(r.Location.Span)] = formatBinding{r.Name, slots}
+			}
+			continue
+		}
+		if s.Kind != pawn.Native {
 			continue
 		}
 		var slots formatSlots

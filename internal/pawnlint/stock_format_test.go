@@ -180,6 +180,29 @@ func TestStockAMXX1105490LiteralFormat(t *testing.T) {
 		assertLiteralFormat(t, source, got, "")
 	})
 
+	t.Run("source-proven stock format forwarding", func(t *testing.T) {
+		const adapter = "stock make_text(out[], cap, const msg[], any:...) { return vformat(out, cap, msg, 4); }\n"
+		check := func(body, caller string, sdk *StockIncludes, want string) {
+			t.Helper()
+			source := "#include <amxmodx>\n" + body + "public plugin_init() { new b[64]; " + caller + " }\n"
+			got, err := engine.Analyze(File{Path: "test.sma", Source: []byte(source), StockIncludes: sdk})
+			if err != nil {
+				t.Fatal(err)
+			}
+			assertLiteralFormat(t, source, got, want)
+		}
+		check(adapter, `make_text(b, 63, "%d");`, stock, `"%d"`)
+		check(adapter, `make_text(b, 63, "%d", 7);`, stock, "")
+		check(adapter, `make_text(b, 63, "100%%");`, stock, "")
+		check(adapter, `make_text(b, 63, "%d");`, &override, "")
+		check(adapter, `make_text(b, 63, "%d");`, nil, "")
+		check(strings.Replace(adapter, "msg, 4", "msg, 3", 1), `make_text(b, 63, "%d");`, stock, "")
+		check(strings.Replace(adapter, "msg, 4", "\"fixed\", 4", 1), `make_text(b, 63, "%d");`, stock, "")
+		check(strings.Replace(adapter, "return vformat", "if (cap) return vformat", 1), `make_text(b, 63, "%d");`, stock, "")
+		check(strings.Replace(adapter, "return vformat", "new vformat; return vformat", 1), `make_text(b, 63, "%d");`, stock, "")
+		check(adapter, `make_text(.out=b, .cap=63, .msg="%d");`, stock, "")
+	})
+
 	t.Run("mixed project and pinned stock", func(t *testing.T) {
 		sdk := *stock
 		sdk.NoLocalShadows = true
