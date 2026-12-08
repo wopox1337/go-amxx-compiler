@@ -12,14 +12,20 @@ import (
 
 const fixBefore = "#pragma semicolon 1\r\nenum Badge:BadgeCount { FirstBadge };\r\n" +
 	"public badge_value(value) { return _:Badge:Badge:Badge:value; } // я🐱\r\n" +
-	"public badge_index(values[]) { return _:Badge:Badge:values[0]; }\r\n"
+	"public badge_index(values[]) { return _:Badge:Badge:values[0]; }\r\n" +
+	"public badge_spaced(value) { return _:Badge:\tBadge: Badge:value; }\r\n"
+
+func withoutRepeatedBadges(source string) string {
+	return strings.NewReplacer("Badge:Badge:Badge:", "Badge:", "Badge:Badge:", "Badge:",
+		"Badge:\tBadge: Badge:", "Badge:\t ").Replace(source)
+}
 
 func TestSafeCastFixPlanAndIdempotence(t *testing.T) {
 	e := configured(t, `{"rules":{"tags.repeated-cast":"warning"}}`)
 	file := File{Path: "script.sma", Source: []byte(fixBefore)}
 	initial := bytes.Clone(file.Source)
 	edits, err := e.PlanSafeEdits(file)
-	if err != nil || len(edits) != 3 {
+	if err != nil || len(edits) != 5 {
 		t.Fatalf("plan %+v; %v", edits, err)
 	}
 	for i, edit := range edits {
@@ -32,7 +38,7 @@ func TestSafeCastFixPlanAndIdempotence(t *testing.T) {
 		t.Fatalf("non-deterministic plan %+v and %+v: %v", edits, repeat, err)
 	}
 	got, err := ApplySafeEdits(file.Source, edits)
-	want := []byte(strings.NewReplacer("Badge:Badge:Badge:", "Badge:", "Badge:Badge:", "Badge:").Replace(fixBefore))
+	want := []byte(withoutRepeatedBadges(fixBefore))
 	if err != nil || !bytes.Equal(got, want) || !bytes.Equal(file.Source, initial) {
 		t.Fatalf("got %q want %q; error %v", got, want, err)
 	}
@@ -82,7 +88,7 @@ func TestSafeCastFixDeclinesUnprovenCases(t *testing.T) {
 		{"mode.sma", "#pragma ctrlchar 0x5E\n" + fixBefore},
 		{"recovery.sma", fixBefore + "public incomplete() {\n"},
 		{"comment.sma", "#pragma semicolon 1\nenum Badge:Size { First };\npublic pick(value) { return _:Badge:/* keep */Badge:value; }\n"},
-		{"space.sma", "#pragma semicolon 1\nenum Badge:Size { First };\npublic pick(value) { return _:Badge: Badge:value; }\n"},
+		{"line-break.sma", "#pragma semicolon 1\nenum Badge:Size { First };\npublic pick(value) { return _:Badge:\r\n\tBadge:value; }\n"},
 		{"suppressed.sma", "#pragma semicolon 1\nenum Badge:Size { First };\n// pawnlint-disable-next-line tags.repeated-cast -- compatibility fixture\npublic pick(value) { return _:Badge:Badge:value; }\n"},
 		{"unresolved.sma", "#pragma semicolon 1\npublic pick(value) { return _:Missing:Missing:value; }\n"},
 	} {
