@@ -21,7 +21,7 @@ func TestOptimizerReturnJumpBenchmark(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	compile := func(mode, compact string, code []byte) Output {
+	build := func(pass compilePass, mode, compact string, code []byte, extra ...string) (Output, string) {
 		t.Helper()
 		open := func(_ context.Context, name string) (io.ReadCloser, int64, error) {
 			if filepath.Base(strings.ReplaceAll(name, "\\", "/")) != "workloads.sma" {
@@ -29,19 +29,24 @@ func TestOptimizerReturnJumpBenchmark(t *testing.T) {
 			}
 			return io.NopCloser(bytes.NewReader(code)), int64(len(code)), nil
 		}
-		args := []string{"amxxpc", "workloads.sma", mode, compact, "-oworkloads"}
+		args := append([]string{"amxxpc", "workloads.sma", mode, compact, "-oworkloads"}, extra...)
 		var log bytes.Buffer
-		out, err := compileScheduled(t.Context(), args, &log, nil, DefaultLimits(), Reproducibility{}, open, true, compilePermits, true)
+		out, err := compileScheduled(t.Context(), args, &log, nil, DefaultLimits(), Reproducibility{}, open, true, compilePermits, pass)
 		if err != nil || out.Code > 1 || out.Kind != Image || len(out.Data) == 0 {
 			t.Fatalf("compile %s %s: code=%d, error=%v, log=%s", mode, compact, out.Code, err, &log)
 		}
+		return out, log.String()
+	}
+	compile := func(mode, compact string, code []byte, extra ...string) Output {
+		t.Helper()
+		out, _ := build(observeCompileLayout, mode, compact, code, extra...)
 		return out
 	}
 	plain := compile("-d0", "-C-", source)
 	original := bytes.Clone(plain.Data)
-	smaller, changed := pruneReturnJumps(plain.Data, plain.rawEmission)
+	smaller, changed := pruneReturnJumps(plain.Data, plain.rawEmission, plain.dataAlignment)
 	read := binary.LittleEndian.Uint32
-	if !changed || len(original)-len(smaller) != 32 || read(original[16:])-read(smaller[16:]) != 32 {
+	if plain.dataAlignment != 4 || !changed || len(original)-len(smaller) != 32 || read(original[16:])-read(smaller[16:]) != 32 {
 		t.Fatalf("expected four jumps and 32 fewer logical bytes: changed=%v, image %d -> %d", changed, len(original), len(smaller))
 	}
 	if !bytes.Equal(plain.Data, original) || read(original[12:]) != read(smaller[12:]) ||
@@ -49,20 +54,67 @@ func TestOptimizerReturnJumpBenchmark(t *testing.T) {
 		!bytes.Equal(original[read(original[16:]):], smaller[read(smaller[16:]):]) {
 		t.Fatal("rewrite modified the input, data contents, or data/stack budget")
 	}
+	off, normalLog := build(regularCompile, "-d0", "-C-", source)
+	on, optLog := build(pruneReturnJumpsInMemory, "-d0", "-C-", source)
+	if off.dataAlignment != 0 || !bytes.Equal(off.Data, original) || !bytes.Equal(on.Data, smaller) ||
+		off.Code != on.Code || off.Kind != on.Kind || off.Path != on.Path || normalLog != optLog {
+		t.Fatal("private memory opt-in changed default output, status, or diagnostics")
+	}
+	for _, request := range []struct {
+		wanted  int
+		removes bool
+	}{
+		{16, true},
+		{64, false},
+	} {
+		t.Run("alignment "+strconv.Itoa(request.wanted), func(t *testing.T) {
+			flag := "-A" + strconv.Itoa(request.wanted)
+			baseline, _ := build(observeCompileLayout, "-d0", "-C-", source, flag)
+			optimized, _ := build(pruneReturnJumpsInMemory, "-d0", "-C-", source, flag)
+			if baseline.dataAlignment != request.wanted || optimized.dataAlignment != request.wanted {
+				t.Fatalf("effective alignment: normal=%d, optimized=%d, want=%d",
+					baseline.dataAlignment, optimized.dataAlignment, request.wanted)
+			}
+			if !request.removes {
+				if !bytes.Equal(baseline.Data, optimized.Data) {
+					t.Fatal("edit changed an image whose alignment it cannot preserve")
+				}
+				return
+			}
+			if len(baseline.Data)-len(optimized.Data) != 32 {
+				t.Fatal("aligned image did not lose four unreachable jumps")
+			}
+			for _, offset := range []int{0, 12, 16, 20, 24} {
+				modulus := uint32(request.wanted)
+				if read(optimized.Data[offset:])%modulus != read(baseline.Data[offset:])%modulus {
+					t.Fatalf("output header field at %d changed its alignment residue", offset)
+				}
+			}
+			if vm := os.Getenv("AMXX_RETURN_JUMP_VM_CHECK"); vm != "" {
+				verifyReturnJumpOriginalVM(t, vm, baseline.Data, optimized.Data, false)
+			}
+		})
+	}
 	raw := bytes.Replace(source, []byte("    new value = 17;"), []byte("#emit const.pri 17\n    new value = 17;"), 1)
+	rawBaseline := compile("-d0", "-C-", raw)
+	rawOpt, _ := build(pruneReturnJumpsInMemory, "-d0", "-C-", raw)
+	if rawOpt.rawEmission != rawEmissionPresent || !bytes.Equal(rawBaseline.Data, rawOpt.Data) {
+		t.Fatal("memory opt-in rewrote a raw emission")
+	}
 	for _, fixture := range []struct {
 		name string
 		out  Output
 	}{
 		{"unobserved", Output{Data: original}},
+		{"unknown alignment", Output{Data: original, rawEmission: rawEmissionAbsent}},
 		{"compact", compile("-d0", "-C+", source)},
 		{"checked", compile("-d1", "-C-", source)},
 		{"debug", compile("-d2", "-C-", source)},
-		{"raw emission", compile("-d0", "-C-", raw)},
+		{"raw emission", rawBaseline},
 	} {
 		t.Run(fixture.name, func(t *testing.T) {
 			before := bytes.Clone(fixture.out.Data)
-			if got, changed := pruneReturnJumps(fixture.out.Data, fixture.out.rawEmission); changed || !bytes.Equal(got, before) {
+			if got, changed := pruneReturnJumps(fixture.out.Data, fixture.out.rawEmission, fixture.out.dataAlignment); changed || !bytes.Equal(got, before) {
 				t.Fatal("unsupported image did not fall back unchanged")
 			}
 		})
@@ -79,8 +131,30 @@ func TestOptimizerReturnJumpBenchmark(t *testing.T) {
 			t.Fatal("fixture no longer provides the expected jump and case table")
 		}
 		binary.LittleEndian.PutUint32(code[table+8:], uint32(candidate))
-		if _, changed := pruneReturnJumps(blocked, rawEmissionAbsent); changed {
-			t.Fatal("discarded an instruction with an incoming case-table reference")
+		out, changed := pruneReturnJumps(blocked, rawEmissionAbsent, plain.dataAlignment)
+		if !changed || len(blocked)-len(out) != 24 {
+			t.Fatal("expected exactly the three unreferenced jumps to be removed")
+		}
+		code = out[read(out[12:]):read(out[16:])]
+		table = bytes.Index(code, cells(pawnCaseTable, 3))
+		if table < 0 || read(code[table+8:]) != uint32(candidate) || read(code[candidate:]) != pawnJump {
+			t.Fatal("did not preserve the case table's reference to the first jump")
+		}
+	})
+	t.Run("disk is unchanged", func(t *testing.T) {
+		dir := t.TempDir()
+		path := filepath.Join(dir, "workloads.sma")
+		if err := os.WriteFile(path, source, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		args := []string{"amxxpc", path, "-d0", "-C-", "-o" + filepath.Join(dir, "workloads")}
+		out, err := compileScheduled(t.Context(), args, nil, nil, DefaultLimits(), Reproducibility{}, nil, true, compilePermits, pruneReturnJumpsInMemory)
+		if err != nil || out.Code > 1 || out.Kind != Image {
+			t.Fatalf("disk compile returned %+v (%v)", out, err)
+		}
+		disk, err := os.ReadFile(out.Path)
+		if err != nil || !bytes.Equal(disk, original) {
+			t.Fatalf("opt-in changed disk output (%v)", err)
 		}
 	})
 	const dataSetup = "new limit = 4093;\n"
@@ -88,7 +162,7 @@ func TestOptimizerReturnJumpBenchmark(t *testing.T) {
 	withData := append([]byte(dataSetup), bytes.ReplaceAll(source, []byte("% 4093"), []byte("% limit"))...)
 	withData = append(withData, main...)
 	dataImage := compile("-d0", "-C-", withData)
-	dataReduced, changed := pruneReturnJumps(dataImage.Data, dataImage.rawEmission)
+	dataReduced, changed := pruneReturnJumps(dataImage.Data, dataImage.rawEmission, dataImage.dataAlignment)
 	if !changed || read(dataImage.Data[28:])-read(dataReduced[28:]) != 32 ||
 		read(dataImage.Data[16:])-read(dataReduced[16:]) != 32 ||
 		len(dataImage.Data)-int(read(dataImage.Data[16:])) != 4 ||

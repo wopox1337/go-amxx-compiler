@@ -10,6 +10,7 @@ const (
 	pawnJump      = 51
 	pawnSwitch    = 129
 	pawnCaseTable = 130
+	pawnNOP       = 134
 )
 
 type returnJumpTarget uint8
@@ -26,14 +27,14 @@ type returnJumpReference struct {
 }
 
 // pruneReturnJumps is a feasibility pass for the observed compiler output,
-// not a decoder for external AMX files. Nothing in the regular compile path
-// calls it. The deliberately narrow subset excludes debug, compact, state
+// not a decoder for external AMX files. Only the private opt-in memory-backed
+// compile pass can apply it. The deliberately narrow subset excludes debug, compact, state
 // dispatch, indirect control flow, and unknown opcode/metadata forms.
-func pruneReturnJumps(image []byte, origin rawEmissionStatus) ([]byte, bool) {
+func pruneReturnJumps(image []byte, origin rawEmissionStatus, alignment int) ([]byte, bool) {
 	const headerSize, uncompactNoChecks, imageLimit = 56, 0x10, 1 << 20
 	u16, u32 := binary.LittleEndian.Uint16, binary.LittleEndian.Uint32
 	put := binary.LittleEndian.PutUint32
-	if origin != rawEmissionAbsent || len(image) < headerSize || len(image) > imageLimit ||
+	if origin != rawEmissionAbsent || alignment < 4 || alignment%4 != 0 || len(image) < headerSize || len(image) > imageLimit ||
 		u16(image[4:]) != 0xf1e0 || image[6] != 8 || image[7] != 8 ||
 		u16(image[8:]) != uncompactNoChecks || u16(image[10:]) != 8 {
 		return image, false
@@ -43,7 +44,7 @@ func pruneReturnJumps(image []byte, origin rawEmissionStatus) ([]byte, bool) {
 	first, end := int(u32(image[32:])), int(u32(image[36:]))
 	if size != len(image) || size != hea || dat < cod || hea < dat || stp < hea ||
 		first != headerSize || end < first || cod < end || (end-first)%8 != 0 ||
-		(dat-cod)%4 != 0 || dat == cod {
+		cod%4 != 0 || (dat-cod)%alignment != 0 || (hea-dat)%alignment != 0 || (stp-hea)%alignment != 0 || dat == cod {
 		return image, false
 	}
 	for pos := 40; pos <= 52; pos += 4 {
@@ -61,10 +62,21 @@ func pruneReturnJumps(image []byte, origin rawEmissionStatus) ([]byte, bool) {
 		return op == pawnRetn || op == pawnJump || op == pawnHalt || op == pawnCaseTable
 	}
 	var previous uint32
+	var padding bool
 	for at := 0; at < len(code); {
 		op := u32(code[at:])
 		width := 4
+		if padding && op != pawnNOP {
+			return image, false
+		}
 		switch op {
+		case pawnNOP:
+			// The trailer can pad the code with NOPs. Preserve only a
+			// trailing run after a terminal instruction, never a target.
+			if !padding && !terminal(previous) {
+				return image, false
+			}
+			padding = true
 		case 23, 25, 27, 33, 34, 36, 43, pawnProc, pawnRetn, 74, 78, 81, 89:
 			// Operand-free instructions used by the plain benchmark.
 		case 1, 3, 4, 11, 12, 14, 17, 39, 41, 44, 87, 88, 110, 119, pawnHalt:
@@ -106,7 +118,7 @@ func pruneReturnJumps(image []byte, origin rawEmissionStatus) ([]byte, bool) {
 		}
 		previous, at = op, at+width
 	}
-	if len(candidates) == 0 || !terminal(previous) {
+	if len(candidates) == 0 || !terminal(previous) && !padding {
 		return image, false
 	}
 
@@ -115,7 +127,7 @@ func pruneReturnJumps(image []byte, origin rawEmissionStatus) ([]byte, bool) {
 		op, ok := starts[at]
 		if !ok ||
 			(kind == targetProcedure && op != pawnProc) ||
-			(kind == targetInstruction && (op == pawnCaseTable || op == pawnProc)) ||
+			(kind == targetInstruction && (op == pawnCaseTable || op == pawnProc || op == pawnNOP)) ||
 			(kind == targetCaseTable && op != pawnCaseTable) {
 			return false
 		}
@@ -144,9 +156,10 @@ func pruneReturnJumps(image []byte, origin rawEmissionStatus) ([]byte, bool) {
 		}
 	}
 	delta := len(removed) * 8
-	// The initial proof preserves the benchmark's 32-byte layout residue.
-	// Do not guess at an arbitrary requested data/stack alignment.
-	if delta == 0 || delta%32 != 0 {
+	// Removing whole alignment units preserves the original section
+	// padding and the legacy header offsets' residues without adding new
+	// instructions or moving data-relative addresses.
+	if delta == 0 || delta%alignment != 0 {
 		return image, false
 	}
 
