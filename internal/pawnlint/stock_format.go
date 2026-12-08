@@ -168,7 +168,7 @@ func (c *Context) checkFormatArguments(name string, slots formatSlots, args *syn
 	if !ok {
 		return
 	}
-	specs, ok := parseFormatOperands(format)
+	specs, ok := parseFormatOperands(format, verifiedStock)
 	if !ok {
 		return
 	}
@@ -429,11 +429,11 @@ func stockFloatDeclaration(a *pawn.Analysis, sym pawn.Symbol) bool {
 // Translation (%L, %l) can consume additional arguments from a dictionary.
 // Other or escape-sensitive formats are left completely unclassified.
 func countFormatOperands(format string) (int, bool) {
-	specs, ok := parseFormatOperands(format)
+	specs, ok := parseFormatOperands(format, false)
 	return len(specs), ok
 }
 
-func parseFormatOperands(format string) ([]byte, bool) {
+func parseFormatOperands(format string, verifiedStock bool) ([]byte, bool) {
 	if strings.ContainsAny(format, "^\\\x00\r\n") {
 		return nil, false
 	}
@@ -447,7 +447,13 @@ func parseFormatOperands(format string) ([]byte, bool) {
 		if i < len(format) && format[i] == '%' {
 			continue
 		}
-		if i < len(format) && format[i] == '-' {
+		if verifiedStock && len(format)-i >= 3 && format[i:i+2] == "0-" &&
+			format[i+2] >= '1' && format[i+2] <= '9' {
+			// AMXX atcprintf accepts ZEROPAD before LADJUST as well.
+			// Keep this alternate order scoped to a single pair of
+			// flags followed by a nonzero, bounded width.
+			i += 2
+		} else if i < len(format) && format[i] == '-' {
 			i++
 		}
 		// Bound width and precision digit counts to avoid modeling

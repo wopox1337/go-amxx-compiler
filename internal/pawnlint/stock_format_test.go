@@ -18,7 +18,7 @@ func TestCountFormatOperands(t *testing.T) {
 		{"", 0}, {"progress: 100%%", 0}, {"%08x %-12s %.2f %%", 3},
 		{"%%%d", 1}, {"%c %b %i %u %X %n %N", 7}, {"%.f", 1},
 		{"%L %d", -1}, {"%l", -1}, {"%q %d", -1}, {"%a", -1},
-		{"%*d", -1}, {"%+d", -1}, {"%", -1}, {"%0000000d", -1},
+		{"%0-8d", -1}, {"%*d", -1}, {"%+d", -1}, {"%", -1}, {"%0000000d", -1},
 		{"%d ^0", -1}, {"%d \\0", -1}, {"%d \x00", -1},
 	} {
 		got, known := countFormatOperands(tc.format)
@@ -165,6 +165,12 @@ func TestStockAMXX1105490LiteralFormat(t *testing.T) {
 		{"other escapes stay unmodeled", `server_print("Score ^^%d^n");`, "", stock},
 		{"no escaped whitespace inference without SDK proof", `server_print("Score %d^n");`, "", nil},
 		{"raw fail state with escaped whitespace", `set_fail_state("Score %d^n");`, "", stock},
+		{"stock zero pad before left adjust", `server_print("%0-8d / %d", 7);`, `"%0-8d / %d"`, stock},
+		{"stock zero pad before left adjust supplied", `server_print("%0-8d / %d", 7, 9);`, "", stock},
+		{"alternate flag order without width", `server_print("%0-d");`, "", stock},
+		{"alternate flag order excessive width", `server_print("%0-1234567d");`, "", stock},
+		{"alternate flag order unknown conversion", `server_print("%0-8q / %d");`, "", stock},
+		{"alternate flag order without stock evidence", `server_print("%0-8d");`, "", nil},
 		{"reported server print", `server_print("%s");`, `"%s"`, stock},
 		{"next line skips server print", "// pawnlint-disable-next-line amxx.literal-format -- test\n" + `server_print("%s");`, "", stock},
 		{"server print with operand", `server_print("%s", "hello");`, "", stock},

@@ -150,6 +150,9 @@ It also recognizes the single-digit chat color controls `^1` through `^4`,
 including a semicolon terminator, in one standard literal:
 `client_print_color(0, 0, "^4Score: ^1%d", 7)`. It does not interpret
 `^0`, multi-digit decimal escapes, or hex escapes.
+For verified stock AMXX formats, a bounded positive width can follow
+either flag order, as in `%-08d` or `%0-8d`. Both require one value;
+other noncanonical flag patterns are not inferred.
 Joins with computed strings, escapes, or segments on separate source lines
 are not inferred.
 
