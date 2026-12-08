@@ -172,3 +172,29 @@ executes both public-API outputs in the original AMX VM, checking explicit
 returns for loops, array wraparound, recursive calls, and an initialized-data
 variant with a `main` entry. It also checks the compact fallback. These are
 compatibility measurements, not a speed claim or a CLI default change.
+
+
+### Adjacent same-register literal reload survey
+
+The [survey](../internal/engine/optimizer_reload_survey_test.go) reads staged
+assembly without rewriting it. It counts adjacent identical literal loads into
+PRI or ALT (including the equivalent `zero.*` spelling); labels, debug
+checkpoints and any other instruction end a pair. It uses the engine's
+write-pass observation to detect raw emission in the compile, rather than
+assuming that assembly text identifies a source instruction.
+
+| Source | `-d0` pairs | `-d3` pairs | Raw emission observed |
+| --- | ---: | ---: | --- |
+| Four pinned AMX Mod X 1.10 stock plugins above, each | 0 | 0 | No |
+| Native-free loop, array/switch, and recursion workloads | 0 | 0 | No |
+| Ordinary branch with a literal return | 0 | 0 | No |
+| Same branch with an included `#emit const.pri 7` | 1 | 0 | Yes, in both modes |
+
+A separate ordinary local initialization shows what the compiler already
+eliminates: the `-d3` zero-register load plus local store becomes one
+`push.c 0` in `-d0`, consistent with the pinned
+[legacy peephole rule](https://github.com/alliedmodders/amxmodx/blob/edfa842d75d261bce362d40642a8c9731f75529e/compiler/libpc300/sc7-in.scp#L491-L500).
+The only adjacent pair observed in this survey came from the raw include;
+it is present in plain output and separated by a checkpoint under `-d3`.
+This sample does not justify adding a reload-elimination pass. It says
+nothing about non-adjacent propagation or other plugin corpora.

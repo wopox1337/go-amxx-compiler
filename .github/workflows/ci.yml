@@ -96,6 +96,7 @@ jobs:
           export AMXX_BATCH_REFERENCE="$RUNNER_TEMP/amxx-upstream/plugins/compile.sh"
           go test -count=1 ./internal/compat ./internal/pawnfmt
           go test -run '^TestCompileExperimentalStockCorpus$' -count=1 -v ./compiler
+          go test -run '^TestStagedReloadSurvey$' -count=1 -v ./internal/engine
       - name: Compare WASI compiler output
         run: |
           export AMXX_WASI_BINARY="$RUNNER_TEMP/amxxpc.wasm"
