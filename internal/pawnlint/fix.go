@@ -18,8 +18,8 @@ type SafeEdit struct {
 }
 
 // PlanSafeEdits is read-only. It honors the engine's configured severity,
-// path overrides and suppressions. The initial fixer only handles contiguous
-// casts to one resolved, named tag in a standalone .sma. It assumes the
+// path overrides and suppressions. The fixer only handles repeated casts on
+// one line to a resolved, named tag in a standalone .sma. It assumes the
 // caller has not injected a prefix or external preprocessor symbols.
 func (e *Engine) PlanSafeEdits(file File) ([]SafeEdit, error) {
 	findings, err := e.Analyze(file)
@@ -64,13 +64,14 @@ func planSafeEdits(file File, findings []Finding) ([]SafeEdit, error) {
 		}
 		prefix := file.Source[start:end]
 		// The production rule proves tag identity and nested unary shape.
-		// Restrict edits further to identical contiguous bytes so no newline,
-		// comment, or ambiguous tag syntax can be consumed.
+		// Require identical prefix bytes, allowing only spaces and tabs
+		// between the two casts. The deletion never includes that whitespace.
 		if end-start < 2 || !asciiTagName(prefix[:len(prefix)-1]) || prefix[len(prefix)-1] != ':' {
 			continue
 		}
-		before := start - len(prefix)
-		if before < 0 || !bytes.Equal(file.Source[before:start], prefix) {
+		left := bytes.TrimRight(file.Source[:start], " \t")
+		before := len(left) - len(prefix)
+		if before < 0 || !bytes.Equal(left[before:], prefix) {
 			continue
 		}
 		edits = append(edits, edit)

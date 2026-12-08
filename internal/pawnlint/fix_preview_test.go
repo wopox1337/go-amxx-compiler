@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
-	"strings"
 	"testing"
 )
 
@@ -13,7 +12,7 @@ func TestSafeEditPreviewRoundTrip(t *testing.T) {
 	file := File{Path: "script.sma", Source: []byte(fixBefore)}
 	initial := bytes.Clone(file.Source)
 	preview, err := e.PreviewSafeEdits(file)
-	if err != nil || len(preview.Edits) != 3 || len(preview.SourceSHA256) != 64 {
+	if err != nil || len(preview.Edits) != 5 || len(preview.SourceSHA256) != 64 {
 		t.Fatalf("preview = %+v, %v", preview, err)
 	}
 	for i, edit := range preview.Edits {
@@ -31,7 +30,7 @@ func TestSafeEditPreviewRoundTrip(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := transported.ApplyTo(file)
-	want := []byte(strings.NewReplacer("Badge:Badge:Badge:", "Badge:", "Badge:Badge:", "Badge:").Replace(fixBefore))
+	want := []byte(withoutRepeatedBadges(fixBefore))
 	if err != nil || !bytes.Equal(got, want) || !bytes.Equal(file.Source, initial) {
 		t.Fatalf("got %q want %q; error %v", got, want, err)
 	}

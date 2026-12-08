@@ -94,11 +94,12 @@ for inspection, not a patch that `--fix` reads back. The two flags are mutually
 exclusive. WASI Preview 1 can preview, not write, because it cannot preserve
 file permissions.
 
-The first fix collapses directly adjacent copies of the **same resolved
-named tag**: `Badge:Badge:value` becomes `Badge:value`. A run with no eligible
+The first fix collapses same-line copies of the **same resolved named tag**:
+`Badge:Badge:value` becomes `Badge:value`, and `Badge: Badge:value` becomes
+`Badge: value`. Spaces and tabs between casts are left intact. A run with no eligible
 edit leaves the source untouched. Rules that are off or suppressed are not
 fixed. The fixer skips includes, macros, conditional directives, syntax
-recovery, other pragma modes, and cast prefixes separated by whitespace or
+recovery, other pragma modes, and cast prefixes separated by a line break or
 comments. Run this only on standalone sources that do not rely on an implicit
 compiler prefix or externally supplied macros. Other rule findings are
 report-only; no unsafe edits are implemented.
