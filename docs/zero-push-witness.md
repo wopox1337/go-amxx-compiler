@@ -53,6 +53,20 @@ defines those register effects.
 
 Both native-bearing images remain byte-identical with the existing
 post-return jump pass requested. This pins the local candidate and the
-guard, not every incoming target or every stack path. It does not execute
-DoD, model the engine natives, relocate the program, or measure stock
-savings. The paired original-VM witness above remains a separate test.
+guard, but does not by itself prove every stack path.
+
+The test also walks the original CODE section on instruction boundaries,
+using the [pinned assembler's operand encodings](https://github.com/alliedmodders/amxmodx/blob/edfa842d75d261bce362d40642a8c9731f75529e/compiler/libpc300/sc6.c).
+Both builds have 22 public code entries and no main entry. CODE contains
+40 direct calls, 435 branches, 1 switch and 4 case-table destinations
+(including the default). The 294 native call operands are native table
+ordinals, and table names are file offsets, not code references. None
+of those explicit code targets enters the three-instruction span;
+the local loop guard falls through to it. The unpadded CODE matches
+byte for byte at both alignments, with 0 and 8 bytes of NOP padding
+respectively. Unsupported opcodes (including indirect transfers) fail
+the test rather than yielding a partial census.
+
+This does not execute DoD, model the engine natives, relocate the program,
+or measure stock savings. The paired original-VM witness above remains a
+separate test.

@@ -65,6 +65,7 @@ func TestStockZeroPushLayout(t *testing.T) {
 	allocCells := cells(44, buffer, 89, 14, buffer, 119, 0x1000, 39, 0)
 	exit := cells(44, 4, 89, 44, 0x126c, 48)
 	read := binary.LittleEndian.Uint32
+	var unpadded []byte
 	for _, align := range []int{4, 16} {
 		t.Run(strconv.Itoa(align), func(t *testing.T) {
 			var log bytes.Buffer
@@ -99,7 +100,9 @@ func TestStockZeroPushLayout(t *testing.T) {
 				return string(s)
 			}
 			roundEnd := -1
+			var publicTargets []int
 			for i := publics; i < natives; i += 8 {
+				publicTargets = append(publicTargets, int(read(image[i:])))
 				if name(i) == "round_end" {
 					roundEnd = int(read(image[i:]))
 				}
@@ -121,6 +124,34 @@ func TestStockZeroPushLayout(t *testing.T) {
 				!bytes.Equal(code[target:target+len(exit)], exit) {
 				t.Fatal("expected the loop guard to fall through to the pair or jump to its exit")
 			}
+			cip := read(image[28:])
+			c := inspectStockCode(t, code, publicTargets, cip, (libraries-natives)/8)
+			if cip != ^uint32(0) || len(publicTargets) != 22 || c.calls != 40 ||
+				c.branches != 435 || c.switches != 1 || c.caseEdges != 4 || c.nativeCalls != 294 ||
+				len(code)-c.padding != 36632 {
+				t.Fatalf("unexpected stock address census: cip %#x, %d publics, %d calls, %d branches, %d switches, %d case edges, %d native calls, %d padding bytes",
+					cip, len(publicTargets), c.calls, c.branches, c.switches, c.caseEdges, c.nativeCalls, c.padding)
+			}
+			if c.starts[at] != 92 || c.starts[at+8] != 3 || c.starts[at+16] != 36 ||
+				c.starts[at+20] != 39 || c.starts[at-8] != 64 || c.targets[target] == 0 {
+				t.Fatal("expected decoded body, guard and exit edge")
+			}
+			for pos := at; pos < at+20; pos += 4 {
+				if c.targets[pos] != 0 {
+					t.Fatalf("unexpected explicit code target %#x in the candidate", pos)
+				}
+			}
+			logical := code[:len(code)-c.padding]
+			if c.padding >= align || (len(logical)+align-1)/align*align != len(code) {
+				t.Fatalf("unexpected CODE trailer: %d bytes at alignment %d", c.padding, align)
+			}
+			if unpadded == nil {
+				unpadded = bytes.Clone(logical)
+			} else if !bytes.Equal(unpadded, logical) {
+				t.Fatal("expected byte-identical unpadded CODE")
+			}
+			t.Logf("stock DoD CODE addresses: %d publics, cip %#x, %d calls, %d branches, %d switches, %d case edges; %d native ordinals; %d padding bytes",
+				len(publicTargets), read(image[28:]), c.calls, c.branches, c.switches, c.caseEdges, c.nativeCalls, c.padding)
 			t.Logf("stock DoD round_end at %#x, zero-push body %#x, loop exit %#x, native format[%d], padded code %d bytes", roundEnd, at, target, 0x11, len(code))
 		})
 	}
