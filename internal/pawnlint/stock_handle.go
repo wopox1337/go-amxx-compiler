@@ -76,8 +76,16 @@ func stockHandleEvidence(c *Context) (*pawn.Analysis, map[syntax.Span]pawn.Symbo
 }
 
 func stockHandleNativeCall(a *pawn.Analysis, bindings map[syntax.Span]pawn.SymbolID, call *syntax.Node, header string) (string, []*syntax.Node) {
-	if call == nil {
+	native, _, args, ok := stockBoundNativeCall(a, bindings, call)
+	if !ok || a.Files[native.Location.File-1].Source.Name != header {
 		return "", nil
+	}
+	return native.Name, args
+}
+
+func stockBoundNativeCall(a *pawn.Analysis, bindings map[syntax.Span]pawn.SymbolID, call *syntax.Node) (pawn.Symbol, syntax.Span, []*syntax.Node, bool) {
+	if call == nil {
+		return pawn.Symbol{}, syntax.Span{}, nil, false
 	}
 	var callee, args *syntax.Node
 	for _, child := range call.Children {
@@ -89,14 +97,13 @@ func stockHandleNativeCall(a *pawn.Analysis, bindings map[syntax.Span]pawn.Symbo
 		}
 	}
 	if callee == nil || args == nil {
-		return "", nil
+		return pawn.Symbol{}, syntax.Span{}, nil, false
 	}
 	native, ok := a.Declaration(bindings[callee.Span])
-	if !ok || native.Kind != pawn.Native || native.Guard != 0 || native.Location.File <= 1 ||
-		a.Files[native.Location.File-1].Source.Name != header {
-		return "", nil
+	if !ok || native.Kind != pawn.Native || native.Guard != 0 || native.Location.File <= 1 {
+		return pawn.Symbol{}, syntax.Span{}, nil, false
 	}
-	return native.Name, semanticChildren(args)
+	return native, callee.Span, semanticChildren(args), true
 }
 
 func stockLocalHandle(a *pawn.Analysis, bindings map[syntax.Span]pawn.SymbolID, arg *syntax.Node) pawn.SymbolID {

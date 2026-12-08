@@ -19,6 +19,8 @@ const (
 	ArrayAfterDestroy        RuleID = "amxx.array-after-destroy"
 	TrieAfterDestroy         RuleID = "amxx.trie-after-destroy"
 	DataPackAfterDestroy     RuleID = "amxx.datapack-after-destroy"
+	InvalidArrayCellSize     RuleID = "amxx.invalid-array-cell-size"
+	DiscardedHandle          RuleID = "amxx.discarded-handle"
 	EmptyArrayRead           RuleID = "amxx.empty-array-read"
 	LiteralCallbackArity     RuleID = "amxx.literal-callback-arity"
 	MissingLiteralCallback   RuleID = "amxx.missing-literal-callback"
@@ -43,6 +45,8 @@ func languageRules() []Rule {
 		{TrieAfterDestroy, Off, checkTrieAfterDestroy},
 		{DataPackAfterDestroy, Off, checkDataPackAfterDestroy},
 		{EmptyArrayRead, Off, checkEmptyArrayRead},
+		{DiscardedHandle, Off, checkDiscardedHandle},
+		{InvalidArrayCellSize, Off, checkInvalidArrayCellSize},
 	}
 }
 
