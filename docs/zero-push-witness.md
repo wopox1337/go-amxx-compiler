@@ -28,3 +28,31 @@ timings. Use [the original VM suite](../scripts/check-vm.sh) to execute
 both hand-written inputs. They intentionally contain raw emission; the
 existing experimental optimizer must not treat one as a trusted rewrite
 candidate.
+
+## The corresponding stock bytecode
+
+A [separate read-only test](../internal/engine/optimizer_stock_zero_push_test.go)
+compiles the pinned [DoD stats plugin](https://github.com/alliedmodders/amxmodx/blob/edfa842d75d261bce362d40642a8c9731f75529e/plugins/dod/stats.sma#L524-L528)
+without changing it. In plain noncompact builds, the public table resolves
+`round_end`, its local setup reserves a 1,024-cell buffer and initializes
+the following `len` cell at frame offset −4100, and the checked loop guard
+either enters the candidate by fallthrough or branches to the loop exit.
+
+The staged span has no intervening label or checkpoint. In the encoded
+span, `PUSH.C` and `ADDR.ALT` do not read PRI, then `LOAD.S.PRI` overwrites
+it before `IDXADDR` uses it. The original zero store remains necessary:
+later argument setup reloads `len` for both the size and the indexed buffer
+address. The encoded native operand resolves to `format`, not a code
+address. The [pinned interpreter](https://github.com/alliedmodders/amxmodx/blob/edfa842d75d261bce362d40642a8c9731f75529e/amxmodx/amx.cpp#L2825-L3058)
+defines those register effects.
+
+| Original build | Padded AMX code | Body / exit (code-relative) |
+| --- | ---: | --- |
+| `-d0 -C- -A4` | 36,632 bytes | `0x39a4` / `0x3d98` |
+| `-d0 -C- -A16` | 36,640 bytes | `0x39a4` / `0x3d98` |
+
+Both native-bearing images remain byte-identical with the existing
+post-return jump pass requested. This pins the local candidate and the
+guard, not every incoming target or every stack path. It does not execute
+DoD, model the engine natives, relocate the program, or measure stock
+savings. The paired original-VM witness above remains a separate test.
