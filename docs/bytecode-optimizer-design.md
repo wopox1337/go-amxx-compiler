@@ -248,3 +248,29 @@ whole-frame alias analysis, a dispatch saving, or a size/performance
 result. A corresponding immediate load or push is the same encoded
 width as the observed instructions. With no matches in the measured
 non-synthetic corpus, no transform or default change is proposed here.
+
+### Coverage across the pinned AMXX release list
+
+The [packaged-corpus test](../internal/engine/optimizer_packaged_corpus_test.go)
+runs both staged probes on the 48 sources listed in the pinned
+`plugins/AMBuilder`, plus `admin.sma` with `USING_SQL=1` (the additional
+packaged `admin_sql.amxx` configuration). It reads the list as data and
+does not run the build file. These are 49 source/define combinations
+under each compiler mode, not 98 distinct plugins.
+
+| Mode | Combinations | Adjacent identical reloads | Known stack-local reads | Raw emission |
+| --- | ---: | ---: | ---: | ---: |
+| `-d0` | 49 | 0 | 1 | 0 |
+| `-d3` | 49 | 0 | 0 | 0 |
+
+The only match is `load.s.pri` of a known zero at frame offset -4100 in
+Day of Defeat's `dod/stats.sma` at `-d0`. Unlike a generic immediate
+load, `zero.pri` is one logical cell shorter than this load, but still
+dispatches one instruction. The measured sequence is `zero.s slot`,
+`load.s.pri slot`, `push.pri`. A separate follow-up could test replacing
+the load/push pair with `push.c 0` only if PRI is then dead and the
+slot write, entry points and effects remain equivalent. This is a
+staged measurement, not an
+implemented saving: original VM behavior, frame access validity,
+layout/alignment and the effect on the packaged image are not proved for
+a rewrite. The current optimizer is unchanged.
