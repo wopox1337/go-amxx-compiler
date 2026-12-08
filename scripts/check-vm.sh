@@ -24,7 +24,8 @@ if [ -n "${AMXX_VM_REFERENCE:-}" ]; then
     reference=$(cd "$(dirname "$AMXX_VM_REFERENCE")" && pwd)/$(basename "$AMXX_VM_REFERENCE")
 fi
 for source in vm_probe.sma vm_inventory.sma vm_enum_initializers.sma vm_optimizer_effects.sma \
-    vm_optimizer_source_origin.sma vm_optimizer_raw_reload.inc; do
+    vm_optimizer_source_origin.sma vm_optimizer_raw_reload.inc vm_zero_push_probe.sma \
+    vm_zero_push_before.inc vm_zero_push_after.inc; do
     cp "$root/internal/compat/testdata/$source" "$scratch/"
 done
 cd "$scratch"
@@ -74,6 +75,21 @@ for mode in -d0 -d1 -d2 -d3 -C+; do
     fixture_define=ADD_RELOAD=1
     check yes optimizer_source_origin 0 3 optimizer_source_origin 1 7
     unset fixture_define
+done
+
+# Hand-written fixture pair only. Keep the compiler path ordinary.
+# Both variants execute the pinned interpreter with the same native and
+# mutation trace, keeping the cold alternate branch in the test as well.
+for alignment in -A4 -A16; do
+    build "$compiler" vm_zero_push_probe.sma -d0 -C- "$alignment" -oresult
+    run_vm result.amxx --zero-push > zero-push-before.log
+    rm result.amxx
+    build "$compiler" vm_zero_push_probe.sma -d0 -C- "$alignment" -oresult USE_IMMEDIATE_PUSH=1
+    run_vm result.amxx --zero-push > zero-push-after.log
+    diff -u zero-push-before.log zero-push-after.log
+    printf '%s\n' "Matched original VM zero-push traces at $alignment"
+    cat zero-push-after.log
+    rm result.amxx
 done
 
 # The optimizer prototype is never selected by the CLI. This test invokes its
