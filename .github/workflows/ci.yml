@@ -99,6 +99,9 @@ jobs:
           go test -run '^TestCompileExperimentalStockCorpus$' -count=1 -v ./compiler
           go test -run '^(TestStaged(ReloadSurvey|LocalConstant)|TestPackagedOptimizerCorpus$|TestStockZeroPushLayout$)' -count=1 -v ./internal/engine
           go test -run '^TestStagedFallthroughSurvey$' -count=1 -v ./internal/compat
+      - name: Record WASI host versions
+        run: |
+          node -p 'JSON.stringify({ node: process.version, v8: process.versions.v8, uv: process.versions.uv, executable: process.execPath })'
       - name: Compare WASI compiler output
         run: |
           export AMXX_WASI_BINARY="$RUNNER_TEMP/amxxpc.wasm"
