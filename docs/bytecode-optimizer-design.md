@@ -133,7 +133,8 @@ visited in write mode even for a direct directive inside `#if 0`.
 ### First measured post-return prototype
 
 The internal [post-return jump pass](../internal/engine/optimizer_return_jump.go)
-is used only by the optimizer test, not by normal CLI or library builds.
+is wired to a private, explicitly opted-in memory-backed compiler request,
+not to normal CLI or library builds.
 On compiler-produced, native-free `-d0 -C-` images whose frontend observation
 proves no raw emission, it reads the supported instruction boundaries and
 indexes entry, public, call, branch, switch and case targets before editing.
@@ -141,13 +142,18 @@ It removes a direct jump immediately after `RETN` only if no address refers to
 the jump. It then remaps code-relative operands and entry/public addresses
 and moves the initialized data unchanged, preserving the data-to-heap and
 data-to-stack distances. Unknown provenance, compact/debug/checked images,
-and other opcode/metadata forms fall back unchanged. The initial probe
-also rejects reductions not divisible by 32; passing that check on this
-fixture does not establish safety for all requested alignments.
+and other opcode/metadata forms fall back unchanged. The engine reads
+the effective `-A` value when it assembles the image. The pass verifies
+code/data/stack extent alignment and only removes a whole number of
+alignment units. It preserves any trailing trailer padding and the
+legacy header field residues rather than imposing new absolute offsets.
 
 On the fixed benchmark this removed four instructions and exactly 32 logical
 code bytes. The original 32-bit AMX VM matched 20 calls before and after,
 plus 21 on a variant with initialized data and an explicit `main` entry.
-The test records return/status parity, not a dispatch or timing improvement.
-Enabling a real opt-in compiler path still needs an explicit alignment
-contract, broader fallback tests and runtime evidence; the default is unchanged.
+The explicit `-A16` variant also matched 20 calls and kept its section
+alignment; `-A64` retained the original image because 32 is not a full
+64-byte unit. The test records return/status parity, not a dispatch or
+timing improvement. Normal and disk-backed requests are unchanged.
+Exposing the opt-in still needs user-facing option semantics (including
+fallback and size reporting), cache identity, and broader coverage.

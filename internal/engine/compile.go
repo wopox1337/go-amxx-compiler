@@ -32,8 +32,19 @@ type Output struct {
 	Path string
 	Data []byte
 
-	rawEmission rawEmissionStatus
+	rawEmission   rawEmissionStatus
+	dataAlignment int
 }
+
+// A private engine experiment, not part of the driver, cache identity,
+// or system-wide compilation defaults.
+type compilePass uint8
+
+const (
+	regularCompile compilePass = iota
+	observeCompileLayout
+	pruneReturnJumpsInMemory
+)
 
 type compilerFiles struct {
 	assembly   *assemblyStream
@@ -58,6 +69,7 @@ type compilerContext struct {
 	ignoreConfig    bool
 	observeRaw      bool
 	sawRawEmission  bool
+	imageAlignment  int
 	workingDir      string
 	driveDirs       map[string]string
 
@@ -96,7 +108,7 @@ func CompileReproducibleContext(ctx context.Context, argv []string, output io.Wr
 // CompileWithSources reads input exclusively through open and returns intermediate
 // output in memory when open is non-nil. ignoreConfig disables ambient pawn.cfg.
 func CompileWithSources(ctx context.Context, argv []string, output io.Writer, report func(Diagnostic), limits Limits, reproducibility Reproducibility, open SourceOpener, ignoreConfig bool) (Output, error) {
-	return compileScheduled(ctx, argv, output, report, limits, reproducibility, open, ignoreConfig, compilePermits, false)
+	return compileScheduled(ctx, argv, output, report, limits, reproducibility, open, ignoreConfig, compilePermits, regularCompile)
 }
 
 // CompileWithParallelSources is reserved for the typed compiler API with its
@@ -107,10 +119,10 @@ func CompileWithParallelSources(ctx context.Context, argv []string, output io.Wr
 	if open != nil && ignoreConfig && runtime.GOOS == "linux" && runtime.GOARCH == "amd64" {
 		permits = 1
 	}
-	return compileScheduled(ctx, argv, output, report, limits, reproducibility, open, ignoreConfig, permits, false)
+	return compileScheduled(ctx, argv, output, report, limits, reproducibility, open, ignoreConfig, permits, regularCompile)
 }
 
-func compileScheduled(ctx context.Context, argv []string, output io.Writer, report func(Diagnostic), limits Limits, reproducibility Reproducibility, open SourceOpener, ignoreConfig bool, permits int64, observeRaw bool) (Output, error) {
+func compileScheduled(ctx context.Context, argv []string, output io.Writer, report func(Diagnostic), limits Limits, reproducibility Reproducibility, open SourceOpener, ignoreConfig bool, permits int64, pass compilePass) (Output, error) {
 	if len(argv) == 0 {
 		return Output{}, errors.New("missing compiler program name")
 	}
@@ -127,17 +139,17 @@ func compileScheduled(ctx context.Context, argv []string, output io.Writer, repo
 	if err := ctx.Err(); err != nil {
 		return Output{}, err
 	}
-	return compileRequestWithObservation(ctx, argv, output, report, limits, reproducibility, open, ignoreConfig, observeRaw)
+	return compileRequestWithPass(ctx, argv, output, report, limits, reproducibility, open, ignoreConfig, pass)
 }
 
 // compileRequest assumes validated arguments and owns exactly one translated
 // compiler invocation. Production callers enter through compileScheduled,
 // ensuring legacy and host requests still exclude all other engine calls.
 func compileRequest(ctx context.Context, argv []string, output io.Writer, report func(Diagnostic), limits Limits, reproducibility Reproducibility, open SourceOpener, ignoreConfig bool) (Output, error) {
-	return compileRequestWithObservation(ctx, argv, output, report, limits, reproducibility, open, ignoreConfig, false)
+	return compileRequestWithPass(ctx, argv, output, report, limits, reproducibility, open, ignoreConfig, regularCompile)
 }
 
-func compileRequestWithObservation(ctx context.Context, argv []string, output io.Writer, report func(Diagnostic), limits Limits, reproducibility Reproducibility, open SourceOpener, ignoreConfig, observeRaw bool) (Output, error) {
+func compileRequestWithPass(ctx context.Context, argv []string, output io.Writer, report func(Diagnostic), limits Limits, reproducibility Reproducibility, open SourceOpener, ignoreConfig bool, pass compilePass) (Output, error) {
 	tls := &compilerContext{
 		TLS:             libc.NewTLS(),
 		state:           initialCoreState(),
@@ -147,7 +159,7 @@ func compileRequestWithObservation(ctx context.Context, argv []string, output io
 		resources:       limitState{ctx: ctx, limits: limits},
 		input:           open,
 		ignoreConfig:    ignoreConfig || open != nil,
-		observeRaw:      observeRaw,
+		observeRaw:      pass != regularCompile,
 		files:           compilerFiles{sources: make(map[uintptr]*sourceFile)},
 	}
 	defer tls.Close()
@@ -203,6 +215,15 @@ func compileRequestWithObservation(ctx context.Context, argv []string, output io
 		result.Kind = Assembly
 	default:
 		result.Kind = Image
+		result.dataAlignment = tls.imageAlignment
+		if pass == pruneReturnJumpsInMemory && open != nil {
+			if reduced, changed := pruneReturnJumps(result.Data, result.rawEmission, result.dataAlignment); changed {
+				result.Data = reduced
+			}
+			if err := ctx.Err(); err != nil {
+				return Output{Code: result.Code}, err
+			}
+		}
 		result.Path = tls.hostPath(libc.GoString(uintptr(unsafe.Pointer(&tls.state.binfname[0]))))
 		return result, nil
 	}
@@ -234,6 +255,11 @@ func catch(target uintptr, run func()) (code int32) {
 }
 
 func assemble(tls *compilerContext, fout, fin uintptr) (size int32) {
+	if tls.observeRaw {
+		// Record the actual option state at assembly, after config and
+		// argument processing. The image header does not encode -A.
+		tls.imageAlignment = int(tls.state.sc_dataalign)
+	}
 	target := uintptr(unsafe.Pointer(&tls.state.compact_err))
 	if catch(target, func() { size = assembleImage(tls, fout, fin) }) == 0 {
 		return size

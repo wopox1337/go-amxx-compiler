@@ -55,7 +55,7 @@ func TestRawEmissionObservation(t *testing.T) {
 			}
 			var normalLog, observedLog bytes.Buffer
 			off, offErr := CompileWithSources(t.Context(), args, &normalLog, nil, DefaultLimits(), Reproducibility{}, open, true)
-			on, onErr := compileScheduled(t.Context(), args, &observedLog, nil, DefaultLimits(), Reproducibility{}, open, true, permits, true)
+			on, onErr := compileScheduled(t.Context(), args, &observedLog, nil, DefaultLimits(), Reproducibility{}, open, true, permits, observeCompileLayout)
 			if offErr != nil || onErr != nil || (on.Code > 1) != (tc.name == "failed") {
 				t.Fatalf("unexpected result: normal=%+v (%v), observed=%+v (%v), log=%q", off, offErr, on, onErr, observedLog.String())
 			}
@@ -82,7 +82,7 @@ func TestRawEmissionObservationFromDisk(t *testing.T) {
 		}
 	}
 	args := []string{"amxxpc", source, "-a", "-d0", "-o" + filepath.Join(dir, "test")}
-	out, err := compileScheduled(t.Context(), args, nil, nil, DefaultLimits(), Reproducibility{}, nil, true, compilePermits, true)
+	out, err := compileScheduled(t.Context(), args, nil, nil, DefaultLimits(), Reproducibility{}, nil, true, compilePermits, observeCompileLayout)
 	if err != nil || out.Code != 0 || out.Kind != Assembly || out.rawEmission != rawEmissionPresent {
 		t.Fatalf("disk compile returned %+v (%v)", out, err)
 	}
