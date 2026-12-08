@@ -135,7 +135,7 @@ func TestPostReturnJumpProbeAbstainsAtBoundaries(t *testing.T) {
 
 // The benchmark switch has four branches emitted as label, optional BREAK,
 // CONST.PRI, RETN, JUMP. Tie the staged labels and symbolic jump operands to
-// decoded uncompact code in each debug mode. Observe, never rewrite, layout.
+// logical code in each debug mode. Observe, never rewrite, layout.
 func requireAssembledSwitchTargets(t *testing.T, compiler, dir, mode string, lines []stagedLine) {
 	t.Helper()
 	r := runCompiler(t, compiler, dir, []string{"workloads.sma", mode, "-C-", "-oresult"})
@@ -151,6 +151,7 @@ func requireAssembledSwitchTargets(t *testing.T, compiler, dir, mode string, lin
 	if cod < 56 || dat < cod || dat > len(image) {
 		t.Fatal("invalid code bounds")
 	}
+	requireCompactStagedParity(t, compiler, dir, mode, image)
 	code := image[cod:dat]
 	labelOffsets := make(map[string]int)
 	for _, line := range lines {
@@ -298,4 +299,80 @@ func requireStagedPublicEntries(t *testing.T, image, code []byte, lines []staged
 	if len(needed) != 0 {
 		t.Fatalf("missing staged public entries: %v", needed)
 	}
+}
+
+// A packed byte index is not a code address: the VM uses expanded cell
+// offsets. Compare compact builds against the same known uncompact fixture
+// before using the addresses proven by the staged switch checks.
+func requireCompactStagedParity(t *testing.T, compiler, dir, mode string, plain []byte) {
+	t.Helper()
+	r := runCompiler(t, compiler, dir, []string{"workloads.sma", mode, "-C+", "-oresult"})
+	if r.exit != 0 || len(r.files["result.amxx"]) == 0 {
+		t.Fatalf("compact compile exit %d: %s", r.exit, r.stdout)
+	}
+	_, packed := decodePlugin(t, r.files["result.amxx"])
+	read := binary.LittleEndian.Uint32
+	flags := binary.LittleEndian.Uint16
+	const compactFlag = 4
+	if len(packed) < 56 || flags(packed[8:])&compactFlag == 0 || flags(plain[8:])&compactFlag != 0 ||
+		flags(packed[8:])&^compactFlag != flags(plain[8:]) {
+		t.Fatal("expected matched compact and uncompact AMX formats")
+	}
+	cod, hea, plainEnd := int(read(plain[12:])), int(read(plain[20:])), int(read(plain))
+	packedEnd := int(read(packed))
+	if cod < 56 || hea < cod || hea != plainEnd || plainEnd > len(plain) ||
+		packedEnd <= cod || packedEnd >= plainEnd || packedEnd > len(packed) ||
+		!bytes.Equal(plain[10:cod], packed[10:cod]) {
+		t.Fatal("compact image changed logical offsets or symbol tables, or did not compress the benchmark")
+	}
+	if expanded := expandStagedFixtureCells(t, packed[cod:packedEnd], hea-cod); !bytes.Equal(expanded, plain[cod:hea]) {
+		t.Fatal("compact build changed logical code or initialized data")
+	}
+	if mode == "-d2" || mode == "-d3" {
+		// Debug offsets are logical; compare the records, not their
+		// physical position or trailing AMXX wrapper bytes.
+		if !bytes.Equal(plain[plainEnd:debugEnd(t, plain)], packed[packedEnd:debugEnd(t, packed)]) {
+			t.Fatal("compact build changed logical debug records")
+		}
+	}
+}
+
+// Test-only reader for the exact 32-bit compiler-produced fixture. AMX's
+// signed seven-bit groups are most significant first; the high bit marks a
+// continuation and the first group's 0x40 bit supplies the sign. See the
+// pinned AMX Mod X interpreter's expand() in amxmodx/amx.cpp.
+func expandStagedFixtureCells(t *testing.T, stream []byte, expectedBytes int) []byte {
+	t.Helper()
+	if expectedBytes < 0 || expectedBytes%4 != 0 {
+		t.Fatal("invalid expected logical AMX cell range")
+	}
+	dst := make([]byte, 0, expectedBytes)
+	for len(stream) != 0 {
+		var val int64
+		negative := stream[0]&0x40 != 0
+		groups := 0
+		for {
+			if groups == 5 || len(stream) == 0 {
+				t.Fatal("invalid compact 32-bit cell")
+			}
+			b := stream[0]
+			stream = stream[1:]
+			groups++
+			val = val<<7 | int64(b&0x7f)
+			if b&0x80 == 0 {
+				break
+			}
+		}
+		if negative {
+			val -= 1 << (7 * groups)
+		}
+		if int64(int32(val)) != val || len(dst) == expectedBytes {
+			t.Fatal("compact cells exceed the expected 32-bit layout")
+		}
+		dst = binary.LittleEndian.AppendUint32(dst, uint32(val))
+	}
+	if len(dst) != expectedBytes {
+		t.Fatalf("expanded %d bytes, expected %d", len(dst), expectedBytes)
+	}
+	return dst
 }

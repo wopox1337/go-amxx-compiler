@@ -62,7 +62,10 @@ return/jump opcodes and destination against the staged label addresses. It
 also checks that the assembled `SWITCH` reaches the case table and that its
 0, 1, 2 and default entries reach the correct case starts. In
 `-d2`/`-d3` it also checks the public entry addresses on both sides of the
-switch against the first staged checkpoint and actual `PROC; BREAK`.
+switch against the first staged checkpoint and actual `PROC; BREAK`. For
+this trusted fixture, `-C+` is compared with `-C-` after expanding the
+32-bit cells: public/name tables, logical code bytes, and debug records
+match even though physical offsets within the packed image differ.
 The four jump instructions occupy 32 logical code bytes in that fixture.
 That is an opportunity, not a measured reduction in output size or VM dispatches.
 
