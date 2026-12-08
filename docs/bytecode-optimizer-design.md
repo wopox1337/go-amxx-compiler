@@ -272,5 +272,6 @@ applies the replacement to the exact pinned image in a test, leaving the
 zero store in place. The result is four fewer logical CODE bytes: four
 fewer padded CODE bytes at `-A4`, none at `-A16`. The original 32-bit VM
 produces matching traces in the four tested `round_end` cases. This does
-not establish a gain in runtime or packaged size. The optimizer, flags,
-and defaults are unchanged.
+not establish a runtime gain. The compressed fixture is one byte smaller
+at `-A4` and unchanged at `-A16`. The optimizer, flags, and defaults
+are unchanged.
