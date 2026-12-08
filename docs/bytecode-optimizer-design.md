@@ -267,10 +267,10 @@ The only match is `load.s.pri` of a known zero at frame offset -4100 in
 Day of Defeat's `dod/stats.sma` at `-d0`. Unlike a generic immediate
 load, `zero.pri` is one logical cell shorter than this load, but still
 dispatches one instruction. The measured sequence is `zero.s slot`,
-`load.s.pri slot`, `push.pri`. A separate follow-up could test replacing
-the load/push pair with `push.c 0` only if PRI is then dead and the
-slot write, entry points and effects remain equivalent. This is a
-staged measurement, not an
-implemented saving: original VM behavior, frame access validity,
-layout/alignment and the effect on the packaged image are not proved for
-a rewrite. The current optimizer is unchanged.
+`load.s.pri slot`, `push.pri`. The [stock fixture witness](zero-push-witness.md#encoded-stock-rewrite-and-vm-check)
+applies the replacement to the exact pinned image in a test, leaving the
+zero store in place. The result is four fewer logical CODE bytes: four
+fewer padded CODE bytes at `-A4`, none at `-A16`. The original 32-bit VM
+produces matching traces in the four tested `round_end` cases. This does
+not establish a gain in runtime or packaged size. The optimizer, flags,
+and defaults are unchanged.
