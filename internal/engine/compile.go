@@ -32,8 +32,15 @@ type Output struct {
 	Path string
 	Data []byte
 
-	rawEmission   rawEmissionStatus
-	dataAlignment int
+	rawEmission             rawEmissionStatus
+	dataAlignment           int
+	logicalCodeBytesRemoved int
+}
+
+// LogicalCodeBytesRemoved is nonzero only after an explicitly opted-in
+// pass rewrites the in-memory image.
+func (out Output) LogicalCodeBytesRemoved() int {
+	return out.logicalCodeBytesRemoved
 }
 
 // A private engine experiment, not part of the driver, cache identity,
@@ -109,6 +116,15 @@ func CompileReproducibleContext(ctx context.Context, argv []string, output io.Wr
 // output in memory when open is non-nil. ignoreConfig disables ambient pawn.cfg.
 func CompileWithSources(ctx context.Context, argv []string, output io.Writer, report func(Diagnostic), limits Limits, reproducibility Reproducibility, open SourceOpener, ignoreConfig bool) (Output, error) {
 	return compileScheduled(ctx, argv, output, report, limits, reproducibility, open, ignoreConfig, compilePermits, regularCompile)
+}
+
+// CompileWithReturnJumpPruning is reserved for the typed experimental API.
+// It keeps the exclusive gate and never prunes a host-backed build.
+func CompileWithReturnJumpPruning(ctx context.Context, argv []string, output io.Writer, report func(Diagnostic), limits Limits, reproducibility Reproducibility, open SourceOpener, ignoreConfig bool) (Output, error) {
+	if open == nil || !ignoreConfig {
+		return CompileWithSources(ctx, argv, output, report, limits, reproducibility, open, ignoreConfig)
+	}
+	return compileScheduled(ctx, argv, output, report, limits, reproducibility, open, ignoreConfig, compilePermits, pruneReturnJumpsInMemory)
 }
 
 // CompileWithParallelSources is reserved for the typed compiler API with its
@@ -218,6 +234,7 @@ func compileRequestWithPass(ctx context.Context, argv []string, output io.Writer
 		result.dataAlignment = tls.imageAlignment
 		if pass == pruneReturnJumpsInMemory && open != nil {
 			if reduced, changed := pruneReturnJumps(result.Data, result.rawEmission, result.dataAlignment); changed {
+				result.logicalCodeBytesRemoved = len(result.Data) - len(reduced)
 				result.Data = reduced
 			}
 			if err := ctx.Err(); err != nil {
