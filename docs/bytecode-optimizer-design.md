@@ -86,3 +86,12 @@ circuiting, and a loop in all four debug modes. Unknown instruction forms,
 duplicate procedure names, and branches without a proven local destination are
 rejected. This is a test-only baseline for ordinary procedures, not permission
 to relocate raw `#emit`, state dispatch, overloaded calls, or debug records.
+
+For the effects fixture in `-d2` and `-d3`, the probe also decodes the
+[typed debug records](../internal/compat/staged_debug_layout_test.go). It checks
+the file and all line addresses against the first procedure and the staged
+`BREAK` checkpoints, verifies the two function ranges and their scalar locals'
+scope boundaries, and checks that global data and frame offsets remain
+distinct from code addresses. Compact and uncompact images must both satisfy
+these checks regardless of the physical position of the debug chunk. This is
+still an unchanged-layout baseline, not a debug-metadata rewriter.

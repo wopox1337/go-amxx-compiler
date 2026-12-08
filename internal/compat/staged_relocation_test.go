@@ -33,6 +33,7 @@ var stagedOrdinaryName = regexp.MustCompile(`^[A-Za-z_][A-Za-z_0-9]*$`)
 type stagedOrdinaryLayout struct {
 	code              []byte
 	procedures        map[string]uint32
+	checkpoints       []uint32
 	calls, branches   int
 	backward, forward bool
 }
@@ -106,6 +107,9 @@ func reconstructStagedOrdinaryLayout(assembly []byte) (stagedOrdinaryLayout, err
 		}
 		at := len(cells)
 		executable[at] = op
+		if op == "break" {
+			layout.checkpoints = append(layout.checkpoints, uint32(at*4))
+		}
 		cells = append(cells, spec.code)
 		if spec.args == 0 {
 			continue
@@ -206,6 +210,18 @@ main() {
 				}
 				_, image := decodePlugin(t, r.files["result.amxx"])
 				requireStagedOrdinaryLayout(t, image, expected, fixture.public)
+				if fixture.name == "effects" && (mode == "-d2" || mode == "-d3") {
+					requireStagedEffectsDebug(t, image, expected)
+					packed := runCompiler(t, compiler, dir, []string{"fixture.sma", mode, "-C+", "-oresult"})
+					if packed.exit != 0 || len(packed.files["result.amxx"]) == 0 {
+						t.Fatalf("compact compile exit %d: %s", packed.exit, packed.stdout)
+					}
+					_, compactImage := decodePlugin(t, packed.files["result.amxx"])
+					if len(compactImage) < 56 || binary.LittleEndian.Uint16(compactImage[8:])&4 == 0 {
+						t.Fatal("effect fixture did not compact")
+					}
+					requireStagedEffectsDebug(t, compactImage, expected)
+				}
 			})
 		}
 	}
