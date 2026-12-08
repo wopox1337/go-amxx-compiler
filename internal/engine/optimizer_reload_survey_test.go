@@ -90,31 +90,7 @@ func TestStagedReloadSurvey(t *testing.T) {
 		witness:         {Data: readFixture(witness)},
 		header:          {Data: readFixture(header)},
 	}
-	observe := func(t *testing.T, source fs.FS, name, mode string, extra ...string) Output {
-		t.Helper()
-		open := func(_ context.Context, name string) (io.ReadCloser, int64, error) {
-			f, err := source.Open(path.Clean(filepath.ToSlash(name)))
-			if err != nil {
-				return nil, 0, err
-			}
-			info, err := f.Stat()
-			if err != nil || info.IsDir() {
-				f.Close()
-				if err == nil {
-					err = fmt.Errorf("not a file")
-				}
-				return nil, 0, err
-			}
-			return f, info.Size(), nil
-		}
-		var diagnostic bytes.Buffer
-		args := append([]string{"amxxpc", name, mode, "-a", "-oresult", "-iinclude"}, extra...)
-		out, err := compileScheduled(t.Context(), args, &diagnostic, nil, DefaultLimits(), Reproducibility{}, open, true, compilePermits, observeCompileLayout)
-		if err != nil || out.Code > 1 || out.Kind != Assembly || len(out.Data) == 0 || out.rawEmission == rawEmissionUnobserved {
-			t.Fatalf("no observed assembly: exit=%d, artifact=%d, raw=%d, err=%v\n%s", out.Code, out.Kind, out.rawEmission, err, diagnostic.String())
-		}
-		return out
-	}
+
 	for _, mode := range []string{"-d0", "-d3"} {
 		for _, name := range []string{"workloads.sma", witness, "witness-raw", "peephole.sma"} {
 			t.Run(name+"/"+mode, func(t *testing.T) {
@@ -122,7 +98,7 @@ func TestStagedReloadSurvey(t *testing.T) {
 				if name == "witness-raw" {
 					source, args = witness, []string{"ADD_RELOAD=1"}
 				}
-				out := observe(t, fixture, source, mode, args...)
+				out := observeStagedOptimizer(t, fixture, source, mode, args...)
 				wantPairs, wantOrigin := 0, rawEmissionAbsent
 				if name == "witness-raw" {
 					wantOrigin = rawEmissionPresent
@@ -152,7 +128,7 @@ func TestStagedReloadSurvey(t *testing.T) {
 		for _, mode := range []string{"-d0", "-d3"} {
 			for _, name := range []string{"admincmd.sma", "adminvote.sma", "mapchooser.sma", "timeleft.sma"} {
 				t.Run(name+"/"+mode, func(t *testing.T) {
-					requireStagedReloadSurvey(t, observe(t, stock, name, mode), 0, rawEmissionAbsent)
+					requireStagedReloadSurvey(t, observeStagedOptimizer(t, stock, name, mode), 0, rawEmissionAbsent)
 				})
 			}
 		}
@@ -166,4 +142,30 @@ func requireStagedReloadSurvey(t *testing.T, out Output, wantPairs int, wantOrig
 		t.Fatalf("reload census changed: pairs=%d want %d, raw provenance=%d want %d", pairs, wantPairs, out.rawEmission, wantOrigin)
 	}
 	t.Logf("%d literal reload pairs; raw emission observed: %t", pairs, out.rawEmission == rawEmissionPresent)
+}
+
+func observeStagedOptimizer(t *testing.T, source fs.FS, name, mode string, extra ...string) Output {
+	t.Helper()
+	open := func(_ context.Context, name string) (io.ReadCloser, int64, error) {
+		f, err := source.Open(path.Clean(filepath.ToSlash(name)))
+		if err != nil {
+			return nil, 0, err
+		}
+		info, err := f.Stat()
+		if err != nil || info.IsDir() {
+			f.Close()
+			if err == nil {
+				err = fmt.Errorf("not a file")
+			}
+			return nil, 0, err
+		}
+		return f, info.Size(), nil
+	}
+	var diagnostic bytes.Buffer
+	args := append([]string{"amxxpc", name, mode, "-a", "-oresult", "-iinclude"}, extra...)
+	out, err := compileScheduled(t.Context(), args, &diagnostic, nil, DefaultLimits(), Reproducibility{}, open, true, compilePermits, observeCompileLayout)
+	if err != nil || out.Code > 1 || out.Kind != Assembly || len(out.Data) == 0 || out.rawEmission == rawEmissionUnobserved {
+		t.Fatalf("no observed assembly: exit=%d, artifact=%d, raw=%d, err=%v\n%s", out.Code, out.Kind, out.rawEmission, err, diagnostic.String())
+	}
+	return out
 }
