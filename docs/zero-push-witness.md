@@ -87,3 +87,21 @@ at offsets 0, 1 and 3 cells with capacities 1023, 1022 and 1020, and
 passes the concatenated markers to the HUD native. This is a baseline
 for control flow and buffer assembly. It neither validates actual AMXX
 formatting or DoD behavior nor applies or measures an optimization.
+
+## Stock DoD address projection
+
+The [test-only projection](../internal/engine/optimizer_stock_relocation_test.go)
+keeps the existing `zero.s` and models replacing the next three cells
+at CODE offsets `[0x39ac, 0x39b8)` with two cells for `push.c 0`.
+It records both the location of each encoded CODE reference and its target.
+The projection changes 333 of 480 operand locations, 328 of 480 target
+values, and 10 of 22 public target values. Public table slots stay at their
+file offsets; native ordinals and the unset entry-point sentinel are not
+CODE addresses. The case table's default and three row targets have
+separate operand locations.
+
+The projected logical CODE is four bytes shorter. With `-A4`, the padded
+CODE would change from 36,632 to 36,628 bytes. With `-A16`, it would stay
+at 36,640 bytes, with four more padding bytes. This test changes no image
+bytes: it does not rebuild the AMX envelope, execute a rewritten image,
+or measure a package size or runtime improvement.

@@ -5,7 +5,13 @@ import (
 	"testing"
 )
 
+type stockReference struct {
+	at, operand, to int
+	kind            returnJumpTarget
+}
+
 type stockAddressCensus struct {
+	references                                                 []stockReference
 	starts                                                     map[int]uint32
 	targets                                                    map[int]int
 	calls, branches, switches, caseEdges, nativeCalls, padding int
@@ -19,11 +25,6 @@ func inspectStockCode(t *testing.T, code []byte, publicTargets []int, cip uint32
 	t.Helper()
 	c := stockAddressCensus{starts: make(map[int]uint32), targets: make(map[int]int)}
 	read := binary.LittleEndian.Uint32
-	type reference struct {
-		at, to int
-		kind   returnJumpTarget
-	}
-	var refs []reference
 	var prev uint32
 	for at := 0; at < len(code); {
 		if len(code)-at < 4 {
@@ -35,7 +36,7 @@ func inspectStockCode(t *testing.T, code []byte, publicTargets []int, cip uint32
 			if len(code)-operand < 4 {
 				t.Fatalf("truncated target at %#x", operand)
 			}
-			refs = append(refs, reference{at, int(read(code[operand:])), kind})
+			c.references = append(c.references, stockReference{at, operand, int(read(code[operand:])), kind})
 		}
 		if c.padding != 0 && op != pawnNOP {
 			t.Fatalf("non-padding opcode %d after trailer at %#x", op, at)
@@ -94,7 +95,7 @@ func inspectStockCode(t *testing.T, code []byte, publicTargets []int, cip uint32
 		c.starts[at] = op
 		prev, at = op, at+width
 	}
-	checkTarget := func(r reference) {
+	checkTarget := func(r stockReference) {
 		op, ok := c.starts[r.to]
 		if !ok || op == pawnNOP ||
 			(r.kind == targetProcedure && op != pawnProc) ||
@@ -104,14 +105,14 @@ func inspectStockCode(t *testing.T, code []byte, publicTargets []int, cip uint32
 		}
 		c.targets[r.to]++
 	}
-	for _, r := range refs {
+	for _, r := range c.references {
 		checkTarget(r)
 	}
 	for _, target := range publicTargets {
-		checkTarget(reference{-1, target, targetProcedure})
+		checkTarget(stockReference{-1, -1, target, targetProcedure})
 	}
 	if cip != ^uint32(0) {
-		checkTarget(reference{-1, int(cip), targetProcedure})
+		checkTarget(stockReference{-1, -1, int(cip), targetProcedure})
 	}
 	return c
 }

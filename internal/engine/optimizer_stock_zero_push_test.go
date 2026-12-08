@@ -101,8 +101,10 @@ func TestStockZeroPushLayout(t *testing.T) {
 			}
 			roundEnd := -1
 			var publicTargets []int
+			var publicSlots []stockPublicAddress
 			for i := publics; i < natives; i += 8 {
 				publicTargets = append(publicTargets, int(read(image[i:])))
+				publicSlots = append(publicSlots, stockPublicAddress{fileSlot: i, to: int(read(image[i:]))})
 				if name(i) == "round_end" {
 					roundEnd = int(read(image[i:]))
 				}
@@ -142,6 +144,10 @@ func TestStockZeroPushLayout(t *testing.T) {
 				}
 			}
 			logical := code[:len(code)-c.padding]
+			checkStockZeroPushPlan(t, image, cod, len(logical), align, at, c, publicSlots)
+			if !bytes.Equal(before, image) {
+				t.Fatal("address planning must not modify the compiled image")
+			}
 			if c.padding >= align || (len(logical)+align-1)/align*align != len(code) {
 				t.Fatalf("unexpected CODE trailer: %d bytes at alignment %d", c.padding, align)
 			}
