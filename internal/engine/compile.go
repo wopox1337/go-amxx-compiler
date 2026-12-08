@@ -31,6 +31,8 @@ type Output struct {
 	Kind Artifact
 	Path string
 	Data []byte
+
+	rawEmission rawEmissionStatus
 }
 
 type compilerFiles struct {
@@ -54,6 +56,8 @@ type compilerContext struct {
 	input           SourceOpener
 	artifact        []byte
 	ignoreConfig    bool
+	observeRaw      bool
+	sawRawEmission  bool
 	workingDir      string
 	driveDirs       map[string]string
 
@@ -92,7 +96,7 @@ func CompileReproducibleContext(ctx context.Context, argv []string, output io.Wr
 // CompileWithSources reads input exclusively through open and returns intermediate
 // output in memory when open is non-nil. ignoreConfig disables ambient pawn.cfg.
 func CompileWithSources(ctx context.Context, argv []string, output io.Writer, report func(Diagnostic), limits Limits, reproducibility Reproducibility, open SourceOpener, ignoreConfig bool) (Output, error) {
-	return compileScheduled(ctx, argv, output, report, limits, reproducibility, open, ignoreConfig, compilePermits)
+	return compileScheduled(ctx, argv, output, report, limits, reproducibility, open, ignoreConfig, compilePermits, false)
 }
 
 // CompileWithParallelSources is reserved for the typed compiler API with its
@@ -103,10 +107,10 @@ func CompileWithParallelSources(ctx context.Context, argv []string, output io.Wr
 	if open != nil && ignoreConfig && runtime.GOOS == "linux" && runtime.GOARCH == "amd64" {
 		permits = 1
 	}
-	return compileScheduled(ctx, argv, output, report, limits, reproducibility, open, ignoreConfig, permits)
+	return compileScheduled(ctx, argv, output, report, limits, reproducibility, open, ignoreConfig, permits, false)
 }
 
-func compileScheduled(ctx context.Context, argv []string, output io.Writer, report func(Diagnostic), limits Limits, reproducibility Reproducibility, open SourceOpener, ignoreConfig bool, permits int64) (Output, error) {
+func compileScheduled(ctx context.Context, argv []string, output io.Writer, report func(Diagnostic), limits Limits, reproducibility Reproducibility, open SourceOpener, ignoreConfig bool, permits int64, observeRaw bool) (Output, error) {
 	if len(argv) == 0 {
 		return Output{}, errors.New("missing compiler program name")
 	}
@@ -123,13 +127,17 @@ func compileScheduled(ctx context.Context, argv []string, output io.Writer, repo
 	if err := ctx.Err(); err != nil {
 		return Output{}, err
 	}
-	return compileRequest(ctx, argv, output, report, limits, reproducibility, open, ignoreConfig)
+	return compileRequestWithObservation(ctx, argv, output, report, limits, reproducibility, open, ignoreConfig, observeRaw)
 }
 
 // compileRequest assumes validated arguments and owns exactly one translated
 // compiler invocation. Production callers enter through compileScheduled,
 // ensuring legacy and host requests still exclude all other engine calls.
 func compileRequest(ctx context.Context, argv []string, output io.Writer, report func(Diagnostic), limits Limits, reproducibility Reproducibility, open SourceOpener, ignoreConfig bool) (Output, error) {
+	return compileRequestWithObservation(ctx, argv, output, report, limits, reproducibility, open, ignoreConfig, false)
+}
+
+func compileRequestWithObservation(ctx context.Context, argv []string, output io.Writer, report func(Diagnostic), limits Limits, reproducibility Reproducibility, open SourceOpener, ignoreConfig, observeRaw bool) (Output, error) {
 	tls := &compilerContext{
 		TLS:             libc.NewTLS(),
 		state:           initialCoreState(),
@@ -139,6 +147,7 @@ func compileRequest(ctx context.Context, argv []string, output io.Writer, report
 		resources:       limitState{ctx: ctx, limits: limits},
 		input:           open,
 		ignoreConfig:    ignoreConfig || open != nil,
+		observeRaw:      observeRaw,
 		files:           compilerFiles{sources: make(map[uintptr]*sourceFile)},
 	}
 	defer tls.Close()
@@ -181,6 +190,12 @@ func compileRequest(ctx context.Context, argv []string, output io.Writer, report
 		return result, nil
 	}
 	result.Data = tls.artifact
+	if tls.observeRaw && tls.state.sc_listing == 0 {
+		result.rawEmission = rawEmissionAbsent
+		if tls.sawRawEmission {
+			result.rawEmission = rawEmissionPresent
+		}
+	}
 	switch {
 	case tls.state.sc_listing != 0:
 		result.Kind = Listing

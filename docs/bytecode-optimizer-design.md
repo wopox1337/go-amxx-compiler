@@ -118,3 +118,14 @@ generated it. A first pass must record raw-emission provenance at the active
 preprocessor directive, including directives in opened includes, and can
 conservatively fall back for the entire compile. Scanning the entry file or
 guessing from staged whitespace cannot supply that provenance.
+
+The internal raw-emission observer records visits to the legacy `#emit`
+handler during the writing pass, not text matches in the root file. An
+observed compile with such a visit is conservatively ineligible for a future
+pass. Observation is not enabled for ordinary compile calls; skipped includes
+and discarded procedures do not mark the result. A successful observed
+image or assembly can distinguish present from absent. A listing, failed
+compile, or unobserved request cannot prove absence. This marker neither
+locates instructions nor changes any output. In particular, do not infer
+suppression from the spelling of a conditional: the legacy handler can be
+visited in write mode even for a direct directive inside `#if 0`.

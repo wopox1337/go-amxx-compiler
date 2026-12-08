@@ -79,11 +79,25 @@ def route_codepage_scan(text):
     return text[:start] + codepage + text[end:]
 
 
+def route_raw_emission(text):
+    """Observe the translated tpEMIT branch, not the assembly it writes."""
+    start = text.index("func command(")
+    end = text.index("\n}", start)
+    body = text[start:end]
+    matches = re.findall(r"(?m)^\tcase int32\(tpEMIT\):\n\t\tgoto (_[0-9]+)$", body)
+    if len(matches) != 1:
+        raise ValueError("could not identify the raw emission directive branch")
+    label = "\n" + matches[0] + ":\n"
+    body = replace_once(body, label, label + "\tnoteRawEmission(tls)\n")
+    return text[:start] + body + text[end:]
+
+
 def adapt(text, windows, darwin=False):
     text = text.replace("tls.Longjmp(", "jump(")
     text = text.replace("libc.Xvprintf(tls,", "writeDiagnostic(tls,")
     text = text.replace("libc.Xstrtok(tls,", "pawn_strtok(tls,")
     text = route_output(text)
+    text = route_raw_emission(text)
     text = replace_once(text, "libc.Xputc(tls, 0, fout)", "writeBinaryPadding(tls, fout)")
     for remove in ("libc.Xremove", "libc.X_unlink"):
         text = text.replace(remove + "(tls,", "removeCompilerFile(tls,")

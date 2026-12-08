@@ -63634,7 +63634,8 @@ _13:
 	} /* if */
 	goto _20
 _15:
-	;
+	noteRawEmission(tls)
+
 	for int32(*(*uint8)(__ccgo_ptr(tls.state.lptr))) <= int32(' ') && int32(*(*uint8)(__ccgo_ptr(tls.state.lptr))) != int32('\000') {
 		tls.state.lptr = tls.state.lptr + 1
 	}

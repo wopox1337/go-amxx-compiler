@@ -10633,7 +10633,8 @@ _13:
 	} /* if */
 	goto _20
 _15:
-	;
+	noteRawEmission(tls)
+
 	for libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) <= int32(' ') && libc.Int32FromUint8(*(*uint8)(__ccgo_ptr(tls.state.lptr))) != int32('\000') {
 		tls.state.lptr = tls.state.lptr + 1
 	}
