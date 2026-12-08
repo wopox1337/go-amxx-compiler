@@ -104,3 +104,17 @@ entry and checkpoint references and exclusive scope endpoints, leaving data and
 frame offsets unchanged. It refuses to delete an instruction with an incoming
 reference and refuses unsupported instruction forms. It does not read or
 rewrite AMX files, discover implicit anchors, or establish runtime parity.
+
+The [source-origin fixture](../internal/compat/staged_source_origin_test.go)
+gives the compiler the same ordinary return with and without a conditionally
+opened include containing a literal `#emit` reload. In `-d0`, the include adds
+an adjacent identical `CONST.PRI` pair to the staged code; the ordinary build
+has no such pair. The two instructions in the pair have identical staged
+opcode/operand text after whitespace is removed. From `-d1` through `-d3`,
+a `BREAK` separates them. The original VM gate checks both inputs on both
+branches with both compilers. This makes the pair a negative candidate:
+an ordinary-looking assembler mnemonic does not prove that the frontend
+generated it. A first pass must record raw-emission provenance at the active
+preprocessor directive, including directives in opened includes, and can
+conservatively fall back for the entire compile. Scanning the entry file or
+guessing from staged whitespace cannot supply that provenance.

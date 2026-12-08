@@ -22,7 +22,8 @@ reference=
 if [ -n "${AMXX_VM_REFERENCE:-}" ]; then
     reference=$(cd "$(dirname "$AMXX_VM_REFERENCE")" && pwd)/$(basename "$AMXX_VM_REFERENCE")
 fi
-for source in vm_probe.sma vm_inventory.sma vm_enum_initializers.sma vm_optimizer_effects.sma; do
+for source in vm_probe.sma vm_inventory.sma vm_enum_initializers.sma vm_optimizer_effects.sma \
+    vm_optimizer_source_origin.sma vm_optimizer_raw_reload.inc; do
     cp "$root/internal/compat/testdata/$source" "$scratch/"
 done
 cd "$scratch"
@@ -43,12 +44,12 @@ run_vm() {
 check() {
     compare=$1
     shift
-    build "$compiler" "$fixture" "$mode" -oresult
+    build "$compiler" "$fixture" "$mode" -oresult ${fixture_define:+"$fixture_define"}
     run_vm result.amxx "$@" > got.log
     cat got.log
     if [ "$compare" = yes ] && [ -n "$reference" ]; then
         rm result.amxx
-        build "$reference" "$fixture" "$mode" -oresult
+        build "$reference" "$fixture" "$mode" -oresult ${fixture_define:+"$fixture_define"}
         run_vm result.amxx "$@" > want.log
         diff -u want.log got.log
     fi
@@ -67,4 +68,9 @@ for mode in -d0 -d1 -d2 -d3 -C+; do
         enum_initializer 3 30 enum_initializer 4 -7 enum_initializer 5 6
     fixture=vm_optimizer_effects.sma
     check yes --effects
+    fixture=vm_optimizer_source_origin.sma
+    check yes optimizer_source_origin 0 3 optimizer_source_origin 1 7
+    fixture_define=ADD_RELOAD=1
+    check yes optimizer_source_origin 0 3 optimizer_source_origin 1 7
+    unset fixture_define
 done
