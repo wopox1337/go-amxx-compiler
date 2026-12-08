@@ -116,10 +116,10 @@ and relocates CODE references. A fresh decode checks instruction boundaries,
 targets, public entries, unchanged native ordinals, and unchanged DATA.
 The test does not accept arbitrary AMX files.
 
-| Alignment | Logical CODE before → after | Padded CODE before → after |
-| --- | ---: | ---: |
-| `-A4` | 36,632 → 36,628 bytes | 36,632 → 36,628 bytes |
-| `-A16` | 36,632 → 36,628 bytes | 36,640 → 36,640 bytes |
+| Alignment | Logical CODE before → after | Padded CODE before → after | Packaged AMXX before → after |
+| --- | ---: | ---: | ---: |
+| `-A4` | 36,632 → 36,628 bytes | 36,632 → 36,628 bytes | 11,655 → 11,654 bytes |
+| `-A16` | 36,632 → 36,628 bytes | 36,640 → 36,640 bytes | 11,658 → 11,658 bytes |
 
 When the original VM checker is available, both versions run the same
 paused, disabled, no-player, and fake-player cases as the baseline. The
@@ -132,5 +132,7 @@ requires the same aligned negative frame slot, no explicit entry into the
 replacement, and a bounded instruction span that overwrites PRI before
 a read. Unsupported instructions and ambiguous entries are rejected.
 This is not general alias or native-effects analysis. The stock census
-found one match; neither release-package size nor execution time was
-measured.
+found one match. The complete compressed plugin was one byte smaller at
+`-A4` and unchanged at `-A16`, measured using the same AMXX writer as
+the VM checker. These are fixture sizes, not release artifact sizes or
+execution-time measurements.
