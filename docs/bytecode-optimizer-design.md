@@ -58,7 +58,9 @@ The [staged probe](../internal/compat/staged_optimizer_opportunity_test.go)
 finds four unlabelled direct jumps immediately after `RETN` in the benchmark's
 `element_value` switch in all four debug modes. Its no-op lift preserves the
 staged text exactly. In uncompact output in all four modes, it checks the actual case value,
-return/jump opcodes and destination against the staged label addresses. In
+return/jump opcodes and destination against the staged label addresses. It
+also checks that the assembled `SWITCH` reaches the case table and that its
+0, 1, 2 and default entries reach the correct case starts. In
 `-d2`/`-d3` it also checks the public entry addresses on both sides of the
 switch against the first staged checkpoint and actual `PROC; BREAK`.
 The four jump instructions occupy 32 logical code bytes in that fixture.
