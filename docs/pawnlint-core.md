@@ -269,6 +269,9 @@ the cell as an integer, not as a float. Use `%f` to print the float or
 `floatround(value)` to convert it. Hexadecimal and binary output may be
 intentional raw-bit inspection; they do not get this tag warning.
 
+In verified stock AMXX, parentheses around a single operand preserve this
+check: `fmt("%s", ((42)))` still points at `42`.
+
 For example, in `stock show_count(count)`, `server_print("%s", count)`
 warns on `count`: use `%d` for that scalar parameter. This declaration check
 abstains on reference and multi-tag parameters, indexed/computed expressions,
