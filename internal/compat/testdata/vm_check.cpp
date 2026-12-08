@@ -142,13 +142,17 @@ int main(int argc, char **argv) {
   }
   for (const auto &probe : cases) {
     int index = 0;
-    if (int err = amx_FindPublic(&vm, probe.name, &index)) {
-      fprintf(stderr, "amx_FindPublic(%s): %d\n", probe.name, err);
-      return 8;
-    }
-    if (int err = amx_Push(&vm, probe.input)) {
-      fprintf(stderr, "amx_Push(%s): %d\n", probe.name, err);
-      return 9;
+    if (strcmp(probe.name, "@main") == 0) {
+      index = AMX_EXEC_MAIN;
+    } else {
+      if (int err = amx_FindPublic(&vm, probe.name, &index)) {
+        fprintf(stderr, "amx_FindPublic(%s): %d\n", probe.name, err);
+        return 8;
+      }
+      if (int err = amx_Push(&vm, probe.input)) {
+        fprintf(stderr, "amx_Push(%s): %d\n", probe.name, err);
+        return 9;
+      }
     }
     cell result = 0;
     int err = amx_Exec(&vm, &result, index);
