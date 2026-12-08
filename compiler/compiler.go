@@ -120,7 +120,7 @@ type Result struct {
 // interrupt a blocking filesystem method or guarantee a hard timeout. Compile
 // always uses the engine exclusively.
 func Compile(ctx context.Context, req Request) (Result, error) {
-	return compile(ctx, req, false)
+	return compile(ctx, req, false, nil)
 }
 
 // CompileParallel opts an isolated virtual request into bounded concurrency.
@@ -131,10 +131,10 @@ func CompileParallel(ctx context.Context, req Request) (Result, error) {
 	if req.FS == nil {
 		return Result{}, fmt.Errorf("%w: parallel compilation requires a virtual FS", ErrInvalidRequest)
 	}
-	return compile(ctx, req, true)
+	return compile(ctx, req, true, nil)
 }
 
-func compile(ctx context.Context, req Request, parallel bool) (Result, error) {
+func compile(ctx context.Context, req Request, parallel bool, optimization *OptimizationReport) (Result, error) {
 	if ctx == nil {
 		return Result{}, fmt.Errorf("%w: nil context", ErrInvalidRequest)
 	}
@@ -176,6 +176,8 @@ func compile(ctx context.Context, req Request, parallel bool) (Result, error) {
 	invoke := engine.CompileWithSources
 	if parallel {
 		invoke = engine.CompileWithParallelSources
+	} else if optimization != nil && req.Debug == DebugNone && !req.Compact {
+		invoke = engine.CompileWithReturnJumpPruning
 	}
 	compiled, err := invoke(ctx, argv, &out, func(item engine.Diagnostic) {
 		if req.FS != nil {
@@ -219,6 +221,13 @@ func compile(ctx context.Context, req Request, parallel bool) (Result, error) {
 		return result, cancel
 	}
 	result.Artifact = &Artifact{Kind: kind, Name: base + "." + string(kind), Bytes: data}
+	if optimization != nil {
+		optimization.Status = OptimizationUnchanged
+		if saved := compiled.LogicalCodeBytesRemoved(); saved > 0 {
+			optimization.Status = OptimizationApplied
+			optimization.LogicalCodeBytesRemoved = saved
+		}
+	}
 	return result, nil
 }
 
