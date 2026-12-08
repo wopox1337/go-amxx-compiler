@@ -75,3 +75,14 @@ again, but its code/data boundary still comes from the compiler's
 rewrite that changes width must also account for public and call targets,
 code-relative debug records, and data alignment. This probe changes neither
 the compiler nor the assembled image.
+
+The [ordinary relocation probe](../internal/compat/staged_relocation_test.go)
+reconstructs the logical instruction stream from staged instruction widths,
+symbolic local labels, and unique procedure names. It checks every code cell,
+including direct call and forward/backward jump operands, plus the main entry
+and public addresses in the assembled image. It does not use any staged offset
+comments as an address source. Two trusted fixtures exercise calls, short
+circuiting, and a loop in all four debug modes. Unknown instruction forms,
+duplicate procedure names, and branches without a proven local destination are
+rejected. This is a test-only baseline for ordinary procedures, not permission
+to relocate raw `#emit`, state dispatch, overloaded calls, or debug records.
