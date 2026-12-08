@@ -68,9 +68,47 @@ static int check_optimizer_effects(AMX *vm) {
   return 0;
 }
 
+// Two exercised paths consume the emitted argument. The negative mode
+// takes the other branch and records a different original native effect.
+static int check_zero_push(AMX *vm) {
+  int index = 0;
+  if (amx_FindPublic(vm, "optimizer_zero_push", &index) != AMX_ERR_NONE)
+    return 8;
+  const cell bytes = 2 * sizeof(cell);
+  const cell modes[] = {-3, 0, 7};
+  const cell returns[] = {12, 10, 17};
+  const std::vector<NativeStep> traces[] = {
+    {{bytes, 5, 10}},
+    {{bytes, 0, 10}, {bytes, 0, 10}},
+    {{bytes, 0, 10}, {bytes, 7, 10}},
+  };
+  for (size_t i = 0; i < 3; ++i) {
+    native_trace.clear();
+    if (amx_Push(vm, modes[i]) != AMX_ERR_NONE)
+      return 9;
+    cell result = 0;
+    const int status = amx_Exec(vm, &result, index);
+    if (status != AMX_ERR_NONE || result != returns[i] || native_trace.size() != traces[i].size()) {
+      fprintf(stderr, "zero-push probe %d: status %d, return %d, calls %zu\n",
+              modes[i], status, result, native_trace.size());
+      return 10;
+    }
+    printf("AMX VM optimizer_zero_push(%d) returned %d;", modes[i], result);
+    for (size_t j = 0; j < native_trace.size(); ++j) {
+      const auto &got = native_trace[j], &want = traces[i][j];
+      if (got.bytes != want.bytes || got.code != want.code || got.before != want.before)
+        return 10;
+      printf(" native(bytes=%d, code=%d, before=%d)", got.bytes, got.code, got.before);
+    }
+    putchar('\n');
+  }
+  return 0;
+}
+
 int main(int argc, char **argv) {
   const bool effects = argc == 3 && strcmp(argv[2], "--effects") == 0;
-  if (argc < 2 || (!effects && (argc - 2) % 3 != 0))
+  const bool zero_push = argc == 3 && strcmp(argv[2], "--zero-push") == 0;
+  if (argc < 2 || (!effects && !zero_push && (argc - 2) % 3 != 0))
     return 2;
   FILE *fp = fopen(argv[1], "rb");
   unsigned char header[24];
@@ -92,12 +130,13 @@ int main(int argc, char **argv) {
     return 7;
   }
   const AMX_NATIVE_INFO effect_natives[] = {{"trace_step", trace_step}};
-  if (int err = amx_Register(&vm, effects ? effect_natives : nullptr, effects ? 1 : 0)) {
+  const bool uses_natives = effects || zero_push;
+  if (int err = amx_Register(&vm, uses_natives ? effect_natives : nullptr, uses_natives ? 1 : 0)) {
     fprintf(stderr, "amx_Register: %d\n", err);
     return 8;
   }
-  if (effects) {
-    const int result = check_optimizer_effects(&vm);
+  if (uses_natives) {
+    const int result = effects ? check_optimizer_effects(&vm) : check_zero_push(&vm);
     amx_Cleanup(&vm);
     return result;
   }
