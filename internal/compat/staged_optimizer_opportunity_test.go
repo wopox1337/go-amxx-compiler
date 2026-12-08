@@ -167,7 +167,11 @@ func requireAssembledSwitchTargets(t *testing.T, compiler, dir, mode string, lin
 		}
 	}
 	const constPri, retn, jump, checkpoint = 11, 48, 51, 137
-	count := 0
+	type switchArm struct {
+		labelAt, address int
+		value            uint32
+	}
+	var arms []switchArm
 	for i := 3; i < len(lines); i++ {
 		value, ret, jmp := lines[i-2], lines[i-1], lines[i]
 		if ret.opcode != "retn" || jmp.opcode != "jump" {
@@ -198,15 +202,50 @@ func requireAssembledSwitchTargets(t *testing.T, compiler, dir, mode string, lin
 		if delta == 4 && read(code[start:]) != checkpoint {
 			t.Fatalf("missing assembled checkpoint at switch case code+%d", start)
 		}
+		arms = append(arms, switchArm{anchorAt, start, uint32(constant)})
 		start += delta
 		if read(code[start:]) != constPri || read(code[start+4:]) != uint32(constant) ||
 			read(code[start+8:]) != retn || read(code[start+12:]) != jump || read(code[start+16:]) != uint32(dest) {
 			t.Fatalf("assembled case at %d disagrees with staged value %d and target %d", start, constant, dest)
 		}
-		count++
 	}
-	if count != 4 {
-		t.Fatalf("checked %d of 4 compiled switch targets", count)
+	if len(arms) != 4 {
+		t.Fatalf("checked %d of 4 compiled switch targets", len(arms))
+	}
+
+	// The branch value sequence in this trusted fixture is case 0, 1, 2,
+	// followed by default. Verify entry to the case table and that its
+	// logical-code addresses land at the start of the checked arms.
+	first := arms[0]
+	if first.labelAt == 0 || first.address < 8 {
+		t.Fatal("missing staged dispatch before first switch arm")
+	}
+	dispatch, _, _ := strings.Cut(string(lines[first.labelAt-1].raw), ";")
+	fields := strings.Fields(dispatch)
+	if len(fields) != 2 || fields[0] != "switch" {
+		t.Fatalf("unexpected instruction before first switch arm: %q", dispatch)
+	}
+	label, err := strconv.ParseUint(fields[1], 16, 32)
+	if err != nil {
+		t.Fatalf("invalid case table label: %q", fields[1])
+	}
+	table, ok := labelOffsets[strconv.FormatUint(label, 16)]
+	const switchOpcode, caseTableOpcode = 129, 130
+	// CASETBL, number of explicit cases, default, then key/target pairs.
+	if !ok || table%4 != 0 || table > len(code)-(3+2*3)*4 ||
+		read(code[first.address-8:]) != switchOpcode || read(code[first.address-4:]) != uint32(table) ||
+		read(code[table:]) != caseTableOpcode || read(code[table+4:]) != 3 {
+		t.Fatalf("unproven assembled switch dispatch at code+%d, table code+%d", first.address-8, table)
+	}
+	if arms[3].value != 23 || read(code[table+8:]) != uint32(arms[3].address) {
+		t.Fatalf("switch default did not target the return-23 arm at code+%d", arms[3].address)
+	}
+	for key, result := range []uint32{7, 13, 17} {
+		at := table + 12 + key*8
+		arm := arms[key]
+		if read(code[at:]) != uint32(key) || read(code[at+4:]) != uint32(arm.address) || arm.value != result {
+			t.Fatalf("switch key %d did not target the return-%d arm at code+%d", key, result, arm.address)
+		}
 	}
 	if mode == "-d2" || mode == "-d3" {
 		requireStagedPublicEntries(t, image, code, lines)
