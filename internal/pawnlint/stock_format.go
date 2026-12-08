@@ -197,7 +197,7 @@ func (c *Context) fixedFormatString(n *syntax.Node, verifiedStock bool) (string,
 		if len(tokens) == 1 {
 			s, ok := c.plainFormatSegment(tokens[0])
 			if !ok && verifiedStock && s != "" {
-				s, ok = normalizeStockFormatWhitespace(s)
+				s, ok = normalizeStockFormatControls(s)
 			}
 			return s, tokens[0].Span, ok
 		}
@@ -244,13 +244,13 @@ func (c *Context) plainFormatSegment(t syntax.Item) (string, bool) {
 	return s, !strings.ContainsAny(s, "^\\\x00\r\n")
 }
 
-// The pinned AMXX scanner's litchar decodes ^n, ^r and ^t to non-NUL
-// whitespace. In atcprintf these bytes neither start nor complete a format
-// directive. Normalize them to a space (not deletion) for operand counting
-// only, so a percent and a specifier cannot be accidentally joined. Stock
-// proof excludes ctrlchar changes. Leave numeric and other escapes, literal
-// backslashes, and joins of escaped segments unmodeled.
-func normalizeStockFormatWhitespace(s string) (string, bool) {
+// The pinned AMXX scanner's litchar decodes ^n, ^r and ^t, and reads
+// decimal escapes greedily with an optional terminating semicolon. Model only
+// single-digit ^1 through ^4 (chat colors); leave ^0, multi-digit or hex codes,
+// other escapes, backslashes, and joins of escaped segments unmodeled.
+// These non-NUL control characters cannot start or complete a directive in
+// atcprintf. Substitute a space, not nothing, for operand counting only.
+func normalizeStockFormatControls(s string) (string, bool) {
 	if strings.ContainsAny(s, "\\\x00\r\n") {
 		return "", false
 	}
@@ -262,7 +262,22 @@ func normalizeStockFormatWhitespace(s string) (string, bool) {
 			continue
 		}
 		i++
-		if i == len(s) || !strings.ContainsRune("nrt", rune(s[i])) {
+		if i == len(s) {
+			return "", false
+		}
+		switch s[i] {
+		case 'n', 'r', 't':
+		case '1', '2', '3', '4':
+			if i+1 < len(s) {
+				next := s[i+1]
+				if next >= '0' && next <= '9' {
+					return "", false
+				}
+				if next == ';' {
+					i++
+				}
+			}
+		default:
 			return "", false
 		}
 		out.WriteByte(' ')

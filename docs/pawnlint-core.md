@@ -146,6 +146,10 @@ read nested parentheses and same-line literal joins, such as
 `server_print(("Score %" + "d"), 7)`. With the verified stock escape mode,
 standalone literals may also contain `^n`, `^r`, and `^t`, for example
 `server_print("Score: %d^n", 7)`. These escapes don't consume arguments.
+It also recognizes the single-digit chat color controls `^1` through `^4`,
+including a semicolon terminator, in one standard literal:
+`client_print_color(0, 0, "^4Score: ^1%d", 7)`. It does not interpret
+`^0`, multi-digit decimal escapes, or hex escapes.
 Joins with computed strings, escapes, or segments on separate source lines
 are not inferred.
 
