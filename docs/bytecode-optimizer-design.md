@@ -198,3 +198,28 @@ The only adjacent pair observed in this survey came from the raw include;
 it is present in plain output and separated by a checkpoint under `-d3`.
 This sample does not justify adding a reload-elimination pass. It says
 nothing about non-adjacent propagation or other plugin corpora.
+
+### Direct jumps to the following instruction
+
+A separate [census](../internal/compat/optimizer_fallthrough_survey_test.go)
+looks for an unconditional staged `jump` immediately followed by its own
+label, allowing intervening label aliases and comments but stopping at any
+instruction, checkpoint or section boundary. Every positive is checked in
+the separately emitted noncompact AMX image: the preceding opcode is
+`JMP` and its code-relative operand equals the following logical address.
+The census is not a full CFG, a relocation proof, or a size/speed benchmark.
+
+| Source | `-d0` | `-d3` |
+| --- | ---: | ---: |
+| Synthetic jump directly to a Pawn label (plus a non-local-in-layout jump) | 1 | 0 |
+| Native-free benchmark workload | 0 | 0 |
+| Pinned `admincmd`, `adminvote`, `mapchooser`, `timeleft` (combined) | 0 | 0 |
+
+In the positive `-d0` case, the compiler leaves the explicit `goto` in the
+image and the target's stack restoration follows it. At `-d3` a `BREAK`
+checkpoint separates that jump from the label; falling through would visit
+a checkpoint the original jump skips. The compatibility job also measures
+the synthetic fixture with the pinned C compiler. An improvement limited
+to an explicit `goto` in this sample is not enough to justify a new pass.
+No optimizer or default is changed; reachable block-local candidates need
+their own census and VM/addressing proof.
