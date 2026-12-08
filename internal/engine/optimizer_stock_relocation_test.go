@@ -50,8 +50,8 @@ func (m stockCodeMove) reference(r stockReference) (stockReference, error) {
 
 func checkStockZeroPushPlan(t *testing.T, image []byte, cod, logical, align, at int, c stockAddressCensus, publics []stockPublicAddress) {
 	t.Helper()
-	m := stockCodeMove{start: at + 8, end: at + 20, size: 8, logical: logical}
-	if m.start != 0x39ac || m.end != 0x39b8 ||
+	m, ok := observeZeroPushPlan(image[cod:cod+logical], at, c)
+	if !ok || m.start != 0x39ac || m.end != 0x39b8 ||
 		c.starts[m.start] != 3 || c.starts[m.start+8] != 36 || c.starts[m.end] != 39 {
 		t.Fatal("replacement must cover exactly LOAD.S.PRI and PUSH.PRI")
 	}
