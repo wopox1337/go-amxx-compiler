@@ -174,7 +174,7 @@ func (c *Context) checkFormatArguments(name string, slots formatSlots, args *syn
 	}
 	operands := positional[min(slots.firstArgument, len(positional)):]
 	if c.rule == LiteralFormatType {
-		c.checkFormatOperandTypes(specs, operands, shapes)
+		c.checkFormatOperandTypes(specs, operands, shapes, verifiedStock)
 	} else if len(operands) < len(specs) {
 		c.Emit(span, fmt.Sprintf("%s format describes %d variadic arguments; only %d supplied", name, len(specs), len(operands)))
 	}
@@ -185,12 +185,11 @@ func (c *Context) checkFormatArguments(name string, slots formatSlots, args *syn
 // string so a specifier or %% can cross a segment boundary. Limit this proof
 // to one physical line; preprocessing between lines is not modeled here.
 func (c *Context) fixedFormatString(n *syntax.Node, verifiedStock bool) (string, syntax.Span, bool) {
-	for verifiedStock && n.Kind == syntax.GroupNode {
-		children := semanticChildren(n)
-		if len(children) != 1 {
-			return "", syntax.Span{}, false
-		}
-		n = children[0]
+	if verifiedStock {
+		n = singleFormatExpression(n)
+	}
+	if n == nil {
+		return "", syntax.Span{}, false
 	}
 	if n.Kind == syntax.AtomNode {
 		tokens := c.significant(n)
@@ -287,10 +286,26 @@ func normalizeStockFormatControls(s string) (string, bool) {
 
 // Source literals and unambiguous declarations supply narrow shape evidence;
 // do not infer the type of arbitrary expressions, casts or packed/raw strings.
-func (c *Context) checkFormatOperandTypes(specs []byte, operands []*syntax.Node, shapes map[syntax.Span]formatCellShape) {
+// Parentheses around one expression preserve its value and binding. Do not
+// pick a child from a list, or look through a cast, index or operator.
+func singleFormatExpression(n *syntax.Node) *syntax.Node {
+	for n.Kind == syntax.GroupNode {
+		children := semanticChildren(n)
+		if len(children) != 1 {
+			return nil
+		}
+		n = children[0]
+	}
+	return n
+}
+
+func (c *Context) checkFormatOperandTypes(specs []byte, operands []*syntax.Node, shapes map[syntax.Span]formatCellShape, verifiedStock bool) {
 	for i := 0; i < min(len(specs), len(operands)); i++ {
 		operand := operands[i]
-		if operand.Kind != syntax.AtomNode {
+		if verifiedStock {
+			operand = singleFormatExpression(operand)
+		}
+		if operand == nil || operand.Kind != syntax.AtomNode {
 			continue
 		}
 		tokens := c.significant(operand)
