@@ -54,8 +54,10 @@ func TestCompileExperimentalOriginalVM(t *testing.T) {
 				t.Fatal("expected byte-identical fallback container")
 			}
 			calls := []string{"loop_mix", "0", "17", "loop_mix", "3", "1282",
+				"loop_mix", "33", "1665",
 				"array_switch", "0", "0", "array_switch", "4", "66",
-				"call_stack", "-1", "0", "call_stack", "16", "136"}
+				"array_switch", "16", "360", "array_switch", "33", "745",
+				"call_stack", "-1", "0", "call_stack", "16", "136", "call_stack", "32", "528"}
 			if tc.main {
 				calls = append(calls, "@main", "0", "13")
 			}
