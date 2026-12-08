@@ -11,7 +11,8 @@ if [ "$#" -ne 2 ]; then
     exit 2
 fi
 root=$(cd "$(dirname "$0")/.." && pwd)
-upstream=$(cd "$1/compiler/amxxpc" && pwd)
+sdk=$(cd "$1" && pwd)
+upstream="$sdk/compiler/amxxpc"
 compiler=$(cd "$(dirname "$2")" && pwd)/$(basename "$2")
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT HUP INT TERM
@@ -90,6 +91,26 @@ for alignment in -A4 -A16; do
     printf '%s\n' "Matched original VM zero-push traces at $alignment"
     cat zero-push-after.log
     rm result.amxx
+done
+
+# Use only the scratch directory on WASI, where the parent SDK is not preopened.
+# The same unmodified stock source is executed with both compiler outputs;
+# the format and HUD natives are fixture witnesses, not a DoD server.
+mkdir -p stock
+cp "$sdk/plugins/dod/stats.sma" stock/stats.sma
+cp -R "$sdk/plugins/include" stock/include
+for alignment in -A4 -A16; do
+    build "$compiler" stock/stats.sma -istock/include -d0 -C- "$alignment" -ostock/result
+    run_vm stock/result.amxx --stock-dod > stock/go.log
+    cat stock/go.log
+    if [ -n "$reference" ]; then
+        rm stock/result.amxx
+        build "$reference" stock/stats.sma -istock/include -d0 -C- "$alignment" -ostock/result
+        run_vm stock/result.amxx --stock-dod > stock/reference.log
+        diff -u stock/reference.log stock/go.log
+        printf '%s\n' "Matched original VM stock DoD round_end traces at $alignment"
+    fi
+    rm stock/result.amxx
 done
 
 # The optimizer prototype is never selected by the CLI. This test invokes its

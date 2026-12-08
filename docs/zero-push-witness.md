@@ -70,3 +70,20 @@ the test rather than yielding a partial census.
 This does not execute DoD, model the engine natives, relocate the program,
 or measure stock savings. The paired original-VM witness above remains a
 separate test.
+
+
+## Stock DoD original VM baseline
+
+The compatibility script also runs the unmodified pinned `dod/stats.sma`
+with stock and Go compiler output at `-d0 -C-`, for `-A4` and `-A16`.
+The original 32-bit AMX interpreter runs `round_end` on a fresh image for
+each of four cases: paused, disabled, no players, and one fake player.
+Unmodeled native calls fail the test if executed.
+
+The fake-player case checks the full argument order and values of the
+three `format` calls, including by-reference variadics. The mock returns
+1, 2 and 3 and writes short markers. The real Pawn code makes the calls
+at offsets 0, 1 and 3 cells with capacities 1023, 1022 and 1020, and
+passes the concatenated markers to the HUD native. This is a baseline
+for control flow and buffer assembly. It neither validates actual AMXX
+formatting or DoD behavior nor applies or measures an optimization.

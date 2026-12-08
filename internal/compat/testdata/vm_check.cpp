@@ -9,6 +9,7 @@
 #include <vector>
 #include <zlib.h>
 #include "amx.h"
+#include "vm_stock_dod.h"
 
 uint32_t read32(const unsigned char *p) {
   return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) | (uint32_t(p[3]) << 24);
@@ -108,7 +109,8 @@ static int check_zero_push(AMX *vm) {
 int main(int argc, char **argv) {
   const bool effects = argc == 3 && strcmp(argv[2], "--effects") == 0;
   const bool zero_push = argc == 3 && strcmp(argv[2], "--zero-push") == 0;
-  if (argc < 2 || (!effects && !zero_push && (argc - 2) % 3 != 0))
+  const bool stock_dod_probe = argc == 3 && strcmp(argv[2], "--stock-dod") == 0;
+  if (argc < 2 || (!effects && !zero_push && !stock_dod_probe && (argc - 2) % 3 != 0))
     return 2;
   FILE *fp = fopen(argv[1], "rb");
   unsigned char header[24];
@@ -124,6 +126,8 @@ int main(int argc, char **argv) {
   std::vector<unsigned char> image(std::max<uint32_t>(uint32_t(image_size), read32(header + 16)));
   if (uncompress(image.data(), &image_size, packed.data(), packed.size()) != Z_OK)
     return 6;
+  if (stock_dod_probe)
+    return stock_dod::check(image);
   AMX vm{};
   if (int err = amx_Init(&vm, image.data())) {
     fprintf(stderr, "amx_Init: %d\n", err);
