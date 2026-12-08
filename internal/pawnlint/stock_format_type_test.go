@@ -103,6 +103,30 @@ func TestStockAMXX1105490LiteralFormatTypes(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
+		name, signature, body, want, reason string
+		sdk                                 *StockIncludes
+	}{
+		{"scalar", "count", `server_print("%s", count);`, "count", "a declared scalar", stock},
+		{"const scalar", "const count", `server_print("%s", count);`, "count", "a declared scalar", stock},
+		{"array", "const names[]", `server_print("%d", names);`, "names", "a declared array", stock},
+		{"sized array", "const names[8]", `server_print("%d", names);`, "names", "a declared array", stock},
+		{"Float with default", "Float:ratio = 0.0", `server_print("%i", ratio);`, "ratio", "a declared float scalar", stock},
+		{"valid shapes", "count, const name[], Float:ratio", `server_print("%d %s %f", count, name, ratio);`, "", "", stock},
+		{"ambiguous formals", "&count, const &other, {Float,_}:alternatives", `server_print("%s %s %s", count, other, alternatives);`, "", "", stock},
+		{"shadowed", "count", `{ new count[2]; server_print("%s", count); }`, "", "", stock},
+		{"array element", "const name[]", `server_print("%s", name[0]);`, "", "", stock},
+		{"unverified SDK", "count", `server_print("%s", count);`, "", "", &override},
+	} {
+		t.Run("parameter "+tc.name, func(t *testing.T) {
+			source := "#include <amxmodx>\nstock demo(" + tc.signature + ") {\n" + tc.body + "\n}\n"
+			got, err := eng.Analyze(File{Path: "test.sma", Source: []byte(source), StockIncludes: tc.sdk})
+			if err != nil {
+				t.Fatal(err)
+			}
+			assertLiteralType(t, source, got, tc.want, tc.reason)
+		})
+	}
+	for _, tc := range []struct {
 		engine             *Engine
 		body, want, reason string
 		sdk                *StockIncludes

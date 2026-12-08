@@ -351,8 +351,8 @@ const (
 // string starting at the addressed argument for %s. Array shape is therefore
 // enough to flag obvious mismatches, but not to prove that an array is a valid
 // string. Use the existing semantic binding + declarator, never the spelling
-// of the argument alone. Keep ref parameters, includes and macros out of the
-// declaration proof until their preprocessing/storage can be established.
+// of the argument alone. Keep reference parameters, includes and macros out
+// of the declaration proof until their preprocessing/storage is established.
 func (c *Context) formatVariableShapes(a *pawn.Analysis) map[syntax.Span]formatCellShape {
 	if len(a.Files) == 0 || a.Files[0].AST == nil {
 		return nil
@@ -367,14 +367,31 @@ func (c *Context) formatVariableShapes(a *pawn.Analysis) map[syntax.Span]formatC
 		macroNames[m.Name] = true
 	}
 
+	// The semantic snapshot identifies parameters but does not record whether
+	// they are references or carry a tag set. Require a simple declarator in the
+	// lossless tree before using its shape.
+	parameters := make(map[syntax.Span]syntax.Span)
+	walkCST(c.Tree.Root, func(n *syntax.Node) {
+		if n.Kind == syntax.ParameterNode && c.Definite(n.Span) {
+			if name, ok := c.simpleFormatParameterName(n); ok {
+				parameters[n.Span] = name
+			}
+		}
+	})
+
 	decls := make(map[pawn.SymbolID]formatCellShape)
 	var visit func(*pawn.Node)
 	visit = func(n *pawn.Node) {
-		if n.Kind == pawn.NodeKind(syntax.DeclaratorNode) && n.Guard == 0 &&
+		kind := n.Kind
+		parameterName, simpleParameter := parameters[syntax.Span(n.Location.Span)]
+		if (kind == pawn.NodeKind(syntax.DeclaratorNode) ||
+			kind == pawn.NodeKind(syntax.ParameterNode) && simpleParameter) && n.Guard == 0 &&
 			c.Definite(syntax.Span(n.Location.Span)) && len(n.Symbols) == 1 {
 			id := n.Symbols[0]
 			s, ok := a.Declaration(id)
-			if ok && s.Location.File == 1 && s.Kind == pawn.Variable && !macroNames[s.Name] {
+			if ok && s.Location.File == 1 && !macroNames[s.Name] &&
+				(s.Kind == pawn.Variable || s.Kind == pawn.Parameter && simpleParameter &&
+					syntax.Span(s.Location.Span) == parameterName) {
 				shape := formatCellScalar
 				for _, child := range n.Children {
 					if child.Kind == pawn.NodeKind(syntax.IndexNode) {
@@ -405,6 +422,28 @@ func (c *Context) formatVariableShapes(a *pawn.Analysis) map[syntax.Span]formatC
 		}
 	}
 	return shapes
+}
+
+// Accept only [const] [tag:] name before dimensions/defaults. A tag set,
+// variadic or reference declarator is not a shape proof.
+func (c *Context) simpleFormatParameterName(n *syntax.Node) (syntax.Span, bool) {
+	for _, child := range n.Children {
+		if child.Kind == syntax.InitializerNode {
+			return syntax.Span{}, false
+		}
+	}
+	tokens := c.significant(n)
+	if len(tokens) > 0 && c.sourceWord(tokens[0]) == "const" {
+		tokens = tokens[1:]
+	}
+	if len(tokens) > 2 && tokens[0].Kind == syntax.Identifier && c.sourceWord(tokens[1]) == ":" {
+		tokens = tokens[2:]
+	}
+	if len(tokens) == 0 || tokens[0].Kind != syntax.Identifier ||
+		len(tokens) > 1 && c.sourceWord(tokens[1]) != "=" {
+		return syntax.Span{}, false
+	}
+	return tokens[0].Span, true
 }
 
 // Only classify a declaration whose tag uniquely binds to the pinned
