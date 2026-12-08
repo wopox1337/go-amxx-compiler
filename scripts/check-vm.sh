@@ -1,6 +1,7 @@
 #!/bin/sh
 # Execute compiled plugins in the original 32-bit AMX virtual machine.
 # Optionally compare the same public returns against the original compiler
+# Go is required to build the fixture-only post-return optimizer check.
 # by setting AMXX_VM_REFERENCE to its executable. On hosts that cannot run
 # i386 directly, set AMXX_VM_RUNNER to an emulator such as qemu-i386.
 set -eu
@@ -74,3 +75,7 @@ for mode in -d0 -d1 -d2 -d3 -C+; do
     check yes optimizer_source_origin 0 3 optimizer_source_origin 1 7
     unset fixture_define
 done
+
+# The optimizer prototype is never selected by the CLI. This test invokes its
+# explicitly observed, plain-image path and executes both artifacts here.
+(cd "$root" && AMXX_RETURN_JUMP_VM_CHECK="$scratch/check" go test ./internal/engine -run '^TestOptimizerReturnJumpBenchmark$' -count=1 -v)

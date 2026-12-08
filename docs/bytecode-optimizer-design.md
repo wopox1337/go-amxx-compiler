@@ -129,3 +129,25 @@ compile, or unobserved request cannot prove absence. This marker neither
 locates instructions nor changes any output. In particular, do not infer
 suppression from the spelling of a conditional: the legacy handler can be
 visited in write mode even for a direct directive inside `#if 0`.
+
+### First measured post-return prototype
+
+The internal [post-return jump pass](../internal/engine/optimizer_return_jump.go)
+is used only by the optimizer test, not by normal CLI or library builds.
+On compiler-produced, native-free `-d0 -C-` images whose frontend observation
+proves no raw emission, it reads the supported instruction boundaries and
+indexes entry, public, call, branch, switch and case targets before editing.
+It removes a direct jump immediately after `RETN` only if no address refers to
+the jump. It then remaps code-relative operands and entry/public addresses
+and moves the initialized data unchanged, preserving the data-to-heap and
+data-to-stack distances. Unknown provenance, compact/debug/checked images,
+and other opcode/metadata forms fall back unchanged. The initial probe
+also rejects reductions not divisible by 32; passing that check on this
+fixture does not establish safety for all requested alignments.
+
+On the fixed benchmark this removed four instructions and exactly 32 logical
+code bytes. The original 32-bit AMX VM matched 20 calls before and after,
+plus 21 on a variant with initialized data and an explicit `main` entry.
+The test records return/status parity, not a dispatch or timing improvement.
+Enabling a real opt-in compiler path still needs an explicit alignment
+contract, broader fallback tests and runtime evidence; the default is unchanged.
