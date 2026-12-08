@@ -133,8 +133,9 @@ visited in write mode even for a direct directive inside `#if 0`.
 ### First measured post-return prototype
 
 The internal [post-return jump pass](../internal/engine/optimizer_return_jump.go)
-is wired to a private, explicitly opted-in memory-backed compiler request,
-not to normal CLI or library builds.
+is available through the explicitly opted-in Go API
+`compiler.CompileExperimental(..., compiler.PruneReturnJumps)` for virtual
+AMXX builds. It is not selected by the normal CLI or ordinary Go API.
 On compiler-produced, native-free `-d0 -C-` images whose frontend observation
 proves no raw emission, it reads the supported instruction boundaries and
 indexes entry, public, call, branch, switch and case targets before editing.
@@ -155,5 +156,19 @@ The explicit `-A16` variant also matched 20 calls and kept its section
 alignment; `-A64` retained the original image because 32 is not a full
 64-byte unit. The test records return/status parity, not a dispatch or
 timing improvement. Normal and disk-backed requests are unchanged.
-Exposing the opt-in still needs user-facing option semantics (including
-fallback and size reporting), cache identity, and broader coverage.
+The public API reports whether it applied the pass and the number of logical
+code bytes removed. It does not report a specific fallback reason. The
+[`TestCompileExperimentalStockCorpus` gate](../compiler/experimental_corpus_test.go)
+compiles `admincmd.sma`, `adminvote.sma`, `mapchooser.sma`, and `timeleft.sma`
+from AMX Mod X 1.10 (upstream commit
+`edfa842d75d261bce362d40642a8c9731f75529e`). Each ordinary output must
+actually contain native imports. Plain, symbolic-debug and compact requests
+must return the same AMXX bytes and diagnostics with the opt-in: 12 fallback
+comparisons. The test does not execute those plugins or claim stock runtime
+coverage; they need a game server and registered natives.
+
+The [separate native-free VM gate](../compiler/experimental_vm_test.go)
+executes both public-API outputs in the original AMX VM, checking explicit
+returns for loops, array wraparound, recursive calls, and an initialized-data
+variant with a `main` entry. It also checks the compact fallback. These are
+compatibility measurements, not a speed claim or a CLI default change.
