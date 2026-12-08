@@ -119,22 +119,30 @@ func verifyStockDoDRewrite(t *testing.T, image []byte, origin rawEmissionStatus,
 	}
 	t.Logf("stock DoD fixture rewrite A%d: logical CODE %d -> %d, padded CODE %d -> %d, DATA unchanged",
 		align, oldLogical, newLogical, dat-cod, newPadded)
+	beforePackage, afterPackage := packageStockDoDFixture(t, image), packageStockDoDFixture(t, newImage)
+	t.Logf("stock DoD AMXX container A%d: %d -> %d bytes (delta %+d, compression included)",
+		align, len(beforePackage), len(afterPackage), len(afterPackage)-len(beforePackage))
 	if vm := os.Getenv("AMXX_RETURN_JUMP_VM_CHECK"); vm != "" {
-		verifyStockDoDOriginalVM(t, vm, image, newImage)
+		verifyStockDoDOriginalVM(t, vm, beforePackage, afterPackage)
 	}
+}
+
+func packageStockDoDFixture(t *testing.T, image []byte) []byte {
+	t.Helper()
+	var plugin bytes.Buffer
+	if err := amxx.WritePlugin(&plugin, image); err != nil {
+		t.Fatal(err)
+	}
+	return plugin.Bytes()
 }
 
 func verifyStockDoDOriginalVM(t *testing.T, vm string, before, after []byte) {
 	t.Helper()
 	dir := t.TempDir()
-	run := func(name string, image []byte) []byte {
+	run := func(name string, plugin []byte) []byte {
 		t.Helper()
-		var plugin bytes.Buffer
-		if err := amxx.WritePlugin(&plugin, image); err != nil {
-			t.Fatal(err)
-		}
 		path := filepath.Join(dir, name)
-		if err := os.WriteFile(path, plugin.Bytes(), 0o600); err != nil {
+		if err := os.WriteFile(path, plugin, 0o600); err != nil {
 			t.Fatal(err)
 		}
 		ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
