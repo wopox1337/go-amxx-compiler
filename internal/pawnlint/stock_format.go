@@ -196,6 +196,9 @@ func (c *Context) fixedFormatString(n *syntax.Node, verifiedStock bool) (string,
 		tokens := c.significant(n)
 		if len(tokens) == 1 {
 			s, ok := c.plainFormatSegment(tokens[0])
+			if !ok && verifiedStock && s != "" {
+				s, ok = normalizeStockFormatWhitespace(s)
+			}
 			return s, tokens[0].Span, ok
 		}
 		return "", syntax.Span{}, false
@@ -239,6 +242,32 @@ func (c *Context) plainFormatSegment(t syntax.Item) (string, bool) {
 	s = s[1 : len(s)-1]
 	// Never let an unmodeled escape disappear at a concatenation boundary.
 	return s, !strings.ContainsAny(s, "^\\\x00\r\n")
+}
+
+// The pinned AMXX scanner's litchar decodes ^n, ^r and ^t to non-NUL
+// whitespace. In atcprintf these bytes neither start nor complete a format
+// directive. Normalize them to a space (not deletion) for operand counting
+// only, so a percent and a specifier cannot be accidentally joined. Stock
+// proof excludes ctrlchar changes. Leave numeric and other escapes, literal
+// backslashes, and joins of escaped segments unmodeled.
+func normalizeStockFormatWhitespace(s string) (string, bool) {
+	if strings.ContainsAny(s, "\\\x00\r\n") {
+		return "", false
+	}
+	var out strings.Builder
+	out.Grow(len(s))
+	for i := 0; i < len(s); i++ {
+		if s[i] != '^' {
+			out.WriteByte(s[i])
+			continue
+		}
+		i++
+		if i == len(s) || !strings.ContainsRune("nrt", rune(s[i])) {
+			return "", false
+		}
+		out.WriteByte(' ')
+	}
+	return out.String(), true
 }
 
 // Source literals and unambiguous declarations supply narrow shape evidence;
