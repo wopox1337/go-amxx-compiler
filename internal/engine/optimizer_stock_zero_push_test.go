@@ -14,7 +14,7 @@ import (
 
 // TestStockZeroPushLayout pins the real candidate in the stock DoD plugin,
 // including the first PRI overwrite and later call that still reads len.
-// This is an inspection of two ordinary builds, not a bytecode rewriter.
+// It exercises a single fixed rewrite in a test-only image copy.
 func TestStockZeroPushLayout(t *testing.T) {
 	upstream := os.Getenv("AMXX_UPSTREAM")
 	if upstream == "" {
@@ -145,8 +145,9 @@ func TestStockZeroPushLayout(t *testing.T) {
 			}
 			logical := code[:len(code)-c.padding]
 			checkStockZeroPushPlan(t, image, cod, len(logical), align, at, c, publicSlots)
+			verifyStockDoDRewrite(t, image, o.rawEmission, align, at, c, publicSlots)
 			if !bytes.Equal(before, image) {
-				t.Fatal("address planning must not modify the compiled image")
+				t.Fatal("planning and rewriting must not modify the compiled baseline")
 			}
 			if c.padding >= align || (len(logical)+align-1)/align*align != len(code) {
 				t.Fatalf("unexpected CODE trailer: %d bytes at alignment %d", c.padding, align)
