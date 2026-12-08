@@ -57,8 +57,10 @@ This is a baseline fixture, not evidence that an optimization pass preserves beh
 The [staged probe](../internal/compat/staged_optimizer_opportunity_test.go)
 finds four unlabelled direct jumps immediately after `RETN` in the benchmark's
 `element_value` switch in all four debug modes. Its no-op lift preserves the
-staged text exactly. In uncompact `-d0` output it also checks the actual
-assembled jump opcode and its operand against each staged label address.
+staged text exactly. In uncompact output in all four modes, it checks the actual case value,
+return/jump opcodes and destination against the staged label addresses. In
+`-d2`/`-d3` it also checks the public entry addresses on both sides of the
+switch against the first staged checkpoint and actual `PROC; BREAK`.
 The four jump instructions occupy 32 logical code bytes in that fixture.
 That is an opportunity, not a measured reduction in output size or VM dispatches.
 

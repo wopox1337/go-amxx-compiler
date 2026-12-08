@@ -107,10 +107,7 @@ func TestStagedOptimizerOpportunity(t *testing.T) {
 			if got := postReturnJumpCandidates(lines); got != 4 {
 				t.Fatalf("got %d unlabeled post-RETN jumps; want 4 in benchmark switch", got)
 			}
-			if mode == "-d0" {
-				requireAssembledSwitchTargets(t, compiler, dir, lines)
-			}
-
+			requireAssembledSwitchTargets(t, compiler, dir, mode, lines)
 		})
 	}
 }
@@ -136,13 +133,12 @@ func TestPostReturnJumpProbeAbstainsAtBoundaries(t *testing.T) {
 	}
 }
 
-// The benchmark switch has four branches emitted as label, CONST.PRI, RETN,
-// JUMP. Tie the staged labels and symbolic jump operands to decoded, uncompact
-// code. This observes the legacy layout; it does not rewrite it or prove the
-// absence of other relocations in arbitrary Pawn.
-func requireAssembledSwitchTargets(t *testing.T, compiler, dir string, lines []stagedLine) {
+// The benchmark switch has four branches emitted as label, optional BREAK,
+// CONST.PRI, RETN, JUMP. Tie the staged labels and symbolic jump operands to
+// decoded uncompact code in each debug mode. Observe, never rewrite, layout.
+func requireAssembledSwitchTargets(t *testing.T, compiler, dir, mode string, lines []stagedLine) {
 	t.Helper()
-	r := runCompiler(t, compiler, dir, []string{"workloads.sma", "-d0", "-C-", "-oresult"})
+	r := runCompiler(t, compiler, dir, []string{"workloads.sma", mode, "-C-", "-oresult"})
 	if r.exit != 0 || len(r.files["result.amxx"]) == 0 {
 		t.Fatalf("compile exit %d: %s", r.exit, r.stdout)
 	}
@@ -170,11 +166,11 @@ func requireAssembledSwitchTargets(t *testing.T, compiler, dir string, lines []s
 			labelOffsets[line.label] = int(raw)
 		}
 	}
-	const retnOpcode, jumpOpcode = 48, 51 // stock 32-bit AMX opcodes
+	const constPri, retn, jump, checkpoint = 11, 48, 51, 137
 	count := 0
 	for i := 3; i < len(lines); i++ {
-		anchor, value, ret, jmp := lines[i-3], lines[i-2], lines[i-1], lines[i]
-		if anchor.label == "" || ret.opcode != "retn" || jmp.opcode != "jump" {
+		value, ret, jmp := lines[i-2], lines[i-1], lines[i]
+		if ret.opcode != "retn" || jmp.opcode != "jump" {
 			continue
 		}
 		op, _, _ := strings.Cut(string(value.raw), ";")
@@ -182,17 +178,85 @@ func requireAssembledSwitchTargets(t *testing.T, compiler, dir string, lines []s
 		if len(args) != 2 || args[0] != "const.pri" {
 			continue
 		}
+		anchorAt, delta := i-3, 0
+		maybeBreak, _, _ := strings.Cut(string(lines[anchorAt].raw), ";")
+		if strings.TrimSpace(maybeBreak) == "break" && anchorAt > 0 {
+			anchorAt--
+			delta = 4
+		}
+		anchor := lines[anchorAt]
+		if anchor.label == "" {
+			continue
+		}
 		start, startOK := labelOffsets[anchor.label]
 		dest, destOK := labelOffsets[jmp.operand]
-		if !startOK || !destOK || start%4 != 0 || start+20 > len(code) || dest%4 != 0 || dest >= len(code) {
+		constant, err := strconv.ParseUint(args[1], 16, 32)
+		if !startOK || !destOK || err != nil || start%4 != 0 ||
+			start+delta+20 > len(code) || dest%4 != 0 || dest >= len(code) {
 			t.Fatalf("unproven switch layout: source %q at %d, target %q at %d", anchor.label, start, jmp.operand, dest)
 		}
-		if read(code[start+8:]) != retnOpcode || read(code[start+12:]) != jumpOpcode || read(code[start+16:]) != uint32(dest) {
-			t.Fatalf("assembled return/jump at %d does not reference staged target %d", start, dest)
+		if delta == 4 && read(code[start:]) != checkpoint {
+			t.Fatalf("missing assembled checkpoint at switch case code+%d", start)
+		}
+		start += delta
+		if read(code[start:]) != constPri || read(code[start+4:]) != uint32(constant) ||
+			read(code[start+8:]) != retn || read(code[start+12:]) != jump || read(code[start+16:]) != uint32(dest) {
+			t.Fatalf("assembled case at %d disagrees with staged value %d and target %d", start, constant, dest)
 		}
 		count++
 	}
 	if count != 4 {
 		t.Fatalf("checked %d of 4 compiled switch targets", count)
+	}
+	if mode == "-d2" || mode == "-d3" {
+		requireStagedPublicEntries(t, image, code, lines)
+	}
+}
+
+// The first checkpoint after each PROC gives an independent staged address.
+// Verify public entry points before and after the switch in the actual image.
+func requireStagedPublicEntries(t *testing.T, image, code []byte, lines []stagedLine) {
+	t.Helper()
+	read := binary.LittleEndian.Uint32
+	entries := make(map[string]uint32)
+	for i := 1; i < len(lines); i++ {
+		op, name, ok := strings.Cut(string(lines[i-1].raw), ";")
+		next, offset, nextOK := strings.Cut(string(lines[i].raw), ";")
+		if !ok || !nextOK || strings.TrimSpace(op) != "proc" || strings.TrimSpace(next) != "break" {
+			continue
+		}
+		at, err := strconv.ParseUint(strings.TrimSpace(offset), 16, 31)
+		if err != nil || at < 4 {
+			t.Fatalf("invalid staged entry checkpoint for %q: %q", name, offset)
+		}
+		entries[strings.TrimSpace(name)] = uint32(at) - 4
+	}
+	first, end := int(read(image[32:])), int(read(image[36:]))
+	width := int(binary.LittleEndian.Uint16(image[10:]))
+	codeStart := int(read(image[12:]))
+	if first < 56 || end < first || end > codeStart || width != 8 || end-first != 3*width {
+		t.Fatalf("invalid benchmark public table range %d..%d, width %d", first, end, width)
+	}
+	needed := map[string]bool{"loop_mix": true, "array_switch": true, "call_stack": true}
+	for i := first; i < end; i += width {
+		nameAt := int(read(image[i+4:]))
+		if nameAt < end || nameAt >= codeStart {
+			t.Fatalf("invalid benchmark public name offset %d", nameAt)
+		}
+		name, _, ok := strings.Cut(string(image[nameAt:codeStart]), "\x00")
+		if !ok {
+			t.Fatal("unterminated public name")
+		}
+		want, seen := entries[name]
+		actual := read(image[i:])
+		const proc, checkpoint = 46, 137
+		if !needed[name] || !seen || actual != want || actual%4 != 0 || uint64(actual)+8 > uint64(len(code)) ||
+			read(code[actual:]) != proc || read(code[actual+4:]) != checkpoint {
+			t.Fatalf("public %q enters code+%d, staged entry code+%d (known=%v)", name, actual, want, seen)
+		}
+		delete(needed, name)
+	}
+	if len(needed) != 0 {
+		t.Fatalf("missing staged public entries: %v", needed)
 	}
 }
