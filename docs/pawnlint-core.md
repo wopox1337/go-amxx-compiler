@@ -62,6 +62,8 @@ are not supported. The next-line form covers only findings **starting** on the n
 | `amxx.trie-after-destroy` | `TrieGetSize` receives the same local handle immediately after stock `TrieDestroy`; same proof requirements. |
 | `amxx.datapack-after-destroy` | `GetPackPosition` receives the same local handle immediately after stock `DestroyDataPack`; same proof requirements. |
 | `amxx.empty-array-read` | `ArrayGetCell` reads a literal index immediately after verified fresh `ArrayCreate` or `ArrayClear` on the same local handle. |
+| `amxx.discarded-handle` | A standalone call to a verified resource constructor discards a handle that would be needed for cleanup. |
+| `amxx.invalid-array-cell-size` | The first positional argument of stock `ArrayCreate` is a nonpositive decimal integer literal. |
 | `amxx.missing-literal-callback` | A provably absent source name used as a callback in a byte-verified stock SDK. Requires the opt-in evidence below. |
 | `amxx.literal-callback-arity` | A same-file public handler requires more arguments than a verified stock dispatcher supplies. |
 | `amxx.deprecated-native` | A call bound to an explicitly deprecated native in a byte-verified stock SDK. Requires the opt-in evidence below. |
@@ -99,7 +101,8 @@ An embedder can attach `File.StockIncludes` to enable
 `flow.unreachable-after-branch`, `amxx.deprecated-native`, and
 `amxx.missing-literal-callback`, `amxx.literal-callback-arity`, `amxx.literal-format`, `amxx.literal-format-type`,
 `amxx.array-after-destroy`, `amxx.trie-after-destroy`,
-`amxx.datapack-after-destroy` and `amxx.empty-array-read` in a file
+`amxx.datapack-after-destroy`, `amxx.empty-array-read`, `amxx.discarded-handle`,
+and `amxx.invalid-array-cell-size` in a file
 with known includes:
 
 ```go
@@ -294,6 +297,20 @@ or `ArrayClear(items)` in the same block. Reserved capacity allocates room
 for items but does not insert them. No warning is emitted across intervening
 statements, aliases, conditional paths, or computed indices. These checks do
 not track capacity, element counts, or arbitrary offsets through the program.
+
+The opt-in `amxx.discarded-handle` rule reports a standalone `ArrayCreate()`,
+`TrieCreate()`, `CreateDataPack()`, `menu_create(...)`, or `fopen(...)` bound
+to its verified stock native. If the call succeeds, the caller has lost the
+handle needed for cleanup. The rule does not follow ownership through saved,
+returned or passed handles, or inspect nested expressions.
+
+The opt-in `amxx.invalid-array-cell-size` rule reports the argument in examples
+such as `ArrayCreate(0)` or `ArrayCreate(-1, 16)`. Stock AMXX rejects a
+nonpositive element width before allocating. The second argument is reserve
+capacity, so `ArrayCreate(1, 0)` is valid. The check is limited to direct
+signed decimal literals in positional calls; named arguments, constants and
+computed widths are not evaluated. If an invalid size is recognized in a
+standalone call, only the size rule can report it, because no handle is created.
 
 SDK evidence is not a JSON setting and is never discovered automatically.
 On native CLI builds, use `pawnlint -stock-amxx-include /path/to/stock/include`
