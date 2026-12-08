@@ -2,9 +2,9 @@
 
 The packaged-source census sees one staged stock pattern worth checking:
 `zero.s slot; load.s.pri slot; push.pri` in the pinned AMXX DoD stats
-plugin. There is no production rewrite. Neither the staged pattern nor
-this small witness establishes liveness, frame access, relocation or
-runtime equivalence for that plugin.
+plugin. There is no production rewrite. The synthetic witness isolates the register and stack effects; a later
+test applies the rewrite to the exact pinned stock fixture and compares
+four VM traces.
 
 The [fixture](../internal/compat/testdata/vm_zero_push_probe.sma) uses
 two manually emitted alternatives. They both keep the zero write to
@@ -105,3 +105,32 @@ CODE would change from 36,632 to 36,628 bytes. With `-A16`, it would stay
 at 36,640 bytes, with four more padding bytes. This test changes no image
 bytes: it does not rebuild the AMX envelope, execute a rewritten image,
 or measure a package size or runtime improvement.
+
+
+## Encoded stock rewrite and VM check
+
+The [fixture-only encoder](../internal/engine/optimizer_stock_rewrite_test.go)
+applies the address projection to the exact pinned noncompact `-d0` image.
+It keeps `ZERO.S`, replaces `LOAD.S.PRI; PUSH.PRI` with `PUSH.C 0`
+and relocates CODE references. A fresh decode checks instruction boundaries,
+targets, public entries, unchanged native ordinals, and unchanged DATA.
+The test does not accept arbitrary AMX files.
+
+| Alignment | Logical CODE before → after | Padded CODE before → after |
+| --- | ---: | ---: |
+| `-A4` | 36,632 → 36,628 bytes | 36,632 → 36,628 bytes |
+| `-A16` | 36,632 → 36,628 bytes | 36,640 → 36,640 bytes |
+
+When the original VM checker is available, both versions run the same
+paused, disabled, no-player, and fake-player cases as the baseline. The
+test fails on a trace difference. The compatibility job uses the native
+Go fixture driver even when its separate compiler baseline exercises
+WASI; this is not a WASI optimizer test.
+
+The [liveness test](../internal/engine/optimizer_zero_push_plan_test.go)
+requires the same aligned negative frame slot, no explicit entry into the
+replacement, and a bounded instruction span that overwrites PRI before
+a read. Unsupported instructions and ambiguous entries are rejected.
+This is not general alias or native-effects analysis. The stock census
+found one match; neither release-package size nor execution time was
+measured.
