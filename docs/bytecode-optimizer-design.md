@@ -95,3 +95,12 @@ scope boundaries, and checks that global data and frame offsets remain
 distinct from code addresses. Compact and uncompact images must both satisfy
 these checks regardless of the physical position of the debug chunk. This is
 still an unchanged-layout baseline, not a debug-metadata rewriter.
+
+The [synthetic width-change dry run](../internal/compat/staged_width_dryrun_test.go)
+models removal of one adjacent identical constant reload. The resulting logical
+cells must match the separately laid-out symbolic program after recalculating
+direct call and branch targets. The probe also projects independently supplied
+entry and checkpoint references and exclusive scope endpoints, leaving data and
+frame offsets unchanged. It refuses to delete an instruction with an incoming
+reference and refuses unsupported instruction forms. It does not read or
+rewrite AMX files, discover implicit anchors, or establish runtime parity.
