@@ -223,3 +223,28 @@ the synthetic fixture with the pinned C compiler. An improvement limited
 to an explicit `goto` in this sample is not enough to justify a new pass.
 No optimizer or default is changed; reachable block-local candidates need
 their own census and VM/addressing proof.
+
+### Stack-local constant propagation census
+
+The [straight-line probe](../internal/engine/optimizer_local_constant_survey_test.go)
+tracks literal PRI/ALT cells and direct stores into aligned negative
+frame offsets; it can report a subsequent `load.s.pri`, `load.s.alt`, or
+`push.s` from the same slot. A label, `BREAK`, call, pointer/indirect
+operation, stack adjustment, or unknown instruction discards its facts.
+It deliberately does not infer a frame offset from `push.c` or read
+assembly that reports raw emission.
+
+| Source | `-d0` | `-d3` |
+| --- | ---: | ---: |
+| Synthetic literal assignment, native call, and later by-reference mutation | 2 | 0 |
+| Native-free benchmark workload | 0 | 0 |
+| Pinned `admincmd`, `adminvote`, `mapchooser`, `timeleft` (combined) | 0 | 0 |
+
+The two positive reads are the return's `load.s.pri` of 7 and the
+native argument's `push.s` of 9, both from frame offset -4. The return
+after the native call and the return after passing the slot by reference
+are not counted. This is a staged-input census, not proof of reachability,
+whole-frame alias analysis, a dispatch saving, or a size/performance
+result. A corresponding immediate load or push is the same encoded
+width as the observed instructions. With no matches in the measured
+non-synthetic corpus, no transform or default change is proposed here.
