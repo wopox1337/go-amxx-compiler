@@ -27,6 +27,7 @@ func checkMixedProjectFormatContracts(t *testing.T, sdk, altered *StockIncludes)
 		{"project then stock", loc + stock + bad, header, sdk, []string{`"%d"`, `"%s"`}, false},
 		{"correct calls", stock + loc + "public plugin_init() { notify(\"%d\", 3); server_print(\"%s\", \"yes\"); }\n", header, sdk, nil, false},
 		{"both operand types", stock + loc + "public plugin_init() { notify(\"%d\", \"oops\"); server_print(\"%s\", 3); }\n", header, sdk, []string{`"oops"`, `3`}, false},
+		{"stock float bits are not inferred for custom natives", stock + loc + "public plugin_init() { notify(\"%f\", 7); server_print(\"%f\", 42); }\n", header, sdk, []string{`42`}, false},
 		{"does not enable callback rules", stock + loc + "public plugin_init() { set_task(1.0, \"NotDefined\"); }\n", header, sdk, nil, false},
 		{"unknown extra", stock + loc + "#include <unknown>\n" + bad, header, sdk, nil, false},
 		{"changed transitive stock header", stock + loc + bad, header, &modifiedSDK, nil, false},
