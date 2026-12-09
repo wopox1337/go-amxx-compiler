@@ -4,6 +4,7 @@ import (
 	"compress/gzip"
 	"encoding/json"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -67,28 +68,35 @@ func assertLiteralType(t *testing.T, source string, got []Finding, want, reason 
 }
 
 func TestStockAMXX1105490LiteralFormatTypes(t *testing.T) {
-	path := os.Getenv("AMXX_METADATA_SDK_GZIP")
-	if path == "" {
-		t.Skip("set AMXX_METADATA_SDK_GZIP to the pinned stock Playground includes.json.gz")
+	var read func(string) ([]byte, bool)
+	if path := os.Getenv("AMXX_METADATA_SDK_GZIP"); path != "" {
+		f, err := os.Open(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		z, err := gzip.NewReader(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer z.Close()
+		var headers map[string]string
+		if err := json.NewDecoder(z).Decode(&headers); err != nil {
+			t.Fatal(err)
+		}
+		read = func(name string) ([]byte, bool) {
+			data, ok := headers[name]
+			return []byte(data), ok
+		}
+	} else if root := os.Getenv("AMXX_UPSTREAM"); root != "" {
+		read = func(name string) ([]byte, bool) {
+			data, err := os.ReadFile(filepath.Join(root, "plugins", "include", name))
+			return data, err == nil
+		}
+	} else {
+		t.Skip("requires the pinned AMX Mod X checkout or Playground includes.json.gz")
 	}
-	f, err := os.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer f.Close()
-	z, err := gzip.NewReader(f)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer z.Close()
-	var headers map[string]string
-	if err := json.NewDecoder(z).Decode(&headers); err != nil {
-		t.Fatal(err)
-	}
-	stock := &StockIncludes{SDK: StockAMXX1105490, NoImplicitPrefix: true, NoExternalSymbols: true, ReadResolved: func(name string) ([]byte, bool) {
-		data, ok := headers[name]
-		return []byte(data), ok
-	}}
+	stock := &StockIncludes{SDK: StockAMXX1105490, NoImplicitPrefix: true, NoExternalSymbols: true, ReadResolved: read}
 	override := *stock
 	override.ReadResolved = func(name string) ([]byte, bool) {
 		data, ok := stock.ReadResolved(name)
@@ -127,6 +135,24 @@ func TestStockAMXX1105490LiteralFormatTypes(t *testing.T) {
 			assertLiteralType(t, source, got, tc.want, tc.reason)
 		})
 	}
+	t.Run("verified forwarder", func(t *testing.T) {
+		const source = `#include <amxmodx>
+stock make_text(out[], cap, const pattern[], any:...)
+{
+    return vformat(out, cap, pattern, 4);
+}
+public plugin_init()
+{
+    new buf[32];
+    make_text(buf, charsmax(buf), "%f", 7);
+}
+`
+		got, err := eng.Analyze(File{Path: "test.sma", Source: []byte(source), StockIncludes: stock})
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertLiteralType(t, source, got, "7", "a decimal integer literal")
+	})
 	for _, tc := range []struct {
 		engine             *Engine
 		body, want, reason string
@@ -150,6 +176,17 @@ func TestStockAMXX1105490LiteralFormatTypes(t *testing.T) {
 		{eng, `new Float:view = 1.5; fmt("%f %x", view, view);`, "", "", stock},
 		{eng, `new Float:view = 1.5; fmt("%d", _:view);`, "", "", stock},
 		{eng, `new value; fmt("%f", value);`, "", "", stock},
+		{eng, `server_print("%.2f", (42));`, "42", "a decimal integer literal", stock},
+		{eng, `fmt("%f", 8388607);`, "8388607", "a decimal integer literal", stock},
+		{eng, `fmt("%f", 8388608);`, "", "", stock},
+		{eng, `fmt("%f", 0);`, "", "", stock},
+		{eng, `fmt("%f", 42.0);`, "", "", stock},
+		{eng, `fmt("%f", 0x3f800000);`, "", "", stock},
+		{eng, `fmt("%f", 0x2a);`, "", "", stock},
+		{eng, `fmt("%f", Float:42);`, "", "", stock},
+		{eng, `fmt("%f", 1 + 2);`, "", "", stock},
+		{eng, `fmt("%f", 42);`, "", "", &override},
+		{def, `fmt("%f", 42);`, "", "", stock},
 		{eng, `server_print("%d", ("players"));`, `"players"`, "a string literal", stock},
 		{eng, `server_print("%s", ((42)));`, "42", "a scalar literal", stock},
 		{eng, `server_print("%d", (1.5));`, "1.5", "a rational literal", stock},

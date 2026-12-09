@@ -272,6 +272,14 @@ the cell as an integer, not as a float. Use `%f` to print the float or
 `floatround(value)` to convert it. Hexadecimal and binary output may be
 intentional raw-bit inspection; they do not get this tag warning.
 
+With verified stock AMXX formatting, `server_print("%.2f", 42)` also warns:
+the [AMXX formatter](https://github.com/alliedmodders/amxmodx/blob/edfa842d75d261bce362d40642a8c9731f75529e/amxmodx/format.cpp#L644-L648) reads the cell as binary32 bits, not as the number 42 converted to a
+float. Write `42.0` to print a float or use `%d` for an integer. This check
+is limited to positive decimal integer literals below 2²³, whose bits
+represent subnormal floats. It leaves zero, larger integers, nondecimal
+spellings, casts and computed values alone. A custom format annotation
+does not establish this stock runtime behavior.
+
 In verified stock AMXX, parentheses around a single operand preserve this
 check: `fmt("%s", ((42)))` still points at `42`.
 

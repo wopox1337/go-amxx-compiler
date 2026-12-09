@@ -2,6 +2,7 @@ package pawnlint
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/wopox1337/go-amxx-compiler/internal/syntax"
@@ -36,6 +37,13 @@ var stockFormatCalls = map[string]stockFormatCall{
 	"set_fail_state": {"amxmodx.inc", 0},
 }
 
+type formatBinding struct {
+	name              string
+	slots             formatSlots
+	rawSingleArgument bool
+	stockFloatCells   bool
+}
+
 func checkLiteralFormat(c *Context) {
 	if c.language == nil {
 		return
@@ -57,11 +65,6 @@ func checkLiteralFormat(c *Context) {
 	if stock {
 		forwarders = c.verifiedFormatForwarders(a)
 	}
-	type formatBinding struct {
-		name              string
-		slots             formatSlots
-		rawSingleArgument bool
-	}
 	calls := map[syntax.Span]formatBinding{}
 	for _, r := range a.References {
 		if r.Location.File != 1 || r.Namespace != pawn.ValueName || r.Guard != 0 ||
@@ -75,7 +78,7 @@ func checkLiteralFormat(c *Context) {
 		}
 		if s.Kind == pawn.Function && s.Location.File == 1 {
 			if slots, ok := forwarders[syntax.Span(s.Location.Span)]; ok {
-				calls[syntax.Span(r.Location.Span)] = formatBinding{name: r.Name, slots: slots}
+				calls[syntax.Span(r.Location.Span)] = formatBinding{name: r.Name, slots: slots, stockFloatCells: true}
 			}
 			continue
 		}
@@ -83,7 +86,7 @@ func checkLiteralFormat(c *Context) {
 			continue
 		}
 		var slots formatSlots
-		var rawSingleArgument bool
+		var rawSingleArgument, stockFloatCells bool
 		if s.Location.File == 1 {
 			var ok bool
 			slots, ok = contracts[syntax.Span(s.Location.Span)]
@@ -103,8 +106,9 @@ func checkLiteralFormat(c *Context) {
 			}
 			slots = formatSlots{firstFormat: spec.slot, firstArgument: spec.slot + 1}
 			rawSingleArgument = r.Name == "set_fail_state"
+			stockFloatCells = true
 		}
-		calls[syntax.Span(r.Location.Span)] = formatBinding{name: r.Name, slots: slots, rawSingleArgument: rawSingleArgument}
+		calls[syntax.Span(r.Location.Span)] = formatBinding{name: r.Name, slots: slots, rawSingleArgument: rawSingleArgument, stockFloatCells: stockFloatCells}
 	}
 	if len(calls) == 0 {
 		return
@@ -127,7 +131,7 @@ func checkLiteralFormat(c *Context) {
 			}
 			if callee != nil && args != nil {
 				if ref, ok := calls[callee.Span]; ok {
-					c.checkFormatArguments(ref.name, ref.slots, args, shapes, ref.rawSingleArgument, stock)
+					c.checkFormatArguments(ref, args, shapes, stock)
 				}
 			}
 		}
@@ -138,7 +142,8 @@ func checkLiteralFormat(c *Context) {
 	visit(c.Tree.Root)
 }
 
-func (c *Context) checkFormatArguments(name string, slots formatSlots, args *syntax.Node, shapes map[syntax.Span]formatCellShape, rawSingleArgument, verifiedStock bool) {
+func (c *Context) checkFormatArguments(binding formatBinding, args *syntax.Node, shapes map[syntax.Span]formatCellShape, verifiedStock bool) {
+	slots := binding.slots
 	var positional []*syntax.Node
 	for _, ch := range args.Children {
 		switch ch.Kind {
@@ -157,7 +162,7 @@ func (c *Context) checkFormatArguments(name string, slots formatSlots, args *syn
 		}
 		positional = append(positional, ch)
 	}
-	if rawSingleArgument && len(positional) == 1 {
+	if binding.rawSingleArgument && len(positional) == 1 {
 		return
 	}
 	slot := slots.firstFormat
@@ -174,9 +179,9 @@ func (c *Context) checkFormatArguments(name string, slots formatSlots, args *syn
 	}
 	operands := positional[min(slots.firstArgument, len(positional)):]
 	if c.rule == LiteralFormatType {
-		c.checkFormatOperandTypes(specs, operands, shapes, verifiedStock)
+		c.checkFormatOperandTypes(specs, operands, shapes, verifiedStock, binding.stockFloatCells)
 	} else if len(operands) < len(specs) {
-		c.Emit(span, fmt.Sprintf("%s format describes %d variadic arguments; only %d supplied", name, len(specs), len(operands)))
+		c.Emit(span, fmt.Sprintf("%s format describes %d variadic arguments; only %d supplied", binding.name, len(specs), len(operands)))
 	}
 }
 
@@ -299,7 +304,7 @@ func singleFormatExpression(n *syntax.Node) *syntax.Node {
 	return n
 }
 
-func (c *Context) checkFormatOperandTypes(specs []byte, operands []*syntax.Node, shapes map[syntax.Span]formatCellShape, verifiedStock bool) {
+func (c *Context) checkFormatOperandTypes(specs []byte, operands []*syntax.Node, shapes map[syntax.Span]formatCellShape, verifiedStock, stockFloatCells bool) {
 	for i := 0; i < min(len(specs), len(operands)); i++ {
 		operand := operands[i]
 		if verifiedStock {
@@ -322,6 +327,8 @@ func (c *Context) checkFormatOperandTypes(specs []byte, operands []*syntax.Node,
 		case syntax.Integer, syntax.Character:
 			if spec == 's' {
 				expected, actual = "a string", "a scalar literal"
+			} else if spec == 'f' && stockFloatCells && token.Kind == syntax.Integer && isSmallDecimalCell(c.sourceWord(token)) {
+				expected, actual = "a Float value", "a decimal integer literal (its bits are read as a float, not converted)"
 			}
 		case syntax.Identifier:
 			switch shapes[token.Span] {
@@ -351,6 +358,18 @@ func (c *Context) checkFormatOperandTypes(specs []byte, operands []*syntax.Node,
 			c.Emit(token.Span, fmt.Sprintf("Format operand %d for %%%c expects %s, not %s", i+1, spec, expected, actual))
 		}
 	}
+}
+
+// The stock formatter reads the operand bits as binary32. A positive
+// integer below 2^23 has a zero exponent and nonzero fraction: it cannot
+// represent the written integer as a float. Limit the warning to ordinary
+// decimal spelling; zero, raw bit-like spellings and explicit casts are silent.
+func isSmallDecimalCell(word string) bool {
+	if len(word) == 0 || word[0] < '1' || word[0] > '9' {
+		return false
+	}
+	_, err := strconv.ParseUint(word, 10, 23)
+	return err == nil
 }
 
 type formatCellShape uint8
