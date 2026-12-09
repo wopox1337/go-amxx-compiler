@@ -116,4 +116,4 @@ done
 # The optimizer prototype is never selected by the CLI. This test invokes its
 # explicitly observed, plain-image path and executes both artifacts here.
 (cd "$root" && AMXX_UPSTREAM="$sdk" AMXX_RETURN_JUMP_VM_CHECK="$scratch/check" go test ./internal/engine -run '^(TestOptimizerReturnJumpBenchmark|TestStockZeroPushLayout)$' -count=1 -v)
-(cd "$root" && AMXX_RETURN_JUMP_VM_CHECK="$scratch/check" go test ./compiler -run '^TestCompileExperimentalOriginalVM$' -count=1 -v)
+(cd "$root" && AMXX_UPSTREAM="$sdk" AMXX_RETURN_JUMP_VM_CHECK="$scratch/check" go test ./compiler -run '^TestCompileExperimentalOriginalVM$' -count=1 -v)

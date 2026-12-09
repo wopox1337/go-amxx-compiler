@@ -37,6 +37,7 @@ func TestCompileExperimentalStockCorpus(t *testing.T) {
 		{"adminvote.sma", "d2a0cd295db73902023642bac12976213410470f2c82a84621b6508c7e743e5e"},
 		{"mapchooser.sma", "cb1957566a6412ca224f00d12df1304d4ac3074272b91c883465444f1173f907"},
 		{"timeleft.sma", "4c62870de271e1a42e8f9755a1eb8a3544fcf7d6d24e5ea62a68f1636d47337c"},
+		{"tfc/stats.sma", "991f4cccf8a0feae9c61d004a0309dc98138cfdebdc2719b812d8c06e27adaf9"},
 	} {
 		t.Run(source.name, func(t *testing.T) {
 			data, err := fs.ReadFile(stock, source.name)
