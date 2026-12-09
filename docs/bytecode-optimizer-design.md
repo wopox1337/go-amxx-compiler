@@ -159,11 +159,11 @@ timing improvement. Normal and disk-backed requests are unchanged.
 The public API reports whether it applied the pass and the number of logical
 code bytes removed. It does not report a specific fallback reason. The
 [`TestCompileExperimentalStockCorpus` gate](../compiler/experimental_corpus_test.go)
-compiles `admincmd.sma`, `adminvote.sma`, `mapchooser.sma`, and `timeleft.sma`
+compiles `admincmd.sma`, `adminvote.sma`, `mapchooser.sma`, `timeleft.sma`, and `tfc/stats.sma`
 from AMX Mod X 1.10 (upstream commit
 `edfa842d75d261bce362d40642a8c9731f75529e`). Each ordinary output must
 actually contain native imports. Plain, symbolic-debug and compact requests
-must return the same AMXX bytes and diagnostics with the opt-in: 12 fallback
+must return the same AMXX bytes and diagnostics with the opt-in: 15 fallback
 comparisons. The test does not execute those plugins or claim stock runtime
 coverage; they need a game server and registered natives.
 
@@ -275,3 +275,32 @@ produces matching traces in the four tested `round_end` cases. This does
 not establish a runtime gain. The compressed fixture is one byte smaller
 at `-A4` and unchanged at `-A16`. The optimizer, flags, and defaults
 are unchanged.
+
+### TFC Stats: post-return jumps, but no applicable rewrite
+
+A separate local census of the same 49 package configurations in each
+of `-d0` and `-d3` looked for two narrow patterns: a direct jump to the
+following instruction, and a jump directly after a return whose target
+is a unique label in the same procedure. It found zero of the former in
+either mode. Only `tfc/stats.sma` matched the latter: two staged jumps
+per mode. The test compiler was the Go port at
+`19f9f38ed26e20d96cc66b3da1e8520539198531`, with the pinned SDK above.
+This was a local census, not an automated full-package regression gate.
+
+Both matches came from the stock `tfc_isgrenade` switch in
+[`tfcx.inc`](https://github.com/alliedmodders/amxmodx/blob/edfa842d75d261bce362d40642a8c9731f75529e/plugins/include/tfcx.inc#L74-L89).
+The separately emitted noncompact images contained both `RETN; JMP`
+pairs, one behind each return, and the case table pointed to the two
+branches, not the jumps. This does not establish that no other code or
+metadata references those addresses. The full plugin imports 47 natives
+and the current experimental API returns it unchanged in all three
+[fallback cases](../compiler/experimental_corpus_test.go).
+
+The [original VM gate](../compiler/experimental_vm_test.go) also checks
+a native-call-free wrapper using the unmodified SDK includes. Even without
+native calls, those includes add metadata outside the current pass's
+allowlist. The ordinary and opt-in AMXX containers are identical; both
+return 1 for the eight grenade IDs (24 through 31) and 0 for six default
+inputs. This tests fallback on a focused example, not an optimized image
+or the TFC plugin in-game. No positive size or speed result was measured,
+and there is no reason here to expand the pass or turn it on by default.

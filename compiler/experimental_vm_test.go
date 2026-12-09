@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"testing/fstest"
 	"time"
@@ -61,33 +62,66 @@ func TestCompileExperimentalOriginalVM(t *testing.T) {
 			if tc.main {
 				calls = append(calls, "@main", "0", "13")
 			}
-			dir := t.TempDir()
-			run := func(name string, data []byte) []byte {
-				t.Helper()
-				path := filepath.Join(dir, name)
-				if err := os.WriteFile(path, data, 0600); err != nil {
-					t.Fatal(err)
-				}
-				ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
-				defer cancel()
-				args := append([]string{path}, calls...)
-				var cmd *exec.Cmd
-				if runner := os.Getenv("AMXX_VM_RUNNER"); runner != "" {
-					cmd = exec.CommandContext(ctx, runner, append([]string{vm}, args...)...)
-				} else {
-					cmd = exec.CommandContext(ctx, vm, args...)
-				}
-				out, err := cmd.CombinedOutput()
-				if err != nil {
-					t.Fatalf("original VM rejected %s: %v\n%s", name, err, out)
-				}
-				return out
-			}
-			want, got := run("before.amxx", before.Artifact.Bytes), run("after.amxx", after.Artifact.Bytes)
+			want := runOptimizerVM(t, vm, "before.amxx", before.Artifact.Bytes, calls)
+			got := runOptimizerVM(t, vm, "after.amxx", after.Artifact.Bytes, calls)
 			if !bytes.Equal(got, want) {
 				t.Fatalf("original VM traces differ\nordinary:\n%s\nexperimental:\n%s", want, got)
 			}
 			t.Logf("original AMX VM matched %d calls for the packaged Go API", len(calls)/3)
 		})
 	}
+	t.Run("tfc-include-fallback", func(t *testing.T) {
+		upstream := os.Getenv("AMXX_UPSTREAM")
+		if upstream == "" {
+			t.Skip("requires the pinned AMX Mod X 1.10 checkout")
+		}
+		const source = "#include <amxmodx>\n#include <tfcx>\npublic probe(weapon) { return tfc_isgrenade(weapon); }\n"
+		req := compiler.Request{
+			SourcePath: "probe.sma", Debug: compiler.DebugNone, WarningsAsErrors: true,
+			FS:  fstest.MapFS{"probe.sma": {Data: []byte(source)}},
+			SDK: os.DirFS(filepath.Join(upstream, "plugins", "include")),
+		}
+		before, err := compiler.Compile(t.Context(), req)
+		if err != nil || before.Artifact == nil {
+			t.Fatalf("ordinary compilation: %v %+v", err, before)
+		}
+		after, report, err := compiler.CompileExperimental(t.Context(), req, compiler.PruneReturnJumps)
+		if err != nil || report != (compiler.OptimizationReport{Status: compiler.OptimizationUnchanged}) || !reflect.DeepEqual(before, after) {
+			t.Fatalf("expected byte-identical fallback with the stock includes: %v %+v", err, report)
+		}
+		calls := []string{
+			"probe", "-1", "0", "probe", "0", "0", "probe", "8", "0", "probe", "23", "0",
+			"probe", "24", "1", "probe", "25", "1", "probe", "26", "1", "probe", "27", "1",
+			"probe", "28", "1", "probe", "29", "1", "probe", "30", "1", "probe", "31", "1",
+			"probe", "32", "0", "probe", "255", "0",
+		}
+		want := runOptimizerVM(t, vm, "ordinary.amxx", before.Artifact.Bytes, calls)
+		got := runOptimizerVM(t, vm, "opt-in.amxx", after.Artifact.Bytes, calls)
+		if !bytes.Equal(got, want) {
+			t.Fatalf("original VM traces differ\nordinary:\n%s\nopt-in:\n%s", want, got)
+		}
+		t.Logf("original AMX VM matched %d TFC stock-function calls; fallback AMXX size %d bytes", len(calls)/3, len(before.Artifact.Bytes))
+	})
+}
+
+func runOptimizerVM(t *testing.T, vm, name string, data []byte, calls []string) []byte {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), name)
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	args := append([]string{path}, calls...)
+	var cmd *exec.Cmd
+	if runner := os.Getenv("AMXX_VM_RUNNER"); runner != "" {
+		cmd = exec.CommandContext(ctx, runner, append([]string{vm}, args...)...)
+	} else {
+		cmd = exec.CommandContext(ctx, vm, args...)
+	}
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("original VM rejected %s: %v\n%s", name, err, out)
+	}
+	return out
 }
