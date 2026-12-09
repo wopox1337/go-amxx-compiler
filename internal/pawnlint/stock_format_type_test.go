@@ -67,7 +67,8 @@ func assertLiteralType(t *testing.T, source string, got []Finding, want, reason 
 	}
 }
 
-func TestStockAMXX1105490LiteralFormatTypes(t *testing.T) {
+func pinnedFormatIncludes(t *testing.T) *StockIncludes {
+	t.Helper()
 	var read func(string) ([]byte, bool)
 	if path := os.Getenv("AMXX_METADATA_SDK_GZIP"); path != "" {
 		f, err := os.Open(path)
@@ -96,7 +97,11 @@ func TestStockAMXX1105490LiteralFormatTypes(t *testing.T) {
 	} else {
 		t.Skip("requires the pinned AMX Mod X checkout or Playground includes.json.gz")
 	}
-	stock := &StockIncludes{SDK: StockAMXX1105490, NoImplicitPrefix: true, NoExternalSymbols: true, ReadResolved: read}
+	return &StockIncludes{SDK: StockAMXX1105490, NoImplicitPrefix: true, NoExternalSymbols: true, ReadResolved: read}
+}
+
+func TestStockAMXX1105490LiteralFormatTypes(t *testing.T) {
+	stock := pinnedFormatIncludes(t)
 	override := *stock
 	override.ReadResolved = func(name string) ([]byte, bool) {
 		data, ok := stock.ReadResolved(name)

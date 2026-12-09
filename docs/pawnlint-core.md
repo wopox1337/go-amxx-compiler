@@ -163,8 +163,17 @@ are not inferred.
 argument. The message describes the source contract; a destination
 buffer can truncate output before reaching a missing value. This initial
 rule does not infer operand tags or array shapes, check surplus arguments,
-or interpret translation directives, other escapes, named/defaulted
+or interpret other escapes, named/defaulted
 arguments, or the forwarded argument vectors in `vformat` and `vdformat`.
+
+For a verified stock formatter, plain `%L` needs a language or player
+selector and a translation key; `%l` needs only the key. For example,
+`client_print(id, print_chat, "%L", id)` is missing the key. A dictionary
+entry can consume more values at runtime, so the arity rule reports only
+a minimum and the type rule does not check localization formats. An
+unknown directive or a source macro the verifier cannot model (for
+example, a `LANG_SERVER` operand) still makes the rule abstain. Custom
+format contracts do not opt into stock AMXX translation semantics.
 
 A same-file `stock` adapter can also be checked without a special comment
 when it passes its destination, size, and unmodified format parameter
