@@ -95,7 +95,7 @@ jobs:
           export AMXX_REFERENCE="$RUNNER_TEMP/amxx-reference/amxxpc"
           export AMXX_BATCH_REFERENCE="$RUNNER_TEMP/amxx-upstream/plugins/compile.sh"
           go test -count=1 ./internal/compat ./internal/pawnfmt
-          go test -run '^TestStockAMXX1105490(ResourceDiagnostics|LiteralFormatTypes)$' -count=1 -v ./internal/pawnlint
+          go test -run '^TestStockAMXX1105490(ResourceDiagnostics|LiteralFormat|LiteralFormatTypes)$' -count=1 -v ./internal/pawnlint
           go test -run '^TestCompileExperimentalStockCorpus$' -count=1 -v ./compiler
           go test -run '^(TestStaged(ReloadSurvey|LocalConstant)|TestPackagedOptimizerCorpus$|TestStockZeroPushLayout$)' -count=1 -v ./internal/engine
           go test -run '^TestStagedFallthroughSurvey$' -count=1 -v ./internal/compat

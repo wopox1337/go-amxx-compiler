@@ -41,7 +41,7 @@ type formatBinding struct {
 	name              string
 	slots             formatSlots
 	rawSingleArgument bool
-	stockFloatCells   bool
+	stockRuntime      bool
 }
 
 func checkLiteralFormat(c *Context) {
@@ -78,7 +78,7 @@ func checkLiteralFormat(c *Context) {
 		}
 		if s.Kind == pawn.Function && s.Location.File == 1 {
 			if slots, ok := forwarders[syntax.Span(s.Location.Span)]; ok {
-				calls[syntax.Span(r.Location.Span)] = formatBinding{name: r.Name, slots: slots, stockFloatCells: true}
+				calls[syntax.Span(r.Location.Span)] = formatBinding{name: r.Name, slots: slots, stockRuntime: true}
 			}
 			continue
 		}
@@ -86,7 +86,7 @@ func checkLiteralFormat(c *Context) {
 			continue
 		}
 		var slots formatSlots
-		var rawSingleArgument, stockFloatCells bool
+		var rawSingleArgument, stockRuntime bool
 		if s.Location.File == 1 {
 			var ok bool
 			slots, ok = contracts[syntax.Span(s.Location.Span)]
@@ -106,9 +106,9 @@ func checkLiteralFormat(c *Context) {
 			}
 			slots = formatSlots{firstFormat: spec.slot, firstArgument: spec.slot + 1}
 			rawSingleArgument = r.Name == "set_fail_state"
-			stockFloatCells = true
+			stockRuntime = true
 		}
-		calls[syntax.Span(r.Location.Span)] = formatBinding{name: r.Name, slots: slots, rawSingleArgument: rawSingleArgument, stockFloatCells: stockFloatCells}
+		calls[syntax.Span(r.Location.Span)] = formatBinding{name: r.Name, slots: slots, rawSingleArgument: rawSingleArgument, stockRuntime: stockRuntime}
 	}
 	if len(calls) == 0 {
 		return
@@ -173,13 +173,24 @@ func (c *Context) checkFormatArguments(binding formatBinding, args *syntax.Node,
 	if !ok {
 		return
 	}
-	specs, ok := parseFormatOperands(format, verifiedStock)
+	specs, translationSlots, ok := parseFormatOperands(format, verifiedStock, binding.stockRuntime)
 	if !ok {
 		return
 	}
 	operands := positional[min(slots.firstArgument, len(positional)):]
 	if c.rule == LiteralFormatType {
-		c.checkFormatOperandTypes(specs, operands, shapes, verifiedStock, binding.stockFloatCells)
+		// A dictionary entry may consume operands before the next directive.
+		if translationSlots == 0 {
+			c.checkFormatOperandTypes(specs, operands, shapes, verifiedStock, binding.stockRuntime)
+		}
+	} else if translationSlots > 0 {
+		if minimum := len(specs) + translationSlots; len(operands) < minimum {
+			noun := "arguments"
+			if minimum == 1 {
+				noun = "argument"
+			}
+			c.Emit(span, fmt.Sprintf("%s format requires at least %d variadic %s; only %d supplied", binding.name, minimum, noun, len(operands)))
+		}
 	} else if len(operands) < len(specs) {
 		c.Emit(span, fmt.Sprintf("%s format describes %d variadic arguments; only %d supplied", binding.name, len(specs), len(operands)))
 	}
@@ -304,7 +315,7 @@ func singleFormatExpression(n *syntax.Node) *syntax.Node {
 	return n
 }
 
-func (c *Context) checkFormatOperandTypes(specs []byte, operands []*syntax.Node, shapes map[syntax.Span]formatCellShape, verifiedStock, stockFloatCells bool) {
+func (c *Context) checkFormatOperandTypes(specs []byte, operands []*syntax.Node, shapes map[syntax.Span]formatCellShape, verifiedStock, stockRuntime bool) {
 	for i := 0; i < min(len(specs), len(operands)); i++ {
 		operand := operands[i]
 		if verifiedStock {
@@ -327,7 +338,7 @@ func (c *Context) checkFormatOperandTypes(specs []byte, operands []*syntax.Node,
 		case syntax.Integer, syntax.Character:
 			if spec == 's' {
 				expected, actual = "a string", "a scalar literal"
-			} else if spec == 'f' && stockFloatCells && token.Kind == syntax.Integer && isSmallDecimalCell(c.sourceWord(token)) {
+			} else if spec == 'f' && stockRuntime && token.Kind == syntax.Integer && isSmallDecimalCell(c.sourceWord(token)) {
 				expected, actual = "a Float value", "a decimal integer literal (its bits are read as a float, not converted)"
 			}
 		case syntax.Identifier:
@@ -502,22 +513,33 @@ func stockFloatDeclaration(a *pawn.Analysis, sym pawn.Symbol) bool {
 // Translation (%L, %l) can consume additional arguments from a dictionary.
 // Other or escape-sensitive formats are left completely unclassified.
 func countFormatOperands(format string) (int, bool) {
-	specs, ok := parseFormatOperands(format, false)
+	specs, _, ok := parseFormatOperands(format, false, false)
 	return len(specs), ok
 }
 
-func parseFormatOperands(format string, verifiedStock bool) ([]byte, bool) {
+// Translation consumes its selector/key first, then interprets a runtime
+// dictionary entry (AMXX edfa842, amxmodx/format.cpp, atcprintf).
+func parseFormatOperands(format string, verifiedStock, stockRuntime bool) ([]byte, int, bool) {
 	if strings.ContainsAny(format, "^\\\x00\r\n") {
-		return nil, false
+		return nil, 0, false
 	}
 	isDigit := func(c byte) bool { return c >= '0' && c <= '9' }
 	var specs []byte
+	var translationSlots int
 	for i := 0; i < len(format); i++ {
 		if format[i] != '%' {
 			continue
 		}
 		i++
 		if i < len(format) && format[i] == '%' {
+			continue
+		}
+		// Only model the plain directives for a proven stock formatter.
+		if stockRuntime && i < len(format) && (format[i] == 'L' || format[i] == 'l') {
+			translationSlots++ // key
+			if format[i] == 'L' {
+				translationSlots++ // explicit language or player selector
+			}
 			continue
 		}
 		if verifiedStock && len(format)-i >= 3 && format[i:i+2] == "0-" &&
@@ -536,7 +558,7 @@ func parseFormatOperands(format string, verifiedStock bool) ([]byte, bool) {
 			i++
 		}
 		if i-start > 6 {
-			return nil, false
+			return nil, 0, false
 		}
 		if i < len(format) && format[i] == '.' {
 			i++
@@ -545,13 +567,13 @@ func parseFormatOperands(format string, verifiedStock bool) ([]byte, bool) {
 				i++
 			}
 			if i-start > 6 {
-				return nil, false
+				return nil, 0, false
 			}
 		}
 		if i == len(format) || !strings.ContainsRune("bcdiufxXsnN", rune(format[i])) {
-			return nil, false
+			return nil, 0, false
 		}
 		specs = append(specs, format[i])
 	}
-	return specs, true
+	return specs, translationSlots, true
 }

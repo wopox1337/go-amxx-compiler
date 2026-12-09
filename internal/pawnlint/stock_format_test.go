@@ -1,9 +1,6 @@
 package pawnlint
 
 import (
-	"compress/gzip"
-	"encoding/json"
-	"os"
 	"strings"
 	"testing"
 
@@ -45,7 +42,7 @@ func TestLiteralFormatBinding(t *testing.T) {
 		{"named operands", `format(.buffer = buf, .length = 31, .text = "%d");`, ""},
 		{"default placeholder", `format(buf, _, "%d");`, ""},
 		{"forwarded vector", `vformat(buf, 31, "%d %d", 2);`, ""},
-		{"lookup table", `fmt("%L %d");`, ""},
+		{"unknown specifier following lookup", `fmt("%L %q");`, ""},
 		{"unknown specifier", `fmt("%z %s");`, ""},
 		{"dynamic builtin", `fmt(buf);`, ""},
 		{"concatenated literal", `fmt("%d" + "%d");`, `"%d" + "%d"`},
@@ -77,34 +74,13 @@ func assertLiteralFormat(t *testing.T, source string, got []Finding, want string
 	}
 	if len(got) != 1 || got[0].Rule != LiteralFormat || got[0].Severity != Warning ||
 		source[got[0].Start.Offset:got[0].End.Offset] != want ||
-		!strings.Contains(got[0].Message, "variadic arguments") {
+		!strings.Contains(got[0].Message, "variadic argument") {
 		t.Fatalf("want finding for %s; got %+v", want, got)
 	}
 }
 
 func TestStockAMXX1105490LiteralFormat(t *testing.T) {
-	path := os.Getenv("AMXX_METADATA_SDK_GZIP")
-	if path == "" {
-		t.Skip("set AMXX_METADATA_SDK_GZIP to the pinned stock Playground includes.json.gz")
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer f.Close()
-	z, err := gzip.NewReader(f)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer z.Close()
-	var headers map[string]string
-	if err := json.NewDecoder(z).Decode(&headers); err != nil {
-		t.Fatal(err)
-	}
-	stock := &StockIncludes{SDK: StockAMXX1105490, NoImplicitPrefix: true, NoExternalSymbols: true, ReadResolved: func(name string) ([]byte, bool) {
-		data, ok := headers[name]
-		return []byte(data), ok
-	}}
+	stock := pinnedFormatIncludes(t)
 	override := *stock
 	override.ReadResolved = func(name string) ([]byte, bool) {
 		data, ok := stock.ReadResolved(name)
@@ -139,7 +115,7 @@ func TestStockAMXX1105490LiteralFormat(t *testing.T) {
 		{"grouped joined specifier", `server_print(("Score %" + "d"));`, `"Score %" + "d"`, stock},
 		{"joined escaped percent", `server_print("100%" + "%");`, "", stock},
 		{"joined with matching operand", `server_print("Score %" + "d", 7);`, "", stock},
-		{"joined with unknown specifier", `server_print("Score %" + "L");`, "", stock},
+		{"joined with unknown specifier", `server_print("Score %" + "q");`, "", stock},
 		{"joined without SDK proof", `server_print("Score %" + "d");`, "", nil},
 		{"joined with packed segment", `server_print("Score %" + !"d");`, "", stock},
 		{"joined with escape", `server_print("Score ^n%" + "d");`, "", stock},
@@ -229,6 +205,46 @@ func TestStockAMXX1105490LiteralFormat(t *testing.T) {
 		}
 		assertLiteralFormat(t, source, got, "")
 	})
+	t.Run("translation argument lower bound", func(t *testing.T) {
+		const wrapper = "stock make_text(out[], cap, const msg[], any:...) { return vformat(out, cap, msg, 4); }\n"
+		eng := configured(t, `{"rules":{"amxx.literal-format":"warning","amxx.literal-format-type":"warning"}}`)
+		for _, tc := range []struct {
+			name, body, literal, detail string
+			sdk                         *StockIncludes
+		}{
+			{"explicit", `server_print("%L", 0);`, `"%L"`, "at least 2 variadic arguments; only 1 supplied", stock},
+			{"implicit", `server_print("%l");`, `"%l"`, "at least 1 variadic argument; only 0 supplied", stock},
+			{"mixed and repeated", `server_print("%d %L %% %l %L", 7, 0, "KEY");`, `"%d %L %% %l %L"`, "at least 6 variadic arguments; only 3 supplied", stock},
+			{"joined", `server_print("Score %" + "L");`, `"Score %" + "L"`, "at least 2 variadic arguments; only 0 supplied", stock},
+			{"formatter wrapper", `make_text(buf, 31, "%L", 0);`, `"%L"`, "at least 2 variadic arguments; only 1 supplied", stock},
+			{"dictionary may consume more", `server_print("%L %d", 0, "KEY", "extra", 7);`, "", "", stock},
+			{"dynamic shift abstains on types", `server_print("%L %d", 0, "KEY", "maybe used by the dictionary");`, "", "", stock},
+			{"exact minimum", `server_print("%L %l", 0, "KEY", "NAME");`, "", "", stock},
+			{"unknown before", `server_print("%q %l");`, "", "", stock},
+			{"unknown after", `server_print("%l %q");`, "", "", stock},
+			{"escaped percent", `server_print("%%L %%l");`, "", "", stock},
+			{"raw fail state", `set_fail_state("%L");`, "", "", stock},
+			{"formatted fail state", `set_fail_state("%L", 0);`, `"%L"`, "at least 2 variadic arguments; only 1 supplied", stock},
+			{"custom beside SDK", `audit_log("%L");`, "", "", stock},
+			{"unmodeled value macro", `server_print("%L", LANG_SERVER);`, "", "", stock},
+			{"unknown SDK", `server_print("%l");`, "", "", nil},
+			{"modified header", `fmt("%l");`, "", "", &override},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				const custom = "// pawnlint-format 1 2\nnative audit_log(const text[], any:...);\n"
+				source := "#include <amxmodx>\n" + custom + wrapper + "public plugin_init() { new buf[32]; " + tc.body + " }\n"
+				got, err := eng.Analyze(File{Path: "test.sma", Source: []byte(source), StockIncludes: tc.sdk})
+				if err != nil {
+					t.Fatal(err)
+				}
+				assertLiteralFormat(t, source, got, tc.literal)
+				if tc.detail != "" && !strings.Contains(got[0].Message, tc.detail) {
+					t.Fatalf("want %q, got %q", tc.detail, got[0].Message)
+				}
+			})
+		}
+	})
+
 	t.Run("annotated local native beside stock SDK calls", func(t *testing.T) {
 		source := "#include <amxmodx>\n// pawnlint-format 2 4\nnative audit_log(id, const text[], flags, any:...);\npublic plugin_init() { audit_log(0, \"%d\", 0); server_print(\"ok\"); }\n"
 		got, err := engine.Analyze(File{Path: "test.sma", Source: []byte(source), StockIncludes: stock})
